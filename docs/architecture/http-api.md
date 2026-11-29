@@ -83,7 +83,7 @@ The `deck` feature (`decks/api/deck/`) reads the built deck and edits its elemen
 | `POST /slides/{i}/elements/{eid}/order` `{move}` | `forward`, `backward`, `front` or `back`. |
 | `POST /undo`, `POST /redo` | Move along the edit history. `element` is `null`. |
 
-- **Save at once.** Each edit writes `deck.json`, so a later `GET` and the slide HTML show it. The write goes through `DeckEditor.commit`, which also marks the slide as edited in the build state.
+- **Save at once.** Each edit writes `deck.json`, so a later `GET` and the slide HTML show it. The write goes through `DeckRevisions.commit`, which also marks the slide as edited in the build state.
 - **Revision.** `Deck.revision` grows by one with each edit, undo and redo. An edit with an older `base_revision` fails with 409 `StaleDeckRevisionError`.
 - **Slide revision.** Each slide in the deck response has `revision`, a 12 character hash (`SlideDigest`) of the slide JSON and the look of the deck (size, theme, palette, font). It leaves out `Deck.revision`, so an edit changes only the hash of the slide that it touches, and undo brings the old hash back. A hash is better than a counter here: it needs no state, and an undone slide is the same page again. The slide HTML answers `ETag: "<revision>"` and `Cache-Control: private, max-age=0, must-revalidate`. A client reloads a thumbnail only when its `revision` changed; `?rev=` in the URL only gives a changed slide a new URL, and the server ignores it. `If-None-Match` is read as the first tag only.
 - **One writer.** An edit takes the write lock of the project. While a chat turn runs it fails with 409 `TurnInProgressError`.

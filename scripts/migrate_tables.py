@@ -15,8 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from decks.agents.repos import ProjectRepositories
-from decks.agents.services.checker import DeckChecker
-from decks.agents.services.deck_editor import DeckEditor
+from decks.agents.services.revisions import DeckRevisions
 from decks.builders.body.table import TableBuilder
 from decks.design import BODY_TOP, CONTENT_W, TYPE
 from decks.models.body import TableSlide
@@ -117,7 +116,7 @@ def main() -> None:
         return
     shutil.copy(args.project / "deck.json", args.project / "deck.json.bak")
     # A migration is not a manual edit, so no slide is marked as edited.
-    DeckEditor(repos, DeckChecker()).commit(deck.model_copy(update={"slides": slides}))
+    DeckRevisions(repos).commit(deck.model_copy(update={"slides": slides}))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 from decks.agents.exceptions import (
     ChartSeriesCountError,
-    DeckMissingError,
     ElementNotFoundError,
     FieldNotEditableError,
     SlideNotFoundError,
@@ -18,6 +17,7 @@ from decks.agents.models import (
 )
 from decks.agents.repos import Repos
 from decks.agents.services.checker import DeckChecker, TextMetrics
+from decks.agents.services.revisions import DeckRevisions
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Element, Image, ImageSource, Polygon, Shape, Table, Text
 from decks.models.slides import Deck, Slide
@@ -55,9 +55,11 @@ class DeckEditor:
         *,
         metrics: TextMetrics | None = None,
         tables: TableLayout | None = None,
+        revisions: DeckRevisions | None = None,
     ) -> None:
         self._repos = repos
         self._checker = checker
+        self._revisions = revisions or DeckRevisions(repos)
         self._metrics = metrics or TextMetrics()
         self._tables = tables or TableLayout(self._metrics)
 
@@ -204,31 +206,13 @@ class DeckEditor:
             allowed=IMAGE_AI_FIELDS,
         )
 
-    def commit(self, deck: Deck, edited: Slide | None = None) -> int:
-        """Save ``deck`` with the next revision and record it in the build state.
-
-        ``edited`` is the slide that changed. Its build record is marked as edited. Return the
-        new revision.
-        """
-        revision = deck.revision + 1
-        self._repos.deck.save(deck.model_copy(update={"revision": revision}))
-        state = self._repos.project.load_state()
-        built = state.built.get(edited.id) if edited is not None else None
-        if edited is not None and built is not None:
-            marked = built.model_copy(update={"edited": True})
-            state = state.model_copy(update={"built": {**state.built, edited.id: marked}})
-        self._repos.project.save_state(state.model_copy(update={"deck_revision": revision}))
-        return revision
-
     def check_slide(self, slide: Slide) -> list[LayoutIssue]:
         """Return the layout issues of ``slide``. The number check reads the plan."""
         plan = self._repos.plan.load()
         return self._checker.check_slide(slide, plan.slide(slide.id) if plan else None)
 
     def _locate(self, slide_id: str) -> SlideLocation:
-        deck = self._repos.deck.load()
-        if deck is None:
-            raise DeckMissingError
+        deck = self._revisions.load()
         for index, slide in enumerate(deck.slides):
             if slide.id == slide_id:
                 return SlideLocation(deck=deck, slide=slide, index=index)
@@ -276,9 +260,7 @@ class DeckEditor:
             if allowed is not None and name not in allowed:
                 raise FieldNotEditableError(element_id, name)
         updated = slide.updated(element_id, changes)
-        slides = list(deck.slides)
-        slides[index] = updated
-        self.commit(deck.model_copy(update={"slides": slides}), updated)
+        self._revisions.commit(deck.with_slide(index, updated), edited=updated.id)
         element = updated.element(element_id)
         if element is None:
             raise ElementNotFoundError(slide.id, element_id)

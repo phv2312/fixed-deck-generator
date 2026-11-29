@@ -7,7 +7,6 @@ from pydantic import ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
 from decks.agents.exceptions import (
-    DeckMissingError,
     FillFailedError,
     GenerationInProgressError,
     PlanIncompleteError,
@@ -24,6 +23,7 @@ from decks.agents.services.checker import DeckChecker
 from decks.agents.services.events import EventSink
 from decks.agents.services.fallback import SlideFallback
 from decks.agents.services.fitter import LayoutFitter
+from decks.agents.services.revisions import DeckRevisions
 from decks.models.build import MAX_REPAIRS, BuildState, BuiltSlide
 from decks.models.plan import Plan, SlideDraft
 from decks.models.slides import Deck, Slide
@@ -60,8 +60,10 @@ class DeckGenerator:
         run_config: RunConfig | None = None,
         concurrency: int = DEFAULT_CONCURRENCY,
         visuals: VisualService | None = None,
+        revisions: DeckRevisions | None = None,
     ) -> None:
         self._repos = repos
+        self._revisions = revisions or DeckRevisions(repos)
         self._sink = sink
         self._catalog = catalog
         self._checker = checker
@@ -95,9 +97,7 @@ class DeckGenerator:
         """Refill one slide with ``instructions``. Each call uses one repair."""
         plan = self._precondition()
         async with self._repos.lock:
-            deck = self._repos.deck.load()
-            if deck is None:
-                raise DeckMissingError
+            deck = self._revisions.load()
             draft = plan.slide(slide_id)
             index = next((i for i, s in enumerate(deck.slides) if s.id == slide_id), None)
             if draft is None or index is None:
@@ -108,25 +108,23 @@ class DeckGenerator:
             filled = await self._fill(draft, plan, instructions)
             if filled.slide is None:
                 raise FillFailedError(draft.kind or FALLBACK_KIND, slide_id, "no slide built")
-            slides = list(deck.slides)
-            slides[index] = filled.slide.numbered(index + 1)
-            revision = deck.revision + 1
-            self._repos.deck.save(deck.model_copy(update={"slides": slides, "revision": revision}))
+            slide = filled.slide.numbered(index + 1)
             built = {
                 **state.built,
                 slide_id: BuiltSlide(
-                    content_hash=draft.content_hash, revision=revision, warnings=filled.warnings
+                    content_hash=draft.content_hash,
+                    revision=deck.revision + 1,
+                    warnings=filled.warnings,
                 ),
             }
             left = state.repairs_remaining - 1
-            self._repos.project.save_state(
-                state.model_copy(
-                    update={"built": built, "deck_revision": revision, "repairs_remaining": left}
-                )
+            self._revisions.commit(
+                deck.with_slide(index, slide),
+                state.model_copy(update={"built": built, "repairs_remaining": left}),
             )
         return FixResult(
             slide_id=slide_id,
-            issues=self._checker.check_slide(slides[index], draft),
+            issues=self._checker.check_slide(slide, draft),
             repairs_remaining=left,
         )
 
@@ -179,7 +177,8 @@ class DeckGenerator:
         results: list[FilledSlide],
         warnings: list[str],
     ) -> DeckReport:
-        revision = (deck.revision if deck else 0) + 1
+        base = deck.revision if deck else 0
+        revision = base + 1
         fresh = {r.draft.id: r for r in results if r.slide is not None}
         old = {s.id: s for s in deck.slides} if deck else {}
         slides: list[Slide] = []
@@ -200,17 +199,14 @@ class DeckGenerator:
             if slide is not None:
                 slides.append(slide.numbered(len(slides) + 1))
         new_deck = Deck(
-            revision=revision,
+            revision=base,
             theme=plan.theme,
             palette=THEMES[plan.theme],
             font=FONT,
             slides=slides,
         )
-        self._repos.deck.save(new_deck)
-        self._repos.project.save_state(
-            state.model_copy(
-                update={"phase": "generated", "built": built, "deck_revision": revision}
-            )
+        self._revisions.commit(
+            new_deck, state.model_copy(update={"phase": "generated", "built": built})
         )
         issues = self._checker.check_deck(new_deck, plan)
         failed = [r.draft.id for r in results if r.slide is None]

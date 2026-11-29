@@ -4,11 +4,12 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
-from decks.agents.exceptions import DeckMissingError, TurnInProgressError
+from decks.agents.exceptions import TurnInProgressError
 from decks.agents.repos import ProjectRepositories, Repos
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
 from decks.agents.services.element_ai import ElementAiEditor
+from decks.agents.services.revisions import DeckRevisions
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
     InvalidElementChangeError,
@@ -29,7 +30,6 @@ from decks.api.deck.models import (
     SlideHtml,
     SlideInfo,
 )
-from decks.models.build import BuildState
 from decks.models.elements import Element, Image, ImageSource, Table
 from decks.models.history import DeckHistory
 from decks.models.slides import Deck, Slide, ZMove
@@ -211,25 +211,12 @@ class DeckService:
         base_revision: int | None,
         change: Callable[[Slide], tuple[Slide, str | None]],
     ) -> EditResult:
-        deck = self._load(repos)
-        if base_revision is not None and base_revision != deck.revision:
-            raise StaleDeckRevisionError(base_revision, deck.revision)
-        if not 0 <= index < len(deck.slides):
-            raise SlideIndexNotFoundError(repos.project_id, index)
-        updated, element_id = change(deck.slides[index])
-        slides = list(deck.slides)
-        slides[index] = updated
-        history = (repos.history.load() or DeckHistory()).recorded(deck)
-        repos.history.save(history)
-        editor = DeckEditor(repos, DeckChecker())
-        revision = editor.commit(deck.model_copy(update={"slides": slides}), updated)
-        return EditResult(
-            revision=revision,
-            element=self._element(index, updated, element_id),
-            issues=editor.check_slide(updated),
-            can_undo=history.can_undo,
-            can_redo=history.can_redo,
-        )
+        revisions = DeckRevisions(repos)
+        deck = self._current(revisions, base_revision)
+        updated, element_id = change(self._slide(repos, deck, index))
+        history = revisions.record(deck)
+        revision = revisions.commit(deck.with_slide(index, updated), edited=updated.id)
+        return self._result(repos, revision, history, updated, element_id)
 
     async def _ai_edit(
         self,
@@ -239,50 +226,33 @@ class DeckService:
         instruction: str,
         base_revision: int | None,
     ) -> EditResult:
-        deck = await asyncio.to_thread(self._load, repos)
-        if base_revision is not None and base_revision != deck.revision:
-            raise StaleDeckRevisionError(base_revision, deck.revision)
-        if not 0 <= index < len(deck.slides):
-            raise SlideIndexNotFoundError(repos.project_id, index)
-        slide = deck.slides[index]
+        revisions = DeckRevisions(repos)
+        deck = await asyncio.to_thread(self._current, revisions, base_revision)
+        slide = self._slide(repos, deck, index)
         self._require(slide, index, element_id)
-        before = repos.history.load()
-        state = repos.project.load_state()
-        history = (before or DeckHistory()).recorded(deck)
-        repos.history.save(history)
+        snapshot = revisions.snapshot(deck)
+        history = revisions.record(deck)
         try:
             await self._element_ai.edit(repos, slide.id, element_id, instruction)
-            return await asyncio.to_thread(self._finish_ai_edit, repos, index, element_id, history)
+            return await asyncio.to_thread(
+                self._finish_ai_edit, repos, revisions, index, element_id, history
+            )
         except BaseException:
-            self._rollback(repos, deck, before, state)
+            revisions.restore(snapshot)
+            self._prune_pictures(repos, deck, snapshot.history or DeckHistory())
             raise
 
     def _finish_ai_edit(
-        self, repos: Repos, index: int, element_id: str, history: DeckHistory
+        self,
+        repos: Repos,
+        revisions: DeckRevisions,
+        index: int,
+        element_id: str,
+        history: DeckHistory,
     ) -> EditResult:
-        deck = self._load(repos)
-        slide = deck.slides[index]
+        deck = revisions.load()
         self._prune_pictures(repos, deck, history)
-        return EditResult(
-            revision=deck.revision,
-            element=self._element(index, slide, element_id),
-            issues=DeckEditor(repos, DeckChecker()).check_slide(slide),
-            can_undo=history.can_undo,
-            can_redo=history.can_redo,
-        )
-
-    def _rollback(
-        self, repos: Repos, deck: Deck, history: DeckHistory | None, state: BuildState
-    ) -> None:
-        """Bring back the deck, its revision, the history and the build state from before.
-
-        The locks keep every client from seeing the revisions in between, so the revision of the
-        client stays the right one for its next edit.
-        """
-        repos.history.save(history or DeckHistory())
-        repos.deck.save(deck)
-        repos.project.save_state(state)
-        self._prune_pictures(repos, deck, history or DeckHistory())
+        return self._result(repos, deck.revision, history, deck.slides[index], element_id)
 
     def _prune_pictures(self, repos: Repos, deck: Deck, history: DeckHistory) -> None:
         """Delete the pictures that an AI edit made and that no deck, undo step or plan uses."""
@@ -295,40 +265,70 @@ class DeckService:
         VisualService(repos.assets).prune(deck.visual_ids | history.visual_ids | planned)
 
     def _undo(self, repos: Repos) -> EditResult:
-        deck = self._load(repos)
-        history = repos.history.load() or DeckHistory()
+        revisions = DeckRevisions(repos)
+        deck = revisions.load()
+        history = revisions.history()
         if not history.can_undo:
             raise NothingToUndoError
         history, previous = history.undone(deck)
-        return self._restore(repos, deck, previous, history)
+        return self._restore(repos, revisions, deck, previous, history)
 
     def _redo(self, repos: Repos) -> EditResult:
-        deck = self._load(repos)
-        history = repos.history.load() or DeckHistory()
+        revisions = DeckRevisions(repos)
+        deck = revisions.load()
+        history = revisions.history()
         if not history.can_redo:
             raise NothingToRedoError
         history, following = history.redone(deck)
-        return self._restore(repos, deck, following, history)
+        return self._restore(repos, revisions, deck, following, history)
 
     def _restore(
-        self, repos: Repos, current: Deck, target: Deck, history: DeckHistory
+        self,
+        repos: Repos,
+        revisions: DeckRevisions,
+        current: Deck,
+        target: Deck,
+        history: DeckHistory,
     ) -> EditResult:
         """Save ``target`` as the next revision, so that a client sees a change."""
-        repos.history.save(history)
-        editor = DeckEditor(repos, DeckChecker())
-        revision = editor.commit(target.model_copy(update={"revision": current.revision}))
+        revisions.save_history(history)
+        revision = revisions.commit(target.model_copy(update={"revision": current.revision}))
+        return self._result(repos, revision, history)
+
+    def _result(
+        self,
+        repos: Repos,
+        revision: int,
+        history: DeckHistory,
+        slide: Slide | None = None,
+        element_id: str | None = None,
+    ) -> EditResult:
+        """Return the answer to an edit. ``slide`` is the edited slide; an undo has none."""
         return EditResult(
             revision=revision,
-            element=None,
-            issues=[],
+            element=self._element(slide, element_id) if slide is not None else None,
+            issues=DeckEditor(repos, DeckChecker()).check_slide(slide) if slide is not None else [],
             can_undo=history.can_undo,
             can_redo=history.can_redo,
         )
 
+    def _current(self, revisions: DeckRevisions, base_revision: int | None) -> Deck:
+        """Return the deck. Raise when the client edits an older revision than the saved one."""
+        deck = revisions.load()
+        if base_revision is not None and base_revision != deck.revision:
+            raise StaleDeckRevisionError(base_revision, deck.revision)
+        return deck
+
+    def _slide(self, repos: Repos, deck: Deck, index: int) -> Slide:
+        if not 0 <= index < len(deck.slides):
+            raise SlideIndexNotFoundError(repos.project_id, index)
+        return deck.slides[index]
+
     def _info(self, repos: Repos) -> DeckInfo:
-        deck = self._load(repos)
+        revisions = DeckRevisions(repos)
+        deck = revisions.load()
         plan = repos.plan.load()
-        history = repos.history.load() or DeckHistory()
+        history = revisions.history()
         digest = SlideDigest(deck)
         slides = []
         for index, slide in enumerate(deck.slides):
@@ -345,22 +345,14 @@ class DeckService:
         )
 
     def _slide_html(self, repos: Repos, index: int, known_revision: str | None) -> SlideHtml:
-        deck = self._load(repos)
-        if not 0 <= index < len(deck.slides):
-            raise SlideIndexNotFoundError(repos.project_id, index)
-        revision = SlideDigest(deck).of(deck.slides[index])
+        deck = DeckRevisions(repos).load()
+        revision = SlideDigest(deck).of(self._slide(repos, deck, index))
         if revision == known_revision:
             return SlideHtml(revision=revision, html=None)
         html = HtmlRenderer(deck, EMBEDDED_PAGE).slide_document(index)
         return SlideHtml(revision=revision, html=html)
 
-    def _load(self, repos: Repos) -> Deck:
-        deck = repos.deck.load()
-        if deck is None:
-            raise DeckMissingError
-        return deck
-
-    def _element(self, index: int, slide: Slide, element_id: str | None) -> ElementInfo | None:
+    def _element(self, slide: Slide, element_id: str | None) -> ElementInfo | None:
         if element_id is None:
             return None
         return next((e for e in SlideInfo.elements_of(slide) if e.id == element_id), None)

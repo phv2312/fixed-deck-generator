@@ -54,7 +54,7 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 - **Tools.** Table: `read_table`, `insert_row`, `delete_row`, `update_cell`, `set_table`. The row logic is in `Table.with_row_inserted`, `with_row_deleted` and `with_cell`, which move `highlight_row` with its row. Chart: `read_chart`, `set_chart`. A doughnut chart takes one series. Picture: `save_image` only. The run ends when `set_chart` or `save_image` saved, or when the agent replies.
 - **Picture.** The agent gets the system prompt of the visual agent, the current SVG and the instruction. `VisualService.save` stores the new picture as `v<n+1>` with `parent` set to `v<n>`. The image then points at it and its `source` is `{kind: "visual", id}`. After the run, `VisualService.prune` deletes the pictures that have a `parent` and that no deck, no undo step and no plan slide uses. It needs Chrome.
 - **Checks.** After a run, the layout errors of the element go back to the agent, at most `MAX_FIX_ROUNDS` times. A run that leaves the element as it was gives `ElementEditFailedError`.
-- **Undo.** `DeckService.ai_edit` records one history step before the run. The tools commit each call, with no step of their own. When the run fails or changes nothing, the deck and the history go back as they were. The call holds the chat-turn lock and the write lock, so a chat turn or another edit gets 409 until it ends.
+- **Undo.** `DeckService.ai_edit` records one history step before the run. The tools commit each call, with no step of their own. When the run fails or changes nothing, `DeckRevisions.restore` writes the deck, the history and the build state back as they were. The call holds the chat-turn lock and the write lock, so a chat turn or another edit gets 409 until it ends.
 
 ## Services
 
@@ -63,6 +63,7 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 | `InterviewService` | Edits the plan. Keeps the phase. Runs `final_check`. |
 | `DeckGenerator` | Turns a plan into a deck. See [deck-generation.md](deck-generation.md). |
 | `DeckEditor` | Edits single elements of a built deck: style, text, table rows, a chart spec, an image source. |
+| `DeckRevisions` | The only writer of `deck.json`. `commit` saves the next revision, keeps `deck_revision` of the build state equal to it, and marks an edited slide. It also records and restores the undo history. The generator, `DeckEditor` and the HTTP `DeckService` use it. |
 | `ElementAiEditor` | Runs one small agent on one table, chart or visual picture, for the AI edit of the editor. |
 | `DeckChecker` | Checks slides: empty, bounds, text overflow, numbers. |
 | `LayoutFitter` | Lowers the font size of a text that overflows its box. |

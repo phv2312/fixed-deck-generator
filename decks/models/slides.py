@@ -306,6 +306,12 @@ class Deck(BaseModel):
     font: str
     slides: list[Slide]
 
+    def with_slide(self, index: int, slide: Slide) -> "Deck":
+        """Return a copy where slide ``index`` is replaced by ``slide``."""
+        slides = list(self.slides)
+        slides[index] = slide
+        return self.model_copy(update={"slides": slides})
+
     @property
     def visual_ids(self) -> set[str]:
         """The ids of the visual assets that the pictures of the deck use."""
