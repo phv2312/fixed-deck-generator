@@ -17,9 +17,11 @@ class DeckChecker:
     fill the slide again; ``warning`` issues only go in the report.
     """
 
-    def __init__(self, metrics: TextMetrics | None = None) -> None:
+    def __init__(
+        self, *, metrics: TextMetrics | None = None, tables: TableLayout | None = None
+    ) -> None:
         self._metrics = metrics or TextMetrics()
-        self._tables = TableLayout(self._metrics)
+        self._tables = tables or TableLayout(self._metrics)
 
     def check_slide(
         self, slide: Slide, draft: SlideDraft | None, *, width: int = 1280, height: int = 720

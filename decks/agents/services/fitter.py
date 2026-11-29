@@ -9,9 +9,11 @@ from decks.text_metrics import TextMetrics
 class LayoutFitter:
     """Lower the font size of each text that overflows its box, down to the smallest scale size."""
 
-    def __init__(self, metrics: TextMetrics | None = None) -> None:
+    def __init__(
+        self, *, metrics: TextMetrics | None = None, tables: TableLayout | None = None
+    ) -> None:
         self._metrics = metrics or TextMetrics()
-        self._tables = TableLayout(self._metrics)
+        self._tables = tables or TableLayout(self._metrics)
 
     def fit(self, slide: Slide) -> Slide:
         """Return a copy of ``slide`` in which every text fits its box when the scale allows."""

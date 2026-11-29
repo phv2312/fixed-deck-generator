@@ -29,12 +29,17 @@ class DeckEditor:
     """Read and change elements of the built deck."""
 
     def __init__(
-        self, repos: Repos, checker: DeckChecker, metrics: TextMetrics | None = None
+        self,
+        repos: Repos,
+        checker: DeckChecker,
+        *,
+        metrics: TextMetrics | None = None,
+        tables: TableLayout | None = None,
     ) -> None:
         self._repos = repos
         self._checker = checker
         self._metrics = metrics or TextMetrics()
-        self._tables = TableLayout(self._metrics)
+        self._tables = tables or TableLayout(self._metrics)
 
     def read_slide(self, slide_id: str) -> SlideView:
         """Return a short view of every element of a slide."""
