@@ -93,13 +93,13 @@ Inject each collaborator through the constructor. A class can create a default f
 - It holds no resource that must be closed.
 - It does not need another collaborator of the owner.
 
-Make the parameter keyword-only. Test for `is None`. Do not write `formatter or Formatter()`.
+Make the parameter keyword-only. Write the default with `or`, as in `formatter or Formatter()`. A collaborator is never an empty value such as `{}`, so `or` is safe.
 
 ```python
 class ReportService:
     def __init__(self, orders: OrderRepository, *, formatter: Formatter | None = None) -> None:
         self._orders = orders
-        self._formatter = formatter if formatter is not None else Formatter()
+        self._formatter = formatter or Formatter()
 ```
 
 ## Use at the edge
