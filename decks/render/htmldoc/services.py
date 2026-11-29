@@ -6,7 +6,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from decks.design import LINE_HEIGHT, MONO_FONT, TYPE
-from decks.models.elements import BULLET, Chart, Group, Image, Line, Polygon, Shape, Table, Text
+from decks.models.elements import BULLET, Group, Image, Line, Polygon, Shape, Table, Text
 from decks.models.slides import Deck, Slide
 from decks.render.base import DeckRenderer
 
@@ -81,10 +81,6 @@ class HtmlRenderer(DeckRenderer[str]):
     def group(self, e: Group, children: list[str]) -> str:
         """Render a group as a wrapper that keeps the child coordinates."""
         return self._render("group", e=e, children=children)
-
-    def chart(self, e: Chart) -> str:
-        """Render a dashed placeholder, because charts have no native HTML output yet."""
-        return self._render("chart", e=e)
 
     def slide(self, slide: Slide, parts: list[str], number: int) -> str:
         """Render a ``<section>`` with the elements and the slide number."""

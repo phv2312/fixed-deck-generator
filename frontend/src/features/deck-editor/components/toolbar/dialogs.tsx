@@ -126,47 +126,6 @@ export function CellsDialog(props: DialogProps): React.JSX.Element {
   );
 }
 
-function parseData(text: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-function DataForm({ element, onClose, onSave }: Omit<DialogProps, "open">): React.JSX.Element {
-  const [text, setText] = useState(() => JSON.stringify(element.props.data ?? {}, null, 2));
-  const parsed = parseData(text);
-  return (
-    <>
-      <DialogContent>
-        <TextField
-          label={D.dataField}
-          multiline
-          minRows={8}
-          fullWidth
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          error={parsed === null}
-          helperText={parsed === null ? D.dataInvalid : " "}
-          sx={{ mt: 1 }}
-        />
-      </DialogContent>
-      <Actions onClose={onClose} onSave={() => parsed && onSave({ data: parsed })} disabled={parsed === null} />
-    </>
-  );
-}
-
-export function DataDialog(props: DialogProps): React.JSX.Element {
-  return (
-    <Dialog open={props.open} onClose={props.onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{D.dataTitle}</DialogTitle>
-      {props.open && <DataForm element={props.element} onClose={props.onClose} onSave={props.onSave} />}
-    </Dialog>
-  );
-}
-
 interface ImageUrlDialogProps {
   open: boolean;
   initial: string;

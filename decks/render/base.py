@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+from decks.builders.charts import ChartRenderer
 from decks.models.elements import (
     Chart,
     Element,
@@ -55,10 +56,6 @@ class DeckRenderer[T](ABC):
         """Render a group from its already rendered children."""
 
     @abstractmethod
-    def chart(self, e: Chart) -> T:
-        """Render a chart."""
-
-    @abstractmethod
     def slide(self, slide: Slide, parts: list[T], number: int) -> T:
         """Render one slide from its rendered elements. ``number`` starts at 1."""
 
@@ -84,7 +81,7 @@ class DeckRenderer[T](ABC):
             case Group():
                 return self.group(e, [self.element(child) for child in e.children])
             case Chart():
-                return self.chart(e)
+                return self._chart(e)
             case _:
                 raise UnsupportedElementError(type(e).__name__)
 
@@ -94,3 +91,13 @@ class DeckRenderer[T](ABC):
             self.slide(s, [self.element(e) for e in s.elements], number)
             for number, s in enumerate(self.deck.slides, 1)
         ]
+
+    def _chart(self, e: Chart) -> T:
+        """Draw the chart into its box and render the parts as one group with the id of ``e``.
+
+        The parts are made again from the spec each time. The deck does not store them.
+        """
+        drawn = ChartRenderer(e.spec).draw(e.x, e.y, e.w, e.h)
+        parts = [p.model_copy(update={"id": f"{e.id}.{n}"}) for n, p in enumerate(drawn, 1)]
+        group = Group(id=e.id, name="chart", children=parts)
+        return self.group(group, [self.element(p) for p in parts])

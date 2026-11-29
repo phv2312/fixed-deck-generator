@@ -24,3 +24,7 @@ class AgentPrompts:
     def interview(self, *, catalog: str, state: str) -> str:
         """System prompt of the interview agent, with the slide catalog and the plan state."""
         return self._templates.render("interview.j2", catalog=catalog, state=state)
+
+    def element(self, kind: str, **context: object) -> str:
+        """System prompt of the agent that edits one element of ``kind``: table, chart or image."""
+        return self._templates.render(f"element_{kind}.j2", **context)

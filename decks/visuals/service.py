@@ -57,8 +57,13 @@ class VisualService:
             ]
         return [*issues, *self._checker.geometry(measurement, pixels)]
 
-    async def save(self, kind: VisualKind, alt: str, svg: str, theme: ThemeName) -> VisualResult:
-        """Check ``svg``. When it passes, render it and store it as a new asset."""
+    async def save(
+        self, kind: VisualKind, alt: str, svg: str, theme: ThemeName, parent: str | None = None
+    ) -> VisualResult:
+        """Check ``svg``. When it passes, render it and store it as a new asset.
+
+        ``parent`` is the id of the picture that this one is an edit of.
+        """
         issues = await self.check(svg, theme)
         if any(i.severity == "error" for i in issues):
             return VisualResult(ok=False, issues=issues)
@@ -76,7 +81,7 @@ class VisualService:
         async with self._lock:
             visual_id = self._assets.next_id()
             manifest = VisualManifest(
-                id=visual_id, kind=kind, alt=alt, theme=theme, warnings=warnings
+                id=visual_id, kind=kind, alt=alt, theme=theme, warnings=warnings, parent=parent
             )
             self._assets.save(manifest, svg, png)
         width, height = PICTURE_SIZE
@@ -110,6 +115,16 @@ class VisualService:
                 continue
             self._assets.save_png(manifest.model_copy(update={"theme": theme}), png)
         return warnings
+
+    def prune(self, in_use: set[str]) -> list[str]:
+        """Delete the pictures that an edit made and that nothing uses. Return their ids.
+
+        A picture that did not come from an edit stays: the plan may still name it.
+        """
+        gone = [m.id for m in self._assets.manifests() if m.parent and m.id not in in_use]
+        for visual_id in gone:
+            self._assets.delete(visual_id)
+        return gone
 
     def resolve(self, path: str) -> str | None:
         """Return the absolute file of an asset path, or ``None`` when it is not usable."""

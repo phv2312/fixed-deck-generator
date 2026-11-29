@@ -79,6 +79,7 @@ The `deck` feature (`decks/api/deck/`) reads the built deck and edits its elemen
 | `POST /slides/{i}/elements` `{base_revision?, kind, props}` | 201. Add a `text`, `image`, `table`, `shape` or `chart` on top. An image needs `props.src`. |
 | `DELETE /slides/{i}/elements/{eid}?base_revision` | Remove an element, also from inside a group. |
 | `POST /slides/{i}/elements/{eid}/duplicate` | 201. Copy a top-level element, 16 units down and right, above the original. |
+| `POST /slides/{i}/elements/{eid}/ai-edit` `{base_revision?, instruction}` | Change the content of a `table`, a `chart`, or an `image` whose `props.source.kind` is `visual`. Returns the same body as `PATCH` and is one undo step. It waits for the agent, so it can take some seconds. 422 `ElementNotEditableError` for another element or an image of unknown source, 422 `ElementEditFailedError` when the AI left the element as it was, 409 while a chat turn runs. See [agent-layer.md](./agent-layer.md). |
 | `POST /slides/{i}/elements/{eid}/order` `{move}` | `forward`, `backward`, `front` or `back`. |
 | `POST /undo`, `POST /redo` | Move along the edit history. `element` is `null`. |
 

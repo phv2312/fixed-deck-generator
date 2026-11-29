@@ -2,8 +2,9 @@ import pytest
 from agents.testing import ScriptedModel
 from pydantic import ValidationError
 
-from decks.agents.exceptions import ElementNotFoundError
+from decks.agents.exceptions import ElementNotFoundError, FieldNotEditableError
 from decks.agents.repos import Repos
+from decks.agents.services.deck_editor import TABLE_AI_FIELDS
 from decks.models.elements import Table, Text
 from decks.models.slides import Deck, Slide
 from decks.models.theme import FONT, THEMES
@@ -103,3 +104,31 @@ def test_view_shows_a_highlight_on_the_first_row_and_column(saved: Repos) -> Non
     assert view.style["highlight_row"] == "0"
     assert view.style["highlight_col"] == "0"
     assert "header" not in view.style  # False stays hidden
+
+
+def test_row_tools_keep_the_highlight_on_its_row(saved: Repos) -> None:
+    """Test that a row above the highlight moves it, and the layout follows the new row count."""
+    editor = make_context(saved, ScriptedModel([])).editor
+    deck = saved.deck.load()
+    assert deck is not None
+    slide = deck.slides[0]
+    saved.deck.save(
+        deck.model_copy(update={"slides": [slide.updated("tb1", {"highlight_row": 1})]})
+    )
+
+    editor.insert_row("p1", "tb1", 1, ["Att", "9"])
+
+    table = saved.deck.load().slides[0].element("tb1")  # ty: ignore[possibly-missing-attribute]
+    assert isinstance(table, Table)
+    assert table.highlight_row == 2
+    assert table.rows[3] == ["RNN-T", "14"]
+    assert table.h == 4 * 54
+
+
+def test_ai_edit_cannot_change_a_field_outside_its_list(saved: Repos) -> None:
+    """Test that a save of the box or the rules is refused, whatever the caller asks."""
+    editor = make_context(saved, ScriptedModel([])).editor
+    location = editor._locate("p1")
+
+    with pytest.raises(FieldNotEditableError, match="may not change x"):
+        editor._save(location.deck, location.slide, 0, "tb1", {"x": 5}, allowed=TABLE_AI_FIELDS)

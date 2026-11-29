@@ -1,0 +1,130 @@
+"""Tools of the agents that edit one element. The context names the element: no tool takes an id."""
+
+from agents import FunctionToolResult, RunContextWrapper, ToolsToFinalOutputResult, function_tool
+from pydantic import BaseModel, Field
+
+from decks.agents.context import ElementContext
+from decks.agents.models import ElementChange, TableView
+from decks.agents.tools.errors import tool_error
+from decks.models.chart import ChartSpec, ChartType
+from decks.models.elements import ImageSource
+from decks.visuals.models import VisualKind, VisualResult
+
+SET_CHART, SAVE_IMAGE = "set_chart", "save_image"
+
+
+class ChartSeries(BaseModel):
+    """One series of a chart."""
+
+    name: str
+    values: list[float] = Field(description="One value per category.")
+
+
+@function_tool(failure_error_function=tool_error)
+def read_table(ctx: RunContextWrapper[ElementContext]) -> TableView:
+    """Read the rows of the table and its highlight."""
+    return ctx.context.editor.read_table(ctx.context.slide_id, ctx.context.element_id)
+
+
+@function_tool(failure_error_function=tool_error)
+def insert_row(
+    ctx: RunContextWrapper[ElementContext], index: int, cells: list[str]
+) -> ElementChange:
+    """Insert a row before row `index`. Row 0 is the header. `cells` has one text per column."""
+    c = ctx.context
+    return c.editor.insert_row(c.slide_id, c.element_id, index, cells)
+
+
+@function_tool(failure_error_function=tool_error)
+def delete_row(ctx: RunContextWrapper[ElementContext], index: int) -> ElementChange:
+    """Delete row `index`. Row 0 is the header. The header cannot be deleted."""
+    c = ctx.context
+    return c.editor.delete_row(c.slide_id, c.element_id, index)
+
+
+@function_tool(failure_error_function=tool_error)
+def update_cell(
+    ctx: RunContextWrapper[ElementContext], row: int, col: int, text: str
+) -> ElementChange:
+    """Replace the text of one cell. `row` counts the header as row 0."""
+    c = ctx.context
+    return c.editor.update_cell(c.slide_id, c.element_id, row, col, text)
+
+
+@function_tool(failure_error_function=tool_error)
+def set_table(ctx: RunContextWrapper[ElementContext], rows: list[list[str]]) -> ElementChange:
+    """Replace all rows. Use it for many cells, or to add or remove a column.
+
+    Send every row again, the header first, with the same number of cells in each row.
+    """
+    c = ctx.context
+    return c.editor.set_table(c.slide_id, c.element_id, rows)
+
+
+@function_tool(failure_error_function=tool_error)
+def read_chart(ctx: RunContextWrapper[ElementContext]) -> ChartSpec:
+    """Read the type, the categories and the series of the chart."""
+    return ctx.context.editor.read_chart(ctx.context.slide_id, ctx.context.element_id)
+
+
+@function_tool(name_override=SET_CHART, failure_error_function=tool_error)
+def set_chart(
+    ctx: RunContextWrapper[ElementContext],
+    type: ChartType,
+    categories: list[str],
+    series: list[ChartSeries],
+    unit: str | None = None,
+    *,
+    labels: bool = True,
+    highlight: int | None = None,
+    centre: str | None = None,
+    totals: list[int] | None = None,
+) -> ElementChange:
+    """Replace the chart. Send everything: the chart is made again from these values."""
+    spec = ChartSpec(
+        type=type,
+        categories=categories,
+        series={s.name: s.values for s in series},
+        unit=unit,
+        labels=labels,
+        highlight=highlight,
+        centre=centre,
+        totals=totals,
+    )
+    c = ctx.context
+    return c.editor.set_chart(c.slide_id, c.element_id, spec)
+
+
+@function_tool(name_override=SAVE_IMAGE, failure_error_function=tool_error)
+async def save_image(ctx: RunContextWrapper[ElementContext], svg: str, alt: str) -> VisualResult:
+    """Check and save the new SVG. It returns issues to fix, or saves it as the new picture."""
+    c = ctx.context
+    manifest = c.repos.assets.manifest(c.parent_visual or "")
+    kind: VisualKind = manifest.kind if manifest is not None else "diagram"
+    result = await c.visuals.save(kind, alt, svg, c.theme, parent=c.parent_visual)
+    if result.ok and result.id and result.path:
+        path = c.visuals.resolve(result.path)
+        if path is not None:
+            c.editor.set_image(
+                c.slide_id, c.element_id, path, ImageSource(kind="visual", id=result.id)
+            )
+    return result
+
+
+def stop_when_saved(
+    _: RunContextWrapper[ElementContext], results: list[FunctionToolResult]
+) -> ToolsToFinalOutputResult:
+    """End the run when the tool that saves the element saved it. A failed call goes on."""
+    for result in results:
+        saved = result.output
+        done = (result.tool.name == SET_CHART and isinstance(saved, ElementChange)) or (
+            result.tool.name == SAVE_IMAGE and isinstance(saved, VisualResult) and saved.ok
+        )
+        if done:
+            return ToolsToFinalOutputResult(is_final_output=True, final_output="saved")
+    return ToolsToFinalOutputResult(is_final_output=False)
+
+
+TABLE_TOOLS = [read_table, insert_row, delete_row, update_cell, set_table]
+CHART_TOOLS = [read_chart, set_chart]
+IMAGE_TOOLS = [save_image]

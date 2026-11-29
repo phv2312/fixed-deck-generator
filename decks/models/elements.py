@@ -1,19 +1,25 @@
 """Positioned elements. All coordinates are absolute slide pixels (top-left origin).
 Colors are theme tokens (e.g. "primary") or hex strings ("#RRGGBB")."""
 
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from decks.models.chart import ChartSpec
 from decks.models.exceptions import (
+    TableColumnIndexError,
+    TableHeaderRowError,
     TableHighlightRangeError,
     TableListLengthError,
+    TableRowIndexError,
     TableRowWidthError,
     TableSizeError,
 )
 
 MAX_TABLE_ROWS, MAX_TABLE_COLUMNS = 40, 12
 
+VISUAL_PATH = re.compile(r"(?:^|/)assets/(v\d+)\.png$")
 BULLET = "• "  # a text line that starts with this is a list item; the renderer hangs its wraps
 
 
@@ -50,10 +56,27 @@ class Shape(_Box):
     radius: float = 0  # corner radius for rect
 
 
+class ImageSource(BaseModel):
+    """Where a picture came from. A kind of source has one handler that can edit it.
+
+    ``visual`` is a picture that the visual agent made: ``id`` is its asset id, such as ``v3``.
+    """
+
+    kind: Literal["visual"]
+    id: str
+
+    @classmethod
+    def of_path(cls, path: str) -> "ImageSource | None":
+        """Return the visual source of ``path`` when it is the PNG of a project asset."""
+        found = VISUAL_PATH.search(path)
+        return cls(kind="visual", id=found.group(1)) if found else None
+
+
 class Image(_Box):
     type: Literal["image"] = "image"
     src: str
     fit: Literal["cover", "contain"] = "cover"
+    source: ImageSource | None = None
 
 
 class Table(_Box):
@@ -87,6 +110,60 @@ class Table(_Box):
         """Return the number of rows below the header."""
         return len(self.rows) - (1 if self.header and self.rows else 0)
 
+    def with_row_inserted(self, index: int, cells: list[str]) -> "Table":
+        """Return a copy with a row at ``index``, counted over all rows, the header too.
+
+        The row goes before the row that is at ``index``. ``index`` equal to the number of rows
+        adds it at the end. The highlighted row moves down when the new row is above it.
+        """
+        if not 0 <= index <= len(self.rows):
+            raise TableRowIndexError(index, len(self.rows))
+        if self.header and index == 0:
+            raise TableHeaderRowError
+        body = index - self._offset
+        highlight = self.highlight_row
+        if highlight is not None and body <= highlight:
+            highlight += 1
+        rows = [*self.rows[:index], list(cells), *self.rows[index:]]
+        return self._revised(rows, highlight)
+
+    def with_row_deleted(self, index: int) -> "Table":
+        """Return a copy without the row at ``index``, counted over all rows, the header too.
+
+        The highlighted row moves up when the deleted row is above it. It is cleared when it is
+        the deleted row.
+        """
+        if not 0 <= index < len(self.rows):
+            raise TableRowIndexError(index, len(self.rows) - 1)
+        if self.header and index == 0:
+            raise TableHeaderRowError
+        body = index - self._offset
+        highlight = self.highlight_row
+        if highlight is not None:
+            highlight = None if highlight == body else highlight - (1 if highlight > body else 0)
+        rows = [*self.rows[:index], *self.rows[index + 1 :]]
+        return self._revised(rows, highlight)
+
+    def with_cell(self, row: int, col: int, text: str) -> "Table":
+        """Return a copy where the cell at ``row`` and ``col`` has ``text``."""
+        if not 0 <= row < len(self.rows):
+            raise TableRowIndexError(row, len(self.rows) - 1)
+        if not 0 <= col < self.columns:
+            raise TableColumnIndexError(col, self.columns - 1)
+        rows = [list(r) for r in self.rows]
+        rows[row][col] = text
+        return self._revised(rows, self.highlight_row)
+
+    @property
+    def _offset(self) -> int:
+        """Return the number of header rows above the body."""
+        return 1 if self.header else 0
+
+    def _revised(self, rows: list[list[str]], highlight_row: int | None) -> "Table":
+        """Return a validated copy with ``rows`` and ``highlight_row``."""
+        data = {**self.model_dump(), "rows": rows, "highlight_row": highlight_row}
+        return type(self).model_validate(data)
+
     @model_validator(mode="after")
     def _check(self) -> Self:
         n = self.columns
@@ -106,12 +183,25 @@ class Table(_Box):
         return self
 
 
+DEFAULT_CHART = ChartSpec(type="column", categories=["A", "B", "C"], series=[3, 5, 4])
+
+
 class Chart(_Box):
-    """Native chart (data only). Not rendered natively yet; builders use primitives."""
+    """Native chart. The spec is the data. It is drawn from the spec each time, not stored.
+
+    A bubble chart is not a chart element: it has its own slide kind.
+    """
 
     type: Literal["chart"] = "chart"
-    kind: Literal["bar", "line", "pie", "bubble"] = "bar"
-    data: dict = Field(default_factory=dict)
+    spec: ChartSpec = Field(default=DEFAULT_CHART, description="Type, categories and series.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_legacy(cls, data: object) -> object:
+        """Drop ``kind`` and ``data`` of a chart that an older version saved."""
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if k not in ("kind", "data")}
+        return data
 
 
 class Polygon(BaseModel):

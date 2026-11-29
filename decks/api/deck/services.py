@@ -8,6 +8,7 @@ from decks.agents.exceptions import DeckMissingError, TurnInProgressError
 from decks.agents.repos import ProjectRepositories, Repos
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
+from decks.agents.services.element_ai import ElementAiEditor
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
     InvalidElementChangeError,
@@ -28,12 +29,13 @@ from decks.api.deck.models import (
     SlideHtml,
     SlideInfo,
 )
-from decks.models.elements import Element, Image, Table
+from decks.models.elements import Element, Image, ImageSource, Table
 from decks.models.history import DeckHistory
 from decks.models.slides import Deck, Slide, ZMove
 from decks.render.htmldoc.models import HtmlPageStyle
 from decks.render.htmldoc.services import HtmlRenderer
 from decks.table_layout import TableLayout
+from decks.visuals.service import VisualService
 
 # A slide page that sits in an iframe: no backdrop, no gap, and it scales to the frame width.
 EMBEDDED_PAGE = HtmlPageStyle(title="Slide", backdrop="transparent", gap=0, margin=0)
@@ -58,8 +60,10 @@ class DeckService:
         repositories: ProjectRepositories,
         new_id: Callable[[], str] = new_element_id,
         table_layout: TableLayout | None = None,
+        element_ai: ElementAiEditor | None = None,
     ) -> None:
         self._repositories = repositories
+        self._element_ai = element_ai or ElementAiEditor()
         self._new_id = new_id
         self._tables = table_layout or TableLayout()
 
@@ -154,6 +158,25 @@ class DeckService:
 
         return await self._edit(project_id, index, base_revision, change)
 
+    async def ai_edit(
+        self,
+        project_id: str,
+        index: int,
+        element_id: str,
+        instruction: str,
+        base_revision: int | None,
+    ) -> EditResult:
+        """Change the content of one element with an agent. The whole run is one undo step.
+
+        The deck is as before when the run fails or changes nothing. A chat turn cannot start,
+        and no other edit runs, until the agent is done.
+        """
+        repos = self._repositories.for_project(project_id)
+        if repos.turn_lock.locked():
+            raise TurnInProgressError(project_id)
+        async with repos.turn_lock, repos.lock:
+            return await self._ai_edit(repos, index, element_id, instruction, base_revision)
+
     async def undo(self, project_id: str) -> EditResult:
         """Return the deck to the revision before the last edit."""
         return await self._locked(project_id, self._undo)
@@ -206,6 +229,62 @@ class DeckService:
             can_undo=history.can_undo,
             can_redo=history.can_redo,
         )
+
+    async def _ai_edit(
+        self,
+        repos: Repos,
+        index: int,
+        element_id: str,
+        instruction: str,
+        base_revision: int | None,
+    ) -> EditResult:
+        deck = await asyncio.to_thread(self._load, repos)
+        if base_revision is not None and base_revision != deck.revision:
+            raise StaleDeckRevisionError(base_revision, deck.revision)
+        if not 0 <= index < len(deck.slides):
+            raise SlideIndexNotFoundError(repos.project_id, index)
+        slide = deck.slides[index]
+        self._require(slide, index, element_id)
+        before = repos.history.load()
+        history = (before or DeckHistory()).recorded(deck)
+        repos.history.save(history)
+        try:
+            await self._element_ai.edit(repos, slide.id, element_id, instruction)
+        except BaseException:
+            self._rollback(repos, deck, before)
+            raise
+        return await asyncio.to_thread(self._finish_ai_edit, repos, index, element_id, history)
+
+    def _finish_ai_edit(
+        self, repos: Repos, index: int, element_id: str, history: DeckHistory
+    ) -> EditResult:
+        deck = self._load(repos)
+        slide = deck.slides[index]
+        self._prune_pictures(repos, deck, history)
+        return EditResult(
+            revision=deck.revision,
+            element=self._element(index, slide, element_id),
+            issues=DeckEditor(repos, DeckChecker()).check_slide(slide),
+            can_undo=history.can_undo,
+            can_redo=history.can_redo,
+        )
+
+    def _rollback(self, repos: Repos, deck: Deck, history: DeckHistory | None) -> None:
+        """Bring back the deck and the history from before an AI edit."""
+        repos.history.save(history or DeckHistory())
+        current = repos.deck.load()
+        revision = current.revision if current is not None else deck.revision
+        DeckEditor(repos, DeckChecker()).commit(deck.model_copy(update={"revision": revision}))
+
+    def _prune_pictures(self, repos: Repos, deck: Deck, history: DeckHistory) -> None:
+        """Delete the pictures that an AI edit made and that no deck, undo step or plan uses."""
+        plan = repos.plan.load()
+        planned = {
+            s.id
+            for d in (plan.slides if plan else [])
+            if d.content.image and (s := ImageSource.of_path(d.content.image))
+        }
+        VisualService(repos.assets).prune(deck.visual_ids | history.visual_ids | planned)
 
     def _undo(self, repos: Repos) -> EditResult:
         deck = self._load(repos)
@@ -294,6 +373,8 @@ class DeckService:
             reason = f"fields that cannot be edited: {unknown}" if unknown else "no change given"
             raise InvalidElementChangeError(element_id, reason)
         self._check_source(element_id, changes, element.src if isinstance(element, Image) else None)
+        if isinstance(element, Image) and changes.get("src", element.src) != element.src:
+            changes = {**changes, "source": None}  # the picture is not the one that was drawn
         try:
             return slide.patched(element_id, self._relaid(element, changes))
         except ValidationError as error:

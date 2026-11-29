@@ -11,6 +11,7 @@ from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
 from decks.agents.repos import ProjectRepositories
 from decks.agents.runner import ProjectRunner
+from decks.agents.services.element_ai import ElementAiEditor
 from decks.agents.services.history import HistoryTrimmer
 from decks.settings import Settings
 
@@ -92,6 +93,11 @@ class Container:
         from decks.agents.agents.deck import build_deck_agent
 
         return build_deck_agent(self.openai_model)
+
+    @cached_property
+    def element_ai(self) -> ElementAiEditor:
+        """The editor that changes one element with an instruction."""
+        return ElementAiEditor(self.openai_model, self.run_config)
 
     @cached_property
     def repositories(self) -> ProjectRepositories:

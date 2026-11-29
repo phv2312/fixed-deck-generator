@@ -219,6 +219,25 @@ class ElementView(BaseModel):
         return value is not False and value not in (None, "", [], {})
 
 
+class TableView(BaseModel):
+    """The content of one table: every row, and what is highlighted."""
+
+    rows: list[list[str]]
+    header: bool
+    highlight_row: int | None = Field(description="Counted from the first row below the header.")
+    highlight_col: int | None
+
+    @classmethod
+    def of(cls, table: Table) -> "TableView":
+        """Show the content of ``table``."""
+        return cls(
+            rows=table.rows,
+            header=table.header,
+            highlight_row=table.highlight_row,
+            highlight_col=table.highlight_col,
+        )
+
+
 class SlideView(BaseModel):
     """Short view of one slide and its elements."""
 

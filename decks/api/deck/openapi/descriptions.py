@@ -28,8 +28,9 @@ class DeckDocs:
         "text: x, y, w, h, text, font_size, bold, italic, underline, color, font_family, align, "
         "valign, mono. shape: x, y, w, h, shape, fill, stroke, stroke_width, opacity, dash, "
         "radius. image: x, y, w, h, src, fit. table: x, y, w, h, rows, header, font_size. "
-        "chart: x, y, w, h, kind, data. An image source must be an http(s) URL or a data:image "
-        "URI.",
+        "chart: x, y, w, h, spec (the whole chart: type, categories, series). An image source "
+        "must be an http(s) URL or a data:image URI. A new `src` clears the `source` of the "
+        "image.",
     )
     CREATE: ClassVar[RouteDoc] = RouteDoc(
         "Add an element",
@@ -48,6 +49,14 @@ class DeckDocs:
     ORDER: ClassVar[RouteDoc] = RouteDoc(
         "Change the stacking order",
         "Move a top-level element one step up or down, or to the top or the bottom.",
+    )
+    AI_EDIT: ClassVar[RouteDoc] = RouteDoc(
+        "Edit an element with AI",
+        "Give one instruction, and a small agent changes the content of one table, chart, or "
+        "picture that the visual agent drew. It sees that element only, and it never changes "
+        "the box or the style. The whole run is one undo step. The call returns when the agent "
+        "is done, which can take some seconds. A chat turn in progress blocks it. Another kind "
+        "of element, or a picture of unknown source, gives 422.",
     )
     UNDO: ClassVar[RouteDoc] = RouteDoc(
         "Undo the last edit",

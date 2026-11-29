@@ -34,3 +34,8 @@ class DeckHistory(BaseModel):
         """Return the history after a redo, and the deck to restore."""
         *later, following = self.future
         return DeckHistory(past=[*self.past, current][-MAX_HISTORY:], future=later), following
+
+    @property
+    def visual_ids(self) -> set[str]:
+        """The ids of the visual assets that an undo or a redo can bring back."""
+        return {v for deck in [*self.past, *self.future] for v in deck.visual_ids}

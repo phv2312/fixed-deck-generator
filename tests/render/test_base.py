@@ -50,10 +50,6 @@ class RecordingRenderer(DeckRenderer[str]):
         """Return the method name with the rendered children."""
         return f"group({','.join(children)})"
 
-    def chart(self, e: Chart) -> str:
-        """Return the method name."""
-        return "chart"
-
     def slide(self, slide: Slide, parts: list[str], number: int) -> str:
         """Return the slide number and its parts."""
         return f"{number}:{'+'.join(parts)}"
@@ -76,13 +72,30 @@ BOX = {"x": 0, "y": 0, "w": 10, "h": 10}
         (Polygon(points=[(0, 0), (1, 1), (0, 1)]), "polygon"),
         (Image(src="a.png", **BOX), "image"),
         (Table(rows=[["a"]], **BOX), "table"),
-        (Chart(**BOX), "chart"),
         (Group(children=[Shape(**BOX), Text(text="a", **BOX)]), "group(shape,text)"),
     ],
 )
 def test_element_goes_to_the_method_of_its_type(element: Element, expected: str) -> None:
     """Each element type reaches its own method, and a group gets its rendered children."""
     assert RecordingRenderer(make_deck()).element(element) == expected
+
+
+def test_chart_is_drawn_into_a_group_with_stable_ids() -> None:
+    """A chart renders as the group of the parts that its spec draws, with ids from its own."""
+    groups: list[Group] = []
+
+    class Spy(RecordingRenderer):
+        def group(self, e: Group, children: list[str]) -> str:
+            groups.append(e)
+            return super().group(e, children)
+
+    Spy(make_deck()).element(Chart(id="c1", **BOX))
+    Spy(make_deck()).element(Chart(id="c1", **BOX))
+
+    first, second = groups
+    assert (first.id, first.name) == ("c1", "chart")
+    assert [c.id for c in first.children] == [c.id for c in second.children]
+    assert first.children[0].id == "c1.1"
 
 
 def test_unknown_element_raises_unsupported_element_error() -> None:

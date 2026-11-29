@@ -76,7 +76,7 @@ def test_document_uses_the_bullet_markup() -> None:
         (Polygon(points=[(0, 0), (4, 4), (0, 4)], dash=True), 'points="0,0 4,4 0,4"'),
         (Image(src="https://x/y.png", **BOX), 'src="https://x/y.png"'),
         (Table(rows=[["h"], ["c"]], **BOX), "<th>h</th>"),
-        (Chart(kind="pie", **BOX), "chart: pie"),
+        (Chart(**BOX), 'data-name="chart"'),
         (
             Group(name="g<1", children=[Shape(**BOX)]),
             '<div class="g" data-element-id="" data-name="g&lt;1">',

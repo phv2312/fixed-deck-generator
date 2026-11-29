@@ -200,3 +200,28 @@ class TableHighlightRangeError(ModelError):
     field: str
     index: int
     last: int
+
+
+@dataclass
+class TableRowIndexError(ModelError):
+    """Raised when a table row index is outside the rows."""
+
+    TEMPLATE = "table: row {index} is outside 0..{last}"
+    index: int
+    last: int
+
+
+@dataclass
+class TableHeaderRowError(ModelError):
+    """Raised when an edit would put a row before the header or delete the header."""
+
+    TEMPLATE = "table: the header row at index 0 cannot be deleted, and nothing goes before it"
+
+
+@dataclass
+class TableColumnIndexError(ModelError):
+    """Raised when a table column index is outside the columns."""
+
+    TEMPLATE = "table: column {index} is outside 0..{last}"
+    index: int
+    last: int

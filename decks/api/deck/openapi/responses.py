@@ -1,7 +1,13 @@
 from http import HTTPStatus
 from typing import ClassVar
 
-from decks.agents.exceptions import DeckMissingError, ProjectNotFoundError, TurnInProgressError
+from decks.agents.exceptions import (
+    DeckMissingError,
+    ElementEditFailedError,
+    ElementNotEditableError,
+    ProjectNotFoundError,
+    TurnInProgressError,
+)
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
     InvalidElementChangeError,
@@ -32,6 +38,14 @@ class DeckResponses:
         HTTPStatus.NOT_FOUND: NOT_FOUND,
         HTTPStatus.CONFLICT: EDIT_CONFLICT,
         HTTPStatus.UNPROCESSABLE_ENTITY: UNPROCESSABLE,
+    }
+    AI_EDIT: ClassVar[Responses] = {
+        HTTPStatus.OK: ExampleResponse(DeckExamples.EDIT).to_openapi(),
+        HTTPStatus.NOT_FOUND: NOT_FOUND,
+        HTTPStatus.CONFLICT: EDIT_CONFLICT,
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse(
+            ElementNotEditableError, ElementEditFailedError
+        ).to_openapi(),
     }
     CREATE: ClassVar[Responses] = {
         HTTPStatus.CREATED: ExampleResponse(DeckExamples.EDIT).to_openapi(),

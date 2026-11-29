@@ -46,13 +46,24 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 - `tools/deck.py` has the deck tools: `generate_deck`, `check_deck`, `fix_slide`, `read_slide`, `update_element`, `set_text` and `set_table`. Each `fix_slide` call uses one of `MAX_REPAIRS` repairs of the project. `set_table` replaces the rows of a table. It adds or removes a row or a column, and `TableLayout` sizes the table again. `read_slide` lists the cells of a table in its `text` as a JSON list of rows, with no cut. The tool checks the rows before it saves them. It refuses uneven or empty rows. It keeps the highlights as they are.
 - `tools/visual.py` has the visual tools. See [visual-agent.md](visual-agent.md).
 
+## Edit one element with AI
+
+`POST …/elements/{id}/ai-edit` runs `ElementAiEditor` (`services/element_ai.py`). It is not a chat turn: it has no chat history and no plan phase. One `ElementHandler` for each kind of element owns the agent, its checks and its request text: `table`, `chart` and `image.visual`. A new source of pictures adds a handler with a new key. It does not add an `if`.
+
+- **One element.** `ElementContext` holds the slide and element ids. The tools of `tools/element.py` take no id, so the agent cannot reach another element. `DeckEditor` also checks, on each save, that the fields belong to the list of the kind (`TABLE_AI_FIELDS`, `CHART_AI_FIELDS`, `IMAGE_AI_FIELDS`). The box is in no list. A table may change `h`, `row_height` and `font_size`, because a table fits its rows.
+- **Tools.** Table: `read_table`, `insert_row`, `delete_row`, `update_cell`, `set_table`. The row logic is in `Table.with_row_inserted`, `with_row_deleted` and `with_cell`, which move `highlight_row` with its row. Chart: `read_chart`, `set_chart`. A doughnut chart takes one series. Picture: `save_image` only. The run ends when `set_chart` or `save_image` saved, or when the agent replies.
+- **Picture.** The agent gets the system prompt of the visual agent, the current SVG and the instruction. `VisualService.save` stores the new picture as `v<n+1>` with `parent` set to `v<n>`. The image then points at it and its `source` is `{kind: "visual", id}`. After the run, `VisualService.prune` deletes the pictures that have a `parent` and that no deck, no undo step and no plan slide uses. It needs Chrome.
+- **Checks.** After a run, the layout errors of the element go back to the agent, at most `MAX_FIX_ROUNDS` times. A run that leaves the element as it was gives `ElementEditFailedError`.
+- **Undo.** `DeckService.ai_edit` records one history step before the run. The tools commit each call, with no step of their own. When the run fails or changes nothing, the deck and the history go back as they were. The call holds the chat-turn lock and the write lock, so a chat turn or another edit gets 409 until it ends.
+
 ## Services
 
 | Service | Job |
 |---|---|
 | `InterviewService` | Edits the plan. Keeps the phase. Runs `final_check`. |
 | `DeckGenerator` | Turns a plan into a deck. See [deck-generation.md](deck-generation.md). |
-| `DeckEditor` | Edits single elements of a built deck. |
+| `DeckEditor` | Edits single elements of a built deck: style, text, table rows, a chart spec, an image source. |
+| `ElementAiEditor` | Runs one small agent on one table, chart or visual picture, for the AI edit of the editor. |
 | `DeckChecker` | Checks slides: empty, bounds, text overflow, numbers. |
 | `LayoutFitter` | Lowers the font size of a text that overflows its box. |
 | `VarietyPolicy` | Gives advice on the variety rules. It never blocks. |
