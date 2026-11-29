@@ -38,7 +38,7 @@ from .diagram import (
     SwimlanesSlide,
     VennSlide,
 )
-from .elements import Element, Group, Image, ImageSource, Line, Polygon
+from .elements import Element, Group, Image, Line, Polygon
 from .layout import (
     AgendaSlide,
     ChapterSlide,
@@ -141,7 +141,7 @@ class Slide(BaseModel):
 
     @staticmethod
     def _visual_id(image: Image) -> str | None:
-        source = image.source or ImageSource.of_path(image.src)
+        source = image.effective_source
         return source.id if source is not None and source.kind == "visual" else None
 
     def numbered(self, index: int) -> "Slide":

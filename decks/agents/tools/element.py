@@ -55,7 +55,8 @@ def update_cell(
 def set_table(ctx: RunContextWrapper[ElementContext], rows: list[list[str]]) -> ElementChange:
     """Replace all rows. Use it for many cells, or to add or remove a column.
 
-    Send every row again, the header first, with the same number of cells in each row.
+    Send every row again, the header first, with the same number of cells in each row. It
+    clears the highlight, so use insert_row, delete_row or update_cell for a small change.
     """
     c = ctx.context
     return c.editor.set_table(c.slide_id, c.element_id, rows)

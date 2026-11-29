@@ -29,6 +29,7 @@ from decks.api.deck.models import (
     SlideHtml,
     SlideInfo,
 )
+from decks.models.build import BuildState
 from decks.models.elements import Element, Image, ImageSource, Table
 from decks.models.history import DeckHistory
 from decks.models.slides import Deck, Slide, ZMove
@@ -58,12 +59,12 @@ class DeckService:
     def __init__(
         self,
         repositories: ProjectRepositories,
+        element_ai: ElementAiEditor,
         new_id: Callable[[], str] = new_element_id,
         table_layout: TableLayout | None = None,
-        element_ai: ElementAiEditor | None = None,
     ) -> None:
         self._repositories = repositories
-        self._element_ai = element_ai or ElementAiEditor()
+        self._element_ai = element_ai
         self._new_id = new_id
         self._tables = table_layout or TableLayout()
 
@@ -246,12 +247,13 @@ class DeckService:
         slide = deck.slides[index]
         self._require(slide, index, element_id)
         before = repos.history.load()
+        state = repos.project.load_state()
         history = (before or DeckHistory()).recorded(deck)
         repos.history.save(history)
         try:
             await self._element_ai.edit(repos, slide.id, element_id, instruction)
         except BaseException:
-            self._rollback(repos, deck, before)
+            self._rollback(repos, deck, before, state)
             raise
         return await asyncio.to_thread(self._finish_ai_edit, repos, index, element_id, history)
 
@@ -269,12 +271,18 @@ class DeckService:
             can_redo=history.can_redo,
         )
 
-    def _rollback(self, repos: Repos, deck: Deck, history: DeckHistory | None) -> None:
-        """Bring back the deck and the history from before an AI edit."""
+    def _rollback(
+        self, repos: Repos, deck: Deck, history: DeckHistory | None, state: BuildState
+    ) -> None:
+        """Bring back the deck, its revision, the history and the build state from before.
+
+        The locks keep every client from seeing the revisions in between, so the revision of the
+        client stays the right one for its next edit.
+        """
         repos.history.save(history or DeckHistory())
-        current = repos.deck.load()
-        revision = current.revision if current is not None else deck.revision
-        DeckEditor(repos, DeckChecker()).commit(deck.model_copy(update={"revision": revision}))
+        repos.deck.save(deck)
+        repos.project.save_state(state)
+        self._prune_pictures(repos, deck, history or DeckHistory())
 
     def _prune_pictures(self, repos: Repos, deck: Deck, history: DeckHistory) -> None:
         """Delete the pictures that an AI edit made and that no deck, undo step or plan uses."""

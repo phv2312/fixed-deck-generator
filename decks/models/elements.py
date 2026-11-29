@@ -63,7 +63,7 @@ class ImageSource(BaseModel):
     """
 
     kind: Literal["visual"]
-    id: str
+    id: str = Field(pattern=r"^v\d+$")
 
     @classmethod
     def of_path(cls, path: str) -> "ImageSource | None":
@@ -77,6 +77,11 @@ class Image(_Box):
     src: str
     fit: Literal["cover", "contain"] = "cover"
     source: ImageSource | None = None
+
+    @property
+    def effective_source(self) -> ImageSource | None:
+        """The source, or the one that the path of a project asset gives, for an older deck."""
+        return self.source or ImageSource.of_path(self.src)
 
 
 class Table(_Box):

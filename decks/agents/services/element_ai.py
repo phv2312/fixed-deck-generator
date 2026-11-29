@@ -161,11 +161,12 @@ class ElementAiEditor:
         agent = handler.agent()
         message = handler.request(element, instruction, context)
         reply = ""
+        # Only the errors that the edit brings are the agent's to fix.
+        known = {i.code for i in editor.element_issues(slide_id, element_id)}
         for _ in range(1 + MAX_FIX_ROUNDS):
             reply = await self._run(agent, message, context, element_id)
-            errors = [
-                i for i in editor.element_issues(slide_id, element_id) if i.severity == "error"
-            ]
+            issues = editor.element_issues(slide_id, element_id)
+            errors = [i for i in issues if i.severity == "error" and i.code not in known]
             if not errors:
                 break
             problems = "; ".join(f"{i.code}: {i.message} ({i.suggestion})" for i in errors)
@@ -196,7 +197,8 @@ class ElementAiEditor:
     def _handler(self, element: Element) -> ElementHandler:
         key = element.type
         if isinstance(element, Image):
-            key = f"image.{element.source.kind}" if element.source else "image"
+            source = element.effective_source
+            key = f"image.{source.kind}" if source else "image"
         handler = self._handlers.get(key)
         if handler is None:
             reason = "the picture has no known source" if key == "image" else "no AI edit for it"
@@ -207,7 +209,7 @@ class ElementAiEditor:
         self, repos: Repos, editor: DeckEditor, slide_id: str, element: Element
     ) -> ElementContext:
         plan = repos.plan.load()
-        source = element.source if isinstance(element, Image) else None
+        source = element.effective_source if isinstance(element, Image) else None
         return ElementContext(
             repos=repos,
             editor=editor,

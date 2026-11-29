@@ -192,6 +192,7 @@ async def test_a_run_that_breaks_after_a_save_restores_the_deck(
     deck = await read(client, project)
     assert props(deck, "tb1")["rows"] == TABLE.rows
     assert deck["can_undo"] is False
+    assert deck["revision"] == 1  # the client's next edit is not stale
 
 
 async def test_other_kinds_of_element_are_refused(
