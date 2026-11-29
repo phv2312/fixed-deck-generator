@@ -252,10 +252,10 @@ class DeckService:
         repos.history.save(history)
         try:
             await self._element_ai.edit(repos, slide.id, element_id, instruction)
+            return await asyncio.to_thread(self._finish_ai_edit, repos, index, element_id, history)
         except BaseException:
             self._rollback(repos, deck, before, state)
             raise
-        return await asyncio.to_thread(self._finish_ai_edit, repos, index, element_id, history)
 
     def _finish_ai_edit(
         self, repos: Repos, index: int, element_id: str, history: DeckHistory
