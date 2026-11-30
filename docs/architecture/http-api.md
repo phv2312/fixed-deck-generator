@@ -52,7 +52,7 @@ A project id in a path matches `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`. This keeps an i
 
 The `chat` and `plan` features are in `decks/api/chat/` and `decks/api/plan/`.
 
-**Send a message.** `POST …/chat` starts a turn with `ProjectRunner.run` and streams its events as server-sent events. A frame is `event: <type>` and `data: <JSON of the event>`. The types are those of `StreamEvent` in [agent-layer.md](agent-layer.md). The last frame is `done`. A failure during the turn is an `error` frame. A missing project or a running turn gives a normal 404 or 409, before the stream starts. The response has `Cache-Control: no-cache`, `X-Accel-Buffering: no` and `X-Request-ID`. When the client closes the connection, the turn stops.
+**Send a message.** `POST …/chat` starts a turn with `ProjectRunner.start` and streams its events as server-sent events. A frame is `event: <type>` and `data: <JSON of the event>`. The types are those of `StreamEvent` in [agent-layer.md](agent-layer.md). The last frame is `done`. A failure during the turn is an `error` frame. A missing project or a running turn gives a normal 404 or 409, before the stream starts. The response has `Cache-Control: no-cache`, `X-Accel-Buffering: no` and `X-Request-ID`. When the client closes the connection, the turn stops.
 
 **Read the chat.** `GET …/chat` turns the items of `chat.json` into messages. A user item is a user message. The function calls, outputs and text items after it are one assistant message, with `tool_calls` and `text`. A message id is `m<index of its first item>`. Reasoning items are not shown. A tool call has `id`, `name`, `summary`, `status` and `fields`.
 

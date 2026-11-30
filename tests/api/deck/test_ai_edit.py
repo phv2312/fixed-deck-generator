@@ -72,7 +72,6 @@ def install(app: FastAPI) -> Callable[[list], None]:
     def use(script: list) -> None:
         model = ScriptedModel(script)
         editor = ElementAiEditor(
-            model,
             RunConfig(model=model, tracing_disabled=True),
             visuals=lambda repos: FakeVisuals(repos.assets),
         )

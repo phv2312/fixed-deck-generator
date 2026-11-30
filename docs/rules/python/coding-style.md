@@ -25,6 +25,7 @@ class Stack[T]:
 
 - Name one type parameter `T`. Name each of several type parameters with the suffix `T`: `KeyT`, `ValueT`. Do not use a bare noun such as `Item`.
 - Use `TypeVar` only when a third-party API needs it.
+- Some frameworks read an annotation at runtime and do not resolve a `type` statement alias. For such an annotation, use a plain assignment alias, or write the type in full.
 - Use `if TYPE_CHECKING:` blocks for imports that only annotations need. Quote each name from such a block, for example `mocker: "MockerFixture"`. Python 3.12 evaluates annotations at runtime, so an unquoted name raises `NameError`.
 - Do not move a type into a `TYPE_CHECKING` block when a framework reads it at runtime, for example a pydantic field.
 - Use concrete generic types: `set[str]`, not `set`.

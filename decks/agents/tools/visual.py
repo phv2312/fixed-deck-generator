@@ -8,10 +8,10 @@ from agents import (
     function_tool,
 )
 from agents.agent_tool_input import StructuredToolInputBuilderOptions
-from agents.models.interface import Model
 
 from decks.agents.context import ProjectContext
 from decks.agents.tools.errors import tool_error
+from decks.agents.tools.outputs import parse_output
 from decks.models.theme import DEFAULT_THEME
 from decks.visuals.models import VisualKind, VisualRequest, VisualResult
 from decks.visuals.prompts import VisualPromptBuilder
@@ -35,31 +35,31 @@ def stop_when_saved(
 ) -> ToolsToFinalOutputResult:
     """End the visual agent only when ``save_visual`` saved the picture. Issues keep it going."""
     for result in results:
-        saved = result.output
-        if result.tool.name == SAVE_TOOL and isinstance(saved, VisualResult) and saved.ok:
-            return ToolsToFinalOutputResult(
-                is_final_output=True, final_output=saved.model_dump_json()
-            )
+        if result.tool.name != SAVE_TOOL:
+            continue
+        saved = parse_output(result.output, VisualResult)
+        if saved is not None and saved.ok:
+            return ToolsToFinalOutputResult(is_final_output=True, final_output=result.output)
     return ToolsToFinalOutputResult(is_final_output=False)
 
 
 def make_save_tool(kind: VisualKind) -> FunctionTool:
     """Create the ``save_visual`` tool of a visual agent of ``kind``."""
 
-    # `function_tool` detects the context parameter from the literal annotation.
+    # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
     @function_tool(name_override=SAVE_TOOL, failure_error_function=tool_error)
     async def save_visual(
         ctx: RunContextWrapper[ProjectContext],
         svg: str,
         alt: str,
-    ) -> VisualResult:
+    ) -> str:
         """Check and save the SVG. It returns issues to fix, or the path of the saved picture.
 
         Pass a short `alt` text that says what the picture shows.
         """
         plan = ctx.context.repos.plan.load()
         theme = plan.theme if plan is not None else DEFAULT_THEME
-        return await ctx.context.visuals.save(kind, alt, svg, theme)
+        return (await ctx.context.visuals.save(kind, alt, svg, theme)).model_dump_json()
 
     return save_visual
 
@@ -72,7 +72,7 @@ def visual_enabled(ctx: RunContextWrapper[ProjectContext], _: object) -> bool:
 def visual_tool(
     kind: VisualKind,
     prompts: VisualPromptBuilder,
-    model: str | Model | None = None,
+    *,
     max_turns: int = VISUAL_MAX_TURNS,
 ) -> FunctionTool:
     """Wrap the visual agent of ``kind`` as a tool: ``create_<kind>``."""
@@ -81,7 +81,6 @@ def visual_tool(
         instructions=prompts.system(kind),
         tools=[make_save_tool(kind)],
         tool_use_behavior=stop_when_saved,
-        model=model,
     )
 
     def build_input(options: StructuredToolInputBuilderOptions) -> str:
@@ -102,7 +101,7 @@ def visual_tool(
     )
 
 
-def visual_tools(model: str | Model | None = None) -> list[Tool]:
+def visual_tools() -> list[Tool]:
     """Return the two visual tools: diagram and mockup. A chart is a slide kind, not a picture."""
     prompts = VisualPromptBuilder()
-    return [visual_tool(kind, prompts, model) for kind in ("diagram", "mockup")]
+    return [visual_tool(kind, prompts) for kind in ("diagram", "mockup")]

@@ -114,3 +114,22 @@ async def test_interview_prompt_holds_the_current_plan(repos: Repos) -> None:
     text = await agent.get_system_prompt(RunContextWrapper(ctx))
     assert "audience=board" in str(text)
     assert "Current plan:" in str(text)
+
+
+async def test_tool_output_is_json(repos: Repos) -> None:
+    """A tool sends JSON text to the model, not the repr of a pydantic model."""
+    ctx = make_context(repos, ScriptedModel([]))
+    script = ScriptedModel(
+        [
+            [function_call("set_meta", {"keys": ["audience"], "values": ["board"]}, call_id="c1")],
+            [assistant_message("done")],
+        ]
+    )
+    result = await Runner.run(
+        _interviewer(),
+        "for the board",
+        context=ctx,
+        run_config=RunConfig(model=script, tracing_disabled=True),
+    )
+    outputs = [i.output for i in result.new_items if i.type == "tool_call_output_item"]
+    assert isinstance(json.loads(outputs[0]), dict)

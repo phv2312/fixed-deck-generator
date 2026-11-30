@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anyio>=4.16",
     "fastapi>=0.165.0",
     "jinja2>=3.1.6",
     "openai-agents>=0.25.0",
@@ -76,6 +77,17 @@ layers = [
     "services",
     "models | exceptions",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Models and errors do not import the agents SDK"
+type = "forbidden"
+source_modules = [
+    "decks.exceptions",
+    "decks.models",
+    "decks.agents.models",
+    "decks.agents.exceptions",
+]
+forbidden_modules = ["agents"]
 
 [[tool.importlinter.contracts]]
 name = "Core code does not import the web layer"

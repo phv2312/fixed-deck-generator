@@ -19,7 +19,7 @@ def _runner(tmp_path: Path, model: ScriptedModel) -> ProjectRunner:
 
 
 async def _collect(runner: ProjectRunner, project_id: str, query: str) -> list[StreamEvent]:
-    return [event async for event in stream_turn(runner, project_id, query)]
+    return [event async for event in await stream_turn(runner, project_id, query)]
 
 
 async def test_run_streams_events_and_saves_chat(tmp_path: Path) -> None:

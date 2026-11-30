@@ -39,9 +39,21 @@ A client can send `X-Request-ID`. The server returns the same header on each res
 
 A list response has `items` and `total`. The request has a page size with a maximum, and a stable sort.
 
+## Streams
+
+An endpoint can send a stream of events, for example with server-sent events.
+
+- Each event is a JSON object with a `type` field. A client branches on `type`.
+- A client ignores an event `type` that it does not know.
+- When the request fails before the stream starts, the server sends a normal status and the error body.
+- After the stream starts, the status cannot change. A failure is one event with `type` `error`, and `code` and `message` as in the error body. The message rules of the error body apply.
+- The last event of each stream has a fixed `type`, for example `done`. It also comes after an `error` event. A stream that closes without it was cut. The client treats that as a network error.
+- When the client closes the connection, the server stops the work of the stream.
+
 ## Versions
 
 - Put the version in the path prefix: `/api/v1`.
 - A breaking change needs a new version. A breaking change removes or renames a field, changes a type, or changes the meaning of a value.
 - Adding an optional field or a new endpoint is not a breaking change.
 - Renaming an error `code` is a breaking change.
+- Removing or renaming an event `type` of a stream is a breaking change. Adding a new event type is not.

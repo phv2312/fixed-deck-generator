@@ -23,6 +23,7 @@ class ChatRepository(SessionABC):
     def _write(self, items: list[TResponseInputItem]) -> None:
         self._store.write_text(json.dumps(items, ensure_ascii=False))
 
+    # The signature is fixed by SessionABC, so `limit` is not keyword-only.
     async def get_items(self, limit: int | None = None) -> list[TResponseInputItem]:
         """Return all items, or the latest ``limit`` items, oldest first."""
         items = self._read()

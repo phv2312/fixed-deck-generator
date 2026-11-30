@@ -41,9 +41,14 @@ def make_context(repos: Repos, model: Model | None = None) -> ProjectContext:
     return ProjectContext.create(repos, run_config=RunConfig(model=model, tracing_disabled=True))
 
 
-def make_runner(repositories: ProjectRepositories, run_config: RunConfig) -> ProjectRunner:
-    """Create a runner whose LLM calls use ``run_config``."""
-    return ProjectRunner(
+def make_runner(
+    repositories: ProjectRepositories,
+    run_config: RunConfig,
+    *,
+    runner_class: type[ProjectRunner] = ProjectRunner,
+) -> ProjectRunner:
+    """Create a runner of ``runner_class`` whose LLM calls use ``run_config``."""
+    return runner_class(
         repositories,
         build_interview_agent(SlideCatalog().prompt),
         build_deck_agent(),
@@ -51,7 +56,9 @@ def make_runner(repositories: ProjectRepositories, run_config: RunConfig) -> Pro
     )
 
 
-def stream_turn(runner: ProjectRunner, project_id: str, query: str) -> AsyncIterator[StreamEvent]:
-    """Run one turn of ``project_id`` with a new context and return the event stream."""
+async def stream_turn(
+    runner: ProjectRunner, project_id: str, query: str
+) -> AsyncIterator[StreamEvent]:
+    """Start one turn of ``project_id`` with a new context and return the event stream."""
     repos = runner._repositories.for_project(project_id)
-    return runner.run(query, make_context(repos))
+    return await runner.start(query, make_context(repos))
