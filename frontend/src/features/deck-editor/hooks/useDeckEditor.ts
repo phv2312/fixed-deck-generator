@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { STALE_CODE } from "@/features/deck-editor/constants";
 import { moveChanges } from "@/features/deck-editor/geometry";
+import { useAiEdit } from "@/features/deck-editor/hooks/useAiEdit";
 import { useDeck, useEditDeck } from "@/features/deck-editor/queries";
 import { EDITOR_TEXTS } from "@/features/deck-editor/texts";
 import type { Deck, DeckElement, DeckSlide, EditOp, EditResult, LayoutIssue, NewKind, OrderMove } from "@/features/deck-editor/types";
@@ -36,6 +37,8 @@ export interface DeckEditorState {
   notice: string | null;
   issues: LayoutIssue[];
   saving: boolean;
+  /** True while the AI edits an element. Every other edit is off. */
+  aiBusy: boolean;
   /** True while the assistant works on the deck. Every edit is off. */
   locked: boolean;
   selectSlide: (index: number) => void;
@@ -43,6 +46,8 @@ export interface DeckEditorState {
   startTextEdit: () => void;
   stopTextEdit: () => void;
   dismissNotice: () => void;
+  /** Edit the selected element with AI. It resolves to null, or to the text of the error. */
+  aiEdit: (instruction: string) => Promise<string | null>;
   patch: (changes: Record<string, unknown>, elementId?: string) => void;
   nudge: (dx: number, dy: number) => void;
   remove: () => void;
@@ -67,9 +72,11 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
   const slide = deck?.slides[slideIndex];
   const selected = locked ? undefined : slide?.elements.find((el) => el.id === selectedId);
 
+  const { aiBusy, aiBusyRef, aiEdit } = useAiEdit({ edit, selectedId, slideIndex, locked, setIssues });
+
   const run = useCallback(
     async (op: EditOp): Promise<void> => {
-      if (locked) return;
+      if (locked || aiBusyRef.current) return;
       try {
         const result = await edit(op);
         if (result) setIssues(result.issues);
@@ -80,7 +87,7 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
         setNotice(noticeFor(error));
       }
     },
-    [edit, locked],
+    [edit, locked, aiBusyRef],
   );
 
   const patch = (changes: Record<string, unknown>, elementId?: string): void => {
@@ -102,7 +109,7 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
   }, [run]);
 
   return {
-    deck, query, slide, slideIndex, selected, notice, issues, locked, saving: isPending,
+    deck, query, slide, slideIndex, selected, notice, issues, locked, saving: isPending, aiBusy,
     editingText: editingText && !locked,
     selectSlide: (index) => {
       setSlideIndex(index);
@@ -118,6 +125,7 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
     stopTextEdit: () => setEditingText(false),
     dismissNotice: () => setNotice(null),
     patch,
+    aiEdit,
     nudge: (dx, dy) => {
       if (selected) patch(moveChanges(selected, dx, dy));
     },

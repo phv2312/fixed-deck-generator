@@ -10,6 +10,7 @@ import Button from "@mui/material/Button";
 import { ChoiceSelect, FontSizeMenu, IconToggle, PresetSelect, TokenSelect } from "@/features/deck-editor/components/toolbar/fields";
 import { SIZE_PRESETS } from "@/features/deck-editor/constants";
 import { EDITOR_TEXTS } from "@/features/deck-editor/texts";
+import { CHART_TYPES } from "@/features/deck-editor/types";
 import type { DeckElement } from "@/features/deck-editor/types";
 
 const T = EDITOR_TEXTS.toolbar;
@@ -17,7 +18,7 @@ const T = EDITOR_TEXTS.toolbar;
 export interface ControlsProps {
   element: DeckElement;
   patch: (changes: Record<string, unknown>) => void;
-  openDialog: (name: "cells" | "data" | "image") => void;
+  openDialog: (name: "cells" | "chart" | "image") => void;
   editText: () => void;
 }
 
@@ -137,14 +138,15 @@ function TableControls({ element, patch, openDialog }: ControlsProps): React.JSX
 }
 
 function ChartControls({ element, patch, openDialog }: ControlsProps): React.JSX.Element {
-  const kind = typeof element.props.kind === "string" ? element.props.kind : "bar";
+  const spec = (typeof element.props.spec === "object" && element.props.spec !== null ? element.props.spec : {}) as Record<string, unknown>;
+  const type = CHART_TYPES.find((v) => v === spec.type) ?? "column";
   return (
     <>
-      {can(element, "kind") && (
-        <ChoiceSelect label={T.chartKind} value={kind} onChange={(next) => patch({ kind: next })}
-          options={["bar", "line", "pie", "bubble"].map((v) => ({ value: v, text: v }))} />
+      {can(element, "spec") && (
+        <ChoiceSelect label={T.chartKind} value={type} onChange={(next) => patch({ spec: { ...spec, type: next } })}
+          options={CHART_TYPES.map((v) => ({ value: v, text: v }))} />
       )}
-      <Button size="small" color="inherit" onClick={() => openDialog("data")}>{T.editData}</Button>
+      <Button size="small" color="inherit" onClick={() => openDialog("chart")}>{T.editData}</Button>
     </>
   );
 }

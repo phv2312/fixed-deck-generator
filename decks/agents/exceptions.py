@@ -125,6 +125,48 @@ class StyleNotSupportedError(DeckError):
 
 
 @dataclass
+class FieldNotEditableError(DeckError):
+    """Raised when an edit of element … would change field …, which this edit may not touch."""
+
+    TEMPLATE = "an edit of element {element_id} may not change {field}"
+    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
+    element_id: str
+    field: str
+
+
+@dataclass
+class ChartSeriesCountError(DeckError):
+    """Raised when a doughnut chart gets more than one series."""
+
+    TEMPLATE = (
+        "a doughnut chart shows one series, got {count}: keep one, and say which in your reply"
+    )
+    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
+    count: int
+
+
+@dataclass
+class ElementNotEditableError(DeckError):
+    """Raised when no AI edit exists for element … of type …, or for its source."""
+
+    TEMPLATE = "element {element_id} of type {element_type} cannot be edited with AI: {reason}"
+    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
+    element_id: str
+    element_type: str
+    reason: str
+
+
+@dataclass
+class ElementEditFailedError(DeckError):
+    """Raised when the AI left element … unchanged or the run failed."""
+
+    TEMPLATE = "the AI could not change element {element_id}: {reason}"
+    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
+    element_id: str
+    reason: str
+
+
+@dataclass
 class RepositoryError(AgentsError):
     """Base class of repository errors."""
 

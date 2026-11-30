@@ -174,6 +174,20 @@ class ElementUpdate(BaseModel):
     )
 
 
+class ElementAiEdit(BaseModel):
+    """Request body to edit an element with AI."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_revision: int | None = BaseRevision
+    instruction: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="What to change, in the words of the user.",
+        examples=["Add a row for Q4 with 120 and 15%"],
+    )
+
+
 class ElementCreate(BaseModel):
     """Request body to add an element to a slide."""
 

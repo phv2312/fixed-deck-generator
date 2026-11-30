@@ -6,7 +6,7 @@
 
 `decks/models/slides.py` defines `SlideSpec`. It is a union of all slide models. The `type` field is the discriminator. `DeckSpec` holds a theme and a list of `SlideSpec`.
 
-A builder turns a slide spec into a list of `Element` (`decks/models/elements.py`). An element is a `Text`, `Shape`, `Line`, `Polygon`, `Image`, `Table`, `Chart` or `Group`. Each element has fixed coordinates on a 1280 by 720 canvas. A `Slide` holds the elements. A `Deck` holds the slides and the theme.
+A builder turns a slide spec into a list of `Element` (`decks/models/elements.py`). An element is a `Text`, `Shape`, `Line`, `Polygon`, `Image`, `Table`, `Chart` or `Group`. Each element has fixed coordinates on a 1280 by 720 canvas. A `Chart` holds a box and a `ChartSpec` (`models/chart.py`), the same spec as the `exhibit` and `twocharts` slides use. A renderer draws it into its box with `ChartRenderer.draw` and renders the parts as one group with the id of the chart. The parts are not stored. A `bubble` chart is not an element: it is a slide kind. An `Image` made by the visual agent has `source = {kind: "visual", id}`. A `Slide` holds the elements. A `Deck` holds the slides and the theme.
 
 Every field of a slide model has a `Field(description=...)`. The LLM reads these descriptions as its parameter documentation.
 

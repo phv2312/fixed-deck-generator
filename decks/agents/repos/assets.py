@@ -59,6 +59,15 @@ class AssetRepository:
         self._store(manifest.id, "png").write_bytes(png)
         self._manifest_store(manifest.id).write_model(manifest)
 
+    def manifest(self, visual_id: str) -> VisualManifest | None:
+        """Return the manifest of a visual, or ``None``."""
+        return self._manifest_store(visual_id).read_model(VisualManifest)
+
+    def delete(self, visual_id: str) -> None:
+        """Remove the three files of a visual."""
+        for suffix in ("svg", "png", "json"):
+            self._store(visual_id, suffix).delete()
+
     def svg(self, visual_id: str) -> str | None:
         """Return the SVG source, or ``None``."""
         return self._store(visual_id, "svg").read_text()

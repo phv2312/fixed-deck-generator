@@ -1,16 +1,34 @@
 HTTP API of the slide deck generator. Every path starts with `/api/v1`.
 
-## Errors
+### Request ID
 
-Each error response has the body `{"code": "...", "message": "...", "details": null}`.
-Branch on `code`. `message` is English text for developers. A validation error (422) lists
-`{loc, msg}` items in `details`. A server error (500) has a generic message.
+Every request is associated with a unique request ID. Use the `X-Request-ID` header to identify and trace requests.
 
-## Request ID
+- Send `X-Request-ID` to provide your own identifier.
+- The server echoes the identifier in the response.
+- If omitted or invalid, the server generates a new one.
+- Include this ID when reporting issues to help with troubleshooting.
 
-Send `X-Request-ID` to name a request. The server returns the same header. It creates a value
-when you send none or when the value is not valid. Give this value when you report an error.
 
-## Lists
+### Errors
 
-A list response has `items` and `total`. Use `limit` (at most 100) and `offset` to page.
+All API errors follow a consistent response structure.
+
+| Field | Description |
+|---|---|
+| `code` | Machine-readable error identifier |
+| `message` | Human-readable error message |
+| `details` | Additional error context, if available |
+
+**HTTP status codes**
+
+| Status | Description |
+|---|---|
+| `400` | Invalid request or business rule violation |
+| `401` | Authentication required |
+| `403` | Insufficient permissions |
+| `404` | Requested resource not found |
+| `422` | Request validation failed |
+| `500` | Unexpected server error |
+
+Validation errors (`422`) include field-level details in the `details` field. Internal server errors (`500`) return a generic message.

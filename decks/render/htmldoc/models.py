@@ -15,5 +15,4 @@ class HtmlPageStyle:
     no_color: str = "none"
     line_dash: str = "6 5"
     polygon_dash: str = "7 5"
-    placeholder_border: str = "1px dashed #999"
     slide_number: str = "right:32px;bottom:20px;font-size:12px;"

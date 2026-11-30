@@ -33,6 +33,6 @@ export const NEW_ELEMENT_DEFAULTS = {
   text: { ...NEW_ELEMENT_BOX, text: "New text", font_size: 32 },
   shape: { ...NEW_ELEMENT_BOX, shape: "rect", fill: "tint" },
   table: { ...NEW_ELEMENT_BOX, rows: [["Header", "Header"], ["Cell", "Cell"]] },
-  chart: { ...NEW_ELEMENT_BOX, kind: "bar", data: {} },
+  chart: { ...NEW_ELEMENT_BOX },
   image: { ...NEW_ELEMENT_BOX, h: 270, w: 480 },
 } as const;

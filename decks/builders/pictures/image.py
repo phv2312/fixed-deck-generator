@@ -5,7 +5,7 @@ from typing import Literal
 
 from decks.builders.common import mid_text
 from decks.design import RADIUS, RULE, TYPE
-from decks.models.elements import Element, Image, Line, Shape
+from decks.models.elements import Element, Image, ImageSource, Line, Shape
 
 
 def pic(
@@ -13,7 +13,7 @@ def pic(
 ) -> list[Element]:
     """Return the picture, or a labelled placeholder when the file does not exist."""
     if src.startswith(("http://", "https://", "data:")) or os.path.isfile(src):
-        return [Image(src=src, x=x, y=y, w=w, h=h, fit=fit)]
+        return [Image(src=src, x=x, y=y, w=w, h=h, fit=fit, source=ImageSource.of_path(src))]
     return [
         Shape(x=x, y=y, w=w, h=h, fill="grid", opacity=0.45),
         Line(x1=x, y1=y, x2=x + w, y2=y + h, color="muted", width=RULE["hair"]),

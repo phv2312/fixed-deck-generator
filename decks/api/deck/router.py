@@ -10,6 +10,7 @@ from decks.api.deck.openapi.responses import DeckResponses
 from decks.api.deck.payloads import (
     DeckResponse,
     EditResponse,
+    ElementAiEdit,
     ElementCreate,
     ElementDuplicate,
     ElementId,
@@ -181,5 +182,26 @@ async def reorder_element(
     """Change the stacking order of one element."""
     result = await decks.reorder_element(
         project_id, index, element_id, body.move, body.base_revision
+    )
+    return EditResponse.from_result(result)
+
+
+@router.post(
+    ElementPath + "/ai-edit",
+    summary=DeckDocs.AI_EDIT.summary,
+    description=DeckDocs.AI_EDIT.description,
+    response_model=EditResponse,
+    responses=DeckResponses.AI_EDIT,
+)
+async def ai_edit_element(
+    project_id: ProjectId,
+    index: SlideIndex,
+    element_id: ElementId,
+    body: ElementAiEdit,
+    decks: DeckServiceDep,
+) -> EditResponse:
+    """Change the content of one element with an instruction."""
+    result = await decks.ai_edit(
+        project_id, index, element_id, body.instruction, body.base_revision
     )
     return EditResponse.from_result(result)

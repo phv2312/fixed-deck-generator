@@ -58,6 +58,9 @@ class VisualManifest(BaseModel):
     alt: str
     theme: ThemeName
     warnings: list[str] = Field(default_factory=list)
+    parent: str | None = Field(
+        default=None, description="The id of the picture that an edit of it made this one from."
+    )
 
 
 class TextBox(BaseModel):

@@ -9,7 +9,8 @@ from pydantic import (
 )
 
 from .base import Text, TextList
-from .exceptions import ChartSeriesLengthError, MekkoColumnLengthError
+from .chart import ChartSpec
+from .exceptions import MekkoColumnLengthError
 
 
 class Axis(BaseModel):
@@ -96,50 +97,12 @@ class MekkoSlide(BaseModel):
         return self
 
 
-ChartType = Literal[
-    "column", "bar", "stacked", "hstacked", "bar100", "line", "doughnut", "waterfall"
-]
-
-
-class Chart(BaseModel):
-    type: ChartType = Field(description="Chart type to render.")
-    categories: TextList = Field(description="Category labels along the value axis.")
-    series: dict[str, list[float]] | list[float] = Field(
-        description=(
-            "A mapping of series name to values, or one unnamed list of values, one per category."
-        )
-    )
-    unit: Text | None = Field(
-        default=None, description="Unit suffix shown with the values, e.g. 'k€'."
-    )
-    labels: bool = Field(default=True, description="If true, the chart prints value labels.")
-    highlight: int | None = Field(default=None, description="0-based category index to emphasise.")
-    centre: Text | None = Field(default=None, description="Centre text for doughnut charts.")
-    totals: list[int] | None = Field(
-        default=None,
-        description=(
-            "Waterfall only: indices of the total bars. A value of 0 uses the running sum. "
-            "Any other value sets the total to that value."
-        ),
-    )
-
-    def named_series(self) -> dict[str, list[float]]:
-        return self.series if isinstance(self.series, dict) else {"": self.series}
-
-    @model_validator(mode="after")
-    def _check(self) -> Self:
-        for k, v in self.named_series().items():
-            if len(v) != len(self.categories):
-                raise ChartSeriesLengthError(k, len(self.categories))
-        return self
-
-
 class ExhibitSlide(BaseModel):
     type: Literal["exhibit"] = Field(
         default="exhibit", description="Slide type discriminator. The value is always 'exhibit'."
     )
     title: str = Field(description="Slide headline.")
-    chart: Chart = Field(description="Chart configuration for the exhibit.")
+    chart: ChartSpec = Field(description="Chart configuration for the exhibit.")
     takeaway: Text | None = Field(
         default=None,
         description=(
@@ -158,7 +121,7 @@ class ExhibitSlide(BaseModel):
 
 class ChartSide(BaseModel):
     head: Text = Field(description="Side heading.")
-    chart: Chart = Field(description="Chart for this side.")
+    chart: ChartSpec = Field(description="Chart for this side.")
     note: Text | None = Field(default=None, description="Optional note under the chart.")
 
 

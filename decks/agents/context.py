@@ -14,6 +14,7 @@ from decks.agents.services.generator import DeckGenerator
 from decks.agents.services.interview import InterviewService
 from decks.agents.services.variety import VarietyPolicy
 from decks.models.build import Phase
+from decks.models.theme import ThemeName
 from decks.visuals.service import VisualService
 
 
@@ -77,3 +78,20 @@ class ProjectContext:
             editor=DeckEditor(repos, checker),
             visuals=visuals,
         )
+
+
+@dataclass
+class ElementContext:
+    """One AI edit: the element, and the services that its tools use.
+
+    A tool takes no slide or element id. It acts on ``element_id`` only, so the agent cannot
+    change another element.
+    """
+
+    repos: Repos
+    editor: DeckEditor
+    visuals: VisualService
+    slide_id: str
+    element_id: str
+    theme: ThemeName
+    parent_visual: str | None = None

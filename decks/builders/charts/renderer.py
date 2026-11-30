@@ -6,7 +6,7 @@ from typing import ClassVar, Literal
 
 from decks.builders.common import arc_pts, fmt, on
 from decks.design import MARGIN, RULE, TYPE
-from decks.models.analytics import Chart
+from decks.models.chart import ChartSpec
 from decks.models.elements import Element, Line, Polygon, Shape, Text
 
 
@@ -27,7 +27,7 @@ class ChartRenderer:
     CATEGORY_COLORS: ClassVar[list[str]] = ["primary", "light", "accent", "tint", "ink", "muted"]
     STAGE_X0, STAGE_Y0, STAGE_X1, STAGE_Y1 = MARGIN, 185.0, 800.0, 600.0
 
-    def __init__(self, chart: Chart) -> None:
+    def __init__(self, chart: ChartSpec) -> None:
         """Store the chart to render."""
         self._chart = chart
 

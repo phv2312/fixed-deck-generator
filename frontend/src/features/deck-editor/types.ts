@@ -57,5 +57,17 @@ export type EditOp =
   | { kind: "remove"; slide: number; elementId: string }
   | { kind: "duplicate"; slide: number; elementId: string }
   | { kind: "order"; slide: number; elementId: string; move: OrderMove }
+  | { kind: "aiEdit"; slide: number; elementId: string; instruction: string }
   | { kind: "undo" }
   | { kind: "redo" };
+
+/** The chart types of the API. A doughnut chart shows one series. */
+export const CHART_TYPES = ["column", "bar", "stacked", "hstacked", "bar100", "line", "doughnut", "waterfall"] as const;
+export type ChartType = (typeof CHART_TYPES)[number];
+
+/** What the AI edit can change. A picture needs a source that the server knows how to draw again. */
+export function canEditWithAi(element: DeckElement): boolean {
+  if (element.type === "table" || element.type === "chart") return true;
+  const source = element.props.source;
+  return element.type === "image" && typeof source === "object" && source !== null && (source as { kind?: unknown }).kind === "visual";
+}

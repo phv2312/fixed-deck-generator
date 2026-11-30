@@ -10,7 +10,9 @@ from decks.models.slides import Deck, Slide
 
 type NewKind = Literal["text", "image", "table", "shape", "chart"]
 
-READ_ONLY_FIELDS = frozenset({"id", "type", "children"})
+NOT_SHOWN_FIELDS = frozenset({"id", "type", "children"})
+# The fields that an edit through the API may not change. `source` is set by the AI edit only.
+READ_ONLY_FIELDS = NOT_SHOWN_FIELDS | {"source"}
 
 NEW_DEFAULTS: dict[str, dict[str, object]] = {
     "text": {"x": 64, "y": 200, "w": 400, "h": 60, "text": "New text", "font_size": 16},
@@ -23,7 +25,7 @@ NEW_DEFAULTS: dict[str, dict[str, object]] = {
         "h": 120,
         "rows": [["Header", "Header"], ["", ""]],
     },
-    "chart": {"x": 64, "y": 200, "w": 480, "h": 280, "kind": "bar"},
+    "chart": {"x": 64, "y": 200, "w": 480, "h": 280},
 }
 NEW_TYPES: dict[str, type[Element]] = {
     "text": Text,
@@ -54,7 +56,7 @@ class ElementInfo(BaseModel):
             parent_id=parent_id,
             z=z,
             box=cls._box(element),
-            props=element.model_dump(mode="json", exclude=set(READ_ONLY_FIELDS)),
+            props=element.model_dump(mode="json", exclude=set(NOT_SHOWN_FIELDS)),
             editable=sorted(set(type(element).model_fields) - READ_ONLY_FIELDS),
         )
 

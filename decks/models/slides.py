@@ -38,7 +38,7 @@ from .diagram import (
     SwimlanesSlide,
     VennSlide,
 )
-from .elements import Element, Group, Line, Polygon
+from .elements import Element, Group, Image, Line, Polygon
 from .layout import (
     AgendaSlide,
     ChapterSlide,
@@ -132,6 +132,17 @@ class Slide(BaseModel):
     def flat(self) -> list[Element]:
         """Every element in reading order, with group children expanded."""
         return self._flatten(self.elements)
+
+    @property
+    def visual_ids(self) -> set[str]:
+        """The ids of the visual assets that the pictures of this slide use."""
+        found = (self._visual_id(e) for e in self.flat if isinstance(e, Image))
+        return {v for v in found if v is not None}
+
+    @staticmethod
+    def _visual_id(image: Image) -> str | None:
+        source = image.effective_source
+        return source.id if source is not None and source.kind == "visual" else None
 
     def numbered(self, index: int) -> "Slide":
         """Return a copy whose elements have ids ``s{index}e{n}``."""
@@ -294,3 +305,14 @@ class Deck(BaseModel):
     palette: dict[str, str]
     font: str
     slides: list[Slide]
+
+    def with_slide(self, index: int, slide: Slide) -> "Deck":
+        """Return a copy where slide ``index`` is replaced by ``slide``."""
+        slides = list(self.slides)
+        slides[index] = slide
+        return self.model_copy(update={"slides": slides})
+
+    @property
+    def visual_ids(self) -> set[str]:
+        """The ids of the visual assets that the pictures of the deck use."""
+        return {v for slide in self.slides for v in slide.visual_ids}
