@@ -21,16 +21,21 @@ class LogSetup:
             logger_factory=structlog.stdlib.LoggerFactory(),
             cache_logger_on_first_use=True,
         )
-        renderer = (
-            structlog.processors.JSONRenderer()
+        # JSON output needs the traceback as data. The console renderer prints it itself. Local
+        # variables stay out: they can hold secrets or personal data.
+        tracebacks = structlog.processors.ExceptionRenderer(
+            structlog.tracebacks.ExceptionDictTransformer(show_locals=False)
+        )
+        renderers: list[structlog.typing.Processor] = (
+            [tracebacks, structlog.processors.JSONRenderer()]
             if self._json_logs
-            else structlog.dev.ConsoleRenderer()
+            else [structlog.dev.ConsoleRenderer()]
         )
         handler = logging.StreamHandler()
         handler.setFormatter(
             structlog.stdlib.ProcessorFormatter(
                 foreign_pre_chain=shared,
-                processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, renderer],
+                processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, *renderers],
             )
         )
         root = logging.getLogger()

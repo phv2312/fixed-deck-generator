@@ -4,8 +4,9 @@ from agents import FunctionToolResult, RunContextWrapper, ToolsToFinalOutputResu
 from pydantic import BaseModel, Field
 
 from decks.agents.context import ElementContext
-from decks.agents.models import ElementChange, TableView
+from decks.agents.models import ElementChange
 from decks.agents.tools.errors import tool_error
+from decks.agents.tools.outputs import parse_output
 from decks.models.chart import ChartSpec, ChartType
 from decks.models.elements import ImageSource
 from decks.visuals.models import VisualKind, VisualResult
@@ -21,51 +22,51 @@ class ChartSeries(BaseModel):
 
 
 @function_tool(failure_error_function=tool_error)
-def read_table(ctx: RunContextWrapper[ElementContext]) -> TableView:
+def read_table(ctx: RunContextWrapper[ElementContext]) -> str:
     """Read the rows of the table and its highlight."""
-    return ctx.context.editor.read_table(ctx.context.slide_id, ctx.context.element_id)
+    return ctx.context.editor.read_table(
+        ctx.context.slide_id, ctx.context.element_id
+    ).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def insert_row(
-    ctx: RunContextWrapper[ElementContext], index: int, cells: list[str]
-) -> ElementChange:
+def insert_row(ctx: RunContextWrapper[ElementContext], index: int, cells: list[str]) -> str:
     """Insert a row before row `index`. Row 0 is the header. `cells` has one text per column."""
     c = ctx.context
-    return c.editor.insert_row(c.slide_id, c.element_id, index, cells)
+    return c.editor.insert_row(c.slide_id, c.element_id, index, cells).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def delete_row(ctx: RunContextWrapper[ElementContext], index: int) -> ElementChange:
+def delete_row(ctx: RunContextWrapper[ElementContext], index: int) -> str:
     """Delete row `index`. Row 0 is the header. The header cannot be deleted."""
     c = ctx.context
-    return c.editor.delete_row(c.slide_id, c.element_id, index)
+    return c.editor.delete_row(c.slide_id, c.element_id, index).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def update_cell(
-    ctx: RunContextWrapper[ElementContext], row: int, col: int, text: str
-) -> ElementChange:
+def update_cell(ctx: RunContextWrapper[ElementContext], row: int, col: int, text: str) -> str:
     """Replace the text of one cell. `row` counts the header as row 0."""
     c = ctx.context
-    return c.editor.update_cell(c.slide_id, c.element_id, row, col, text)
+    return c.editor.update_cell(c.slide_id, c.element_id, row, col, text).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def set_table(ctx: RunContextWrapper[ElementContext], rows: list[list[str]]) -> ElementChange:
+def set_table(ctx: RunContextWrapper[ElementContext], rows: list[list[str]]) -> str:
     """Replace all rows. Use it for many cells, or to add or remove a column.
 
     Send every row again, the header first, with the same number of cells in each row. It
     clears the highlight, so use insert_row, delete_row or update_cell for a small change.
     """
     c = ctx.context
-    return c.editor.set_table(c.slide_id, c.element_id, rows)
+    return c.editor.set_table(c.slide_id, c.element_id, rows).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def read_chart(ctx: RunContextWrapper[ElementContext]) -> ChartSpec:
+def read_chart(ctx: RunContextWrapper[ElementContext]) -> str:
     """Read the type, the categories and the series of the chart."""
-    return ctx.context.editor.read_chart(ctx.context.slide_id, ctx.context.element_id)
+    return ctx.context.editor.read_chart(
+        ctx.context.slide_id, ctx.context.element_id
+    ).model_dump_json()
 
 
 @function_tool(name_override=SET_CHART, failure_error_function=tool_error)
@@ -80,7 +81,7 @@ def set_chart(
     highlight: int | None = None,
     centre: str | None = None,
     totals: list[int] | None = None,
-) -> ElementChange:
+) -> str:
     """Replace the chart. Send everything: the chart is made again from these values."""
     spec = ChartSpec(
         type=type,
@@ -93,11 +94,11 @@ def set_chart(
         totals=totals,
     )
     c = ctx.context
-    return c.editor.set_chart(c.slide_id, c.element_id, spec)
+    return c.editor.set_chart(c.slide_id, c.element_id, spec).model_dump_json()
 
 
 @function_tool(name_override=SAVE_IMAGE, failure_error_function=tool_error)
-async def save_image(ctx: RunContextWrapper[ElementContext], svg: str, alt: str) -> VisualResult:
+async def save_image(ctx: RunContextWrapper[ElementContext], svg: str, alt: str) -> str:
     """Check and save the new SVG. It returns issues to fix, or saves it as the new picture."""
     c = ctx.context
     manifest = c.repos.assets.manifest(c.parent_visual or "")
@@ -109,7 +110,7 @@ async def save_image(ctx: RunContextWrapper[ElementContext], svg: str, alt: str)
             c.editor.set_image(
                 c.slide_id, c.element_id, path, ImageSource(kind="visual", id=result.id)
             )
-    return result
+    return result.model_dump_json()
 
 
 def stop_when_saved(
@@ -117,11 +118,14 @@ def stop_when_saved(
 ) -> ToolsToFinalOutputResult:
     """End the run when the tool that saves the element saved it. A failed call goes on."""
     for result in results:
-        saved = result.output
-        done = (result.tool.name == SET_CHART and isinstance(saved, ElementChange)) or (
-            result.tool.name == SAVE_IMAGE and isinstance(saved, VisualResult) and saved.ok
-        )
-        if done:
+        if result.tool.name == SET_CHART:
+            saved = parse_output(result.output, ElementChange) is not None
+        elif result.tool.name == SAVE_IMAGE:
+            image = parse_output(result.output, VisualResult)
+            saved = image is not None and image.ok
+        else:
+            continue
+        if saved:
             return ToolsToFinalOutputResult(is_final_output=True, final_output="saved")
     return ToolsToFinalOutputResult(is_final_output=False)
 

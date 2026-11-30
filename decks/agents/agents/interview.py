@@ -1,5 +1,4 @@
 from agents import Agent, RunContextWrapper, StopAtTools
-from agents.models.interface import Model
 
 from decks.agents.context import ProjectContext
 from decks.agents.prompts import AgentPrompts
@@ -7,10 +6,11 @@ from decks.agents.tools.interview import INTERVIEW_TOOLS, ask_user_question
 from decks.agents.tools.visual import visual_tools
 
 
-def build_interview_agent(
-    catalog_prompt: str, model: str | Model | None = None
-) -> Agent[ProjectContext]:
-    """Create the interview agent. A question to the user ends its run."""
+def build_interview_agent(catalog_prompt: str) -> Agent[ProjectContext]:
+    """Create the interview agent. A question to the user ends its run.
+
+    The model comes from the ``RunConfig`` of the run.
+    """
 
     prompts = AgentPrompts()
 
@@ -21,7 +21,6 @@ def build_interview_agent(
     return Agent[ProjectContext](
         name="interview",
         instructions=instructions,
-        tools=[*INTERVIEW_TOOLS, *visual_tools(model)],
+        tools=[*INTERVIEW_TOOLS, *visual_tools()],
         tool_use_behavior=StopAtTools(stop_at_tool_names=[ask_user_question.name]),
-        model=model,
     )

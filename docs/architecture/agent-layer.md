@@ -2,7 +2,7 @@
 
 # Agent layer
 
-The agent layer uses the OpenAI Agents SDK. It connects to Azure OpenAI through `AzureOpenAISettings`. The `Container` in `decks/container.py` creates the Azure client, the model, the `RunConfig`, the slide catalog, the two agents, the repositories, and the `ProjectRunner`. It closes the client when the app ends. Only an entry point builds the `Container`.
+The agent layer uses the OpenAI Agents SDK. It connects to Azure OpenAI through `AzureOpenAISettings`. The `Container` in `decks/container.py` creates the Azure client, the model, the `RunConfig`, the slide catalog, the two agents, the repositories, and the `ProjectRunner`. It closes the client when the app ends. Only an entry point builds the `Container`. The `RunConfig` is the only owner of the model. The agent factories set no model, and a sub-agent that a tool runs uses the `RunConfig` of the run that called it.
 
 ## Project storage
 
@@ -33,10 +33,11 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 ## One chat turn
 
 1. The caller gets the `Repos` of the project and builds a `ProjectContext` with `ProjectContext.create`. An unknown project raises `ProjectNotFoundError` here.
-2. `ProjectRunner.run(query, context)` starts a task and streams events from `context.sink`.
-3. The runner takes the turn lock of the project. A second turn at the same time gets a `TurnInProgressError` event. Then it starts the agent with `Runner.run_streamed`.
+2. `ProjectRunner.start(query, context)` takes the turn lock of the project at once. A second turn raises `TurnInProgressError` before any event, so HTTP answers 409. Then `start` starts the turn as a task and returns the events of `context.sink`.
+3. The task starts the agent with `Runner.run_streamed`. It releases the turn lock when it ends, also when it fails or is cancelled.
 4. `SdkEventMapper` maps SDK events to `StreamEvent` objects (`RunStarted`, `Status`, `Token`, `ToolStarted`, `ToolFinished`, `QuestionEvent`, `PlanUpdated`, `DeckProgress`, `DeckReady`, `ErrorEvent`, `Done`).
-5. The stream always ends with `Done`. An error does not raise out of the stream. It arrives as an `ErrorEvent`.
+5. The stream always ends with `Done`. An error does not raise out of the stream. It arrives as an `ErrorEvent`. An agent-layer error gives its class name as `code`. Any other error is logged, and gives `InternalServerError` with a generic message.
+6. When the client disconnects, the runner cancels the task. It waits for the task in a shielded scope with a time limit (`SHUTDOWN_SECONDS`). Without the shield, the next cancel of the server goes into the task and stops its cleanup.
 
 ## Agents and tools
 
@@ -45,6 +46,8 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 - `tools/interview.py` has the plan tools: `ask_user_question`, `set_meta`, `remove_meta`, `add_plan_slide`, `add_plan_slides`, `update_plan_slide`, `remove_plan_slide`, `move_plan_slide` and `final_check`. Every plan tool returns a `next_action`.
 - `tools/deck.py` has the deck tools: `generate_deck`, `check_deck`, `fix_slide`, `read_slide`, `update_element`, `set_text` and `set_table`. Each `fix_slide` call uses one of `MAX_REPAIRS` repairs of the project. `set_table` replaces the rows of a table. It adds or removes a row or a column, and `TableLayout` sizes the table again. `read_slide` lists the cells of a table in its `text` as a JSON list of rows, with no cut. The tool checks the rows before it saves them. It refuses uneven or empty rows. It keeps the highlights as they are.
 - `tools/visual.py` has the visual tools. See [visual-agent.md](visual-agent.md).
+- **Tool results.** Each tool returns the JSON text of its result model (`model_dump_json()`). The SDK sends any other value as `str(value)`, which is not JSON. `parse_output` in `tools/outputs.py` reads a result back, for example in `stop_when_saved`.
+- **Tool failures.** Each tool sets `failure_error_function=tool_error` (`tools/errors.py`). These errors come from the input of the model, so the model gets their message: an `AgentsError`, a `ModelError`, a pydantic `ValidationError` (each message, without the input values), and an SDK `ModelBehaviorError`. By default the SDK message only names the tool. Any other error is logged as `tool_failed`, and the model gets a generic text.
 
 ## Edit one element with AI
 

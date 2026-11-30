@@ -9,6 +9,7 @@ These rules build on the [Python rules](../python/README.md).
 | [errors.md](./errors.md) | You add an error class, or you change the error handlers. |
 | [middleware.md](./middleware.md) | You add a middleware, an access log, or background work. |
 | [openapi.md](./openapi.md) | You write Swagger descriptions, examples, or response documentation. |
+| [streaming.md](./streaming.md) | You write an endpoint that streams events with server-sent events. |
 | [sql.md](./sql.md) | You write ORM tables, SQL repositories, sessions, transactions, or migrations. |
 
 These rules are for Python services. A service in another language needs its own area.

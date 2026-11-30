@@ -14,3 +14,4 @@
 - `README.md` and the documents that the change affects are up to date.
 - Each new rule file is in the `README.md` of its area.
 - A change to an HTTP API follows the error body and the status table of [api-contract.md](./api-contract.md).
+- A stream follows the stream rules of [api-contract.md](./api-contract.md).

@@ -85,19 +85,19 @@ class Container:
         """The agent that interviews the user until the plan is approved."""
         from decks.agents.agents.interview import build_interview_agent
 
-        return build_interview_agent(self.slide_catalog.prompt, self.openai_model)
+        return build_interview_agent(self.slide_catalog.prompt)
 
     @cached_property
     def deck_agent(self) -> Agent[ProjectContext]:
         """The agent that builds and edits the deck."""
         from decks.agents.agents.deck import build_deck_agent
 
-        return build_deck_agent(self.openai_model)
+        return build_deck_agent()
 
     @cached_property
     def element_ai(self) -> ElementAiEditor:
         """The editor that changes one element with an instruction."""
-        return ElementAiEditor(self.openai_model, self.run_config)
+        return ElementAiEditor(self.run_config)
 
     @cached_property
     def repositories(self) -> ProjectRepositories:

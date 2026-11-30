@@ -1,12 +1,11 @@
 """Edit one element with a small agent. Each kind of element has one handler."""
 
-import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import ClassVar
 
+import structlog
 from agents import Agent, RunConfig, Runner
-from agents.models.interface import Model
 
 from decks.agents.context import ElementContext
 from decks.agents.exceptions import (
@@ -24,7 +23,7 @@ from decks.visuals.models import PICTURE_SIZE
 from decks.visuals.prompts import VisualPromptBuilder
 from decks.visuals.service import VisualService
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 MAX_TURNS = 8  # model calls of one run
 MAX_FIX_ROUNDS = 2  # extra runs that fix layout errors of the element
 
@@ -34,9 +33,8 @@ class ElementHandler(ABC):
 
     KEY: ClassVar[str]
 
-    def __init__(self, prompts: AgentPrompts, model: str | Model | None) -> None:
+    def __init__(self, prompts: AgentPrompts) -> None:
         self._prompts = prompts
-        self._model = model
 
     @abstractmethod
     def agent(self) -> Agent[ElementContext]:
@@ -62,7 +60,6 @@ class TableHandler(ElementHandler):
             name="edit-table",
             instructions=self._prompts.element("table"),
             tools=list(TABLE_TOOLS),
-            model=self._model,
         )
 
 
@@ -78,7 +75,6 @@ class ChartHandler(ElementHandler):
             instructions=self._prompts.element("chart"),
             tools=list(CHART_TOOLS),
             tool_use_behavior=stop_when_saved,
-            model=self._model,
         )
 
 
@@ -90,10 +86,10 @@ class VisualImageHandler(ElementHandler):
     def __init__(
         self,
         prompts: AgentPrompts,
-        model: str | Model | None,
+        *,
         visual_prompts: VisualPromptBuilder | None = None,
     ) -> None:
-        super().__init__(prompts, model)
+        super().__init__(prompts)
         self._visual_prompts = visual_prompts or VisualPromptBuilder()
 
     def agent(self) -> Agent[ElementContext]:
@@ -105,7 +101,6 @@ class VisualImageHandler(ElementHandler):
             ),
             tools=list(IMAGE_TOOLS),
             tool_use_behavior=stop_when_saved,
-            model=self._model,
         )
 
     def check(self, element: Element, context: ElementContext) -> None:
@@ -135,7 +130,6 @@ class ElementAiEditor:
 
     def __init__(
         self,
-        model: str | Model | None = None,
         run_config: RunConfig | None = None,
         *,
         visuals: Callable[[Repos], VisualService] = lambda repos: VisualService(repos.assets),
@@ -145,9 +139,9 @@ class ElementAiEditor:
         self._run_config = run_config or RunConfig()
         self._visuals = visuals
         handlers = (
-            TableHandler(prompts, model),
-            ChartHandler(prompts, model),
-            VisualImageHandler(prompts, model),
+            TableHandler(prompts),
+            ChartHandler(prompts),
+            VisualImageHandler(prompts),
         )
         self._handlers = {h.KEY: h for h in handlers}
 
@@ -190,7 +184,7 @@ class ElementAiEditor:
                 max_turns=MAX_TURNS,
             )
         except Exception as error:  # a failed model call is a failed edit, not a server fault
-            logger.warning("element AI edit failed", exc_info=True)
+            logger.warning("element_ai_edit_failed", element_id=element_id, exc_info=True)
             raise ElementEditFailedError(element_id, type(error).__name__) from error
         return str(result.final_output or "")
 

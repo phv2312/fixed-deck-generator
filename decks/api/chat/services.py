@@ -5,7 +5,6 @@ from agents import RunConfig
 
 from decks.agents import ProjectContext, ProjectRepositories, ProjectRunner
 from decks.agents.catalog import SlideCatalog
-from decks.agents.exceptions import TurnInProgressError
 from decks.agents.models import StreamEvent
 from decks.agents.services.events import EventSink
 from decks.api.chat.exceptions import ToolCallNotFoundError, ToolFieldNotFoundError
@@ -56,12 +55,10 @@ class ChatTurnService:
         that the caller can answer with an error status. The last event is always ``done``.
         """
         repos = await asyncio.to_thread(self._repositories.for_project, project_id)
-        if repos.turn_lock.locked():
-            raise TurnInProgressError(project_id)
         context = ProjectContext.create(
             repos,
             sink=EventSink(),
             slide_catalog=self._catalog,
             run_config=self._run_config,
         )
-        return self._runner.run(message, context)
+        return await self._runner.start(message, context)

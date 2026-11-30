@@ -197,6 +197,10 @@ Every route has complete Swagger documentation. See [openapi.md](./openapi.md).
 
 See [middleware.md](./middleware.md).
 
+## Streaming responses
+
+See [streaming.md](./streaming.md).
+
 ## Tests
 
 Test endpoints through HTTP with `httpx.AsyncClient` and `ASGITransport`. `ASGITransport` does not run the lifespan, so the fixture opens the Container.
