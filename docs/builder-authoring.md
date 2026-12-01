@@ -40,9 +40,7 @@ class CycleBuilder(BaseBuilder[CycleSlide]):
    ```
 
    The root registry in `decks/builders/__init__.py` finds the classes through the `BUILDERS` list of each family. No other registration is necessary.
-4. Add a minimum of one example slide in `examples/`.
-5. Regenerate the catalog with `uv run python -m scripts.gen_catalog`.
-6. Run the verification commands below. Regenerate the gallery.
+4. Run the verification commands below.
 
 ## Design tokens
 
@@ -74,7 +72,4 @@ uv run ruff check
 uv run ruff format --check
 uv run ty check
 uv run pytest
-uv run python -m scripts.pipeline review -o gallery.html
 ```
-
-`gallery.html` is the surface for visual review. It renders each example slide in both themes.
