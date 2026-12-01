@@ -1,20 +1,18 @@
-"""Save each revision of the built deck: the deck, its build state and its undo history."""
+"""Save each revision of the built deck: the deck and its build state."""
 
 from dataclasses import dataclass
 
 from decks.agents.exceptions import DeckMissingError
 from decks.agents.repos import Repos
 from decks.models.build import BuildState
-from decks.models.history import DeckHistory
 from decks.models.slides import Deck
 
 
 @dataclass(frozen=True)
 class DeckSnapshot:
-    """The deck, the history and the build state at one moment, to bring back after a failure."""
+    """The deck and the build state at one moment, to bring back after a failure."""
 
     deck: Deck
-    history: DeckHistory | None
     state: BuildState
 
 
@@ -52,32 +50,15 @@ class DeckRevisions:
         self._repos.project.save_state(state.model_copy(update={"deck_revision": revision}))
         return revision
 
-    def history(self) -> DeckHistory:
-        """Return the undo history. A deck that was never edited has an empty one."""
-        return self._repos.history.load() or DeckHistory()
-
-    def save_history(self, history: DeckHistory) -> None:
-        """Write the undo history."""
-        self._repos.history.save(history)
-
-    def record(self, deck: Deck) -> DeckHistory:
-        """Add ``deck`` as one undo step before an edit, and return the new history."""
-        history = self.history().recorded(deck)
-        self.save_history(history)
-        return history
-
     def snapshot(self, deck: Deck) -> DeckSnapshot:
-        """Return what ``restore`` needs to undo every write after this call."""
-        return DeckSnapshot(
-            deck=deck, history=self._repos.history.load(), state=self._repos.project.load_state()
-        )
+        """Return what ``restore`` needs to take back every write after this call."""
+        return DeckSnapshot(deck=deck, state=self._repos.project.load_state())
 
     def restore(self, snapshot: DeckSnapshot) -> None:
-        """Write the deck, its revision, the history and the build state of ``snapshot`` again.
+        """Write the deck, its revision and the build state of ``snapshot`` again.
 
         The revision is not bumped: the locks keep every client from seeing the revisions in
         between, so the revision of the client stays the right one for its next edit.
         """
-        self.save_history(snapshot.history or DeckHistory())
         self._repos.deck.save(snapshot.deck)
         self._repos.project.save_state(snapshot.state)

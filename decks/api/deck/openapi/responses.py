@@ -11,8 +11,6 @@ from decks.agents.exceptions import (
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
     InvalidElementChangeError,
-    NothingToRedoError,
-    NothingToUndoError,
     SlideIndexNotFoundError,
     StaleDeckRevisionError,
 )
@@ -63,12 +61,5 @@ class DeckResponses:
         },
         HTTPStatus.NOT_FOUND: ErrorResponse(
             ProjectNotFoundError, DeckMissingError, SlideIndexNotFoundError
-        ).to_openapi(),
-    }
-    HISTORY: ClassVar[Responses] = {
-        HTTPStatus.OK: ExampleResponse(DeckExamples.EDIT).to_openapi(),
-        HTTPStatus.NOT_FOUND: ErrorResponse(ProjectNotFoundError, DeckMissingError).to_openapi(),
-        HTTPStatus.CONFLICT: ErrorResponse(
-            NothingToUndoError, NothingToRedoError, TurnInProgressError
         ).to_openapi(),
     }

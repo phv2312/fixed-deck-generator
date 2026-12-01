@@ -12,7 +12,5 @@
     "props": {"text": "Churn fell in every segment", "font_size": 28, "bold": true, "color": "text"},
     "editable": ["align", "bold", "color", "font_family", "font_size", "h", "italic", "mono", "text", "underline", "valign", "w", "x", "y"]
   },
-  "issues": [],
-  "can_undo": true,
-  "can_redo": false
+  "issues": []
 }

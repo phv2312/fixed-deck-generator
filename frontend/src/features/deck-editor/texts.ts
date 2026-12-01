@@ -15,7 +15,7 @@ export const EDITOR_TEXTS = {
     polygon: "Polygon", line: "Line", group: "Group",
   } as Readonly<Record<string, string>>,
   bar: {
-    askAi: "Ask AI", undo: "Undo", redo: "Redo", saving: "Saving", saved: "Saved",
+    askAi: "Ask AI", saving: "Saving", saved: "Saved",
     kinds: { text: "Text", image: "Image", table: "Table", shape: "Shape", chart: "Chart" },
   },
   toolbar: {
@@ -51,7 +51,7 @@ export const EDITOR_TEXTS = {
   ai: {
     title: (type: string): string => `Edit ${type} with AI`,
     field: "What should change?",
-    hint: "The AI changes the content of this element only. Undo brings it back in one step.",
+    hint: "The AI changes the content of this element only.",
     submit: "Edit", working: "The AI is working on it. This can take a few seconds.",
     notEditable: "The AI cannot edit this element.",
     failed: "The AI could not make this change. Say it another way, or change it by hand.",

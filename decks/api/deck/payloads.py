@@ -95,12 +95,10 @@ class SlideResponse(BaseModel):
 class DeckResponse(BaseModel):
     """The built deck for the editor."""
 
-    revision: int = Field(description="Deck revision. It grows with each edit, undo and redo.")
+    revision: int = Field(description="Deck revision. It grows with each edit.")
     width: int = Field(description="Canvas width in canvas units.")
     height: int = Field(description="Canvas height in canvas units.")
     slides: list[SlideResponse] = Field(description="The slides, in order.")
-    can_undo: bool = Field(description="Whether an undo is possible.")
-    can_redo: bool = Field(description="Whether a redo is possible.")
 
     @classmethod
     def from_info(cls, info: DeckInfo) -> Self:
@@ -110,8 +108,6 @@ class DeckResponse(BaseModel):
             width=info.width,
             height=info.height,
             slides=[SlideResponse.from_info(s) for s in info.slides],
-            can_undo=info.can_undo,
-            can_redo=info.can_redo,
         )
 
 
@@ -137,15 +133,13 @@ class IssueResponse(BaseModel):
 
 
 class EditResponse(BaseModel):
-    """The result of an edit, an undo, or a redo."""
+    """The result of an edit."""
 
     revision: int = Field(description="The new deck revision.")
     element: ElementResponse | None = Field(
-        description="The element after the edit. Null after a delete, an undo, or a redo."
+        description="The element after the edit. Null after a delete."
     )
     issues: list[IssueResponse] = Field(description="Layout problems on the edited slide.")
-    can_undo: bool = Field(description="Whether an undo is possible.")
-    can_redo: bool = Field(description="Whether a redo is possible.")
 
     @classmethod
     def from_result(cls, result: EditResult) -> Self:
@@ -154,8 +148,6 @@ class EditResponse(BaseModel):
             revision=result.revision,
             element=ElementResponse.from_info(result.element) if result.element else None,
             issues=[IssueResponse.from_issue(i) for i in result.issues],
-            can_undo=result.can_undo,
-            can_redo=result.can_redo,
         )
 
 

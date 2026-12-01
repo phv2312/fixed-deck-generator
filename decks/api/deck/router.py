@@ -64,30 +64,6 @@ async def read_slide_html(
 
 
 @router.post(
-    DECK + "/undo",
-    summary=DeckDocs.UNDO.summary,
-    description=DeckDocs.UNDO.description,
-    response_model=EditResponse,
-    responses=DeckResponses.HISTORY,
-)
-async def undo(project_id: ProjectId, decks: DeckServiceDep) -> EditResponse:
-    """Undo the last edit."""
-    return EditResponse.from_result(await decks.undo(project_id))
-
-
-@router.post(
-    DECK + "/redo",
-    summary=DeckDocs.REDO.summary,
-    description=DeckDocs.REDO.description,
-    response_model=EditResponse,
-    responses=DeckResponses.HISTORY,
-)
-async def redo(project_id: ProjectId, decks: DeckServiceDep) -> EditResponse:
-    """Redo the last undo."""
-    return EditResponse.from_result(await decks.redo(project_id))
-
-
-@router.post(
     ELEMENTS,
     status_code=201,
     summary=DeckDocs.CREATE.summary,

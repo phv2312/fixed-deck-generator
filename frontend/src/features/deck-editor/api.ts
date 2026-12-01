@@ -56,9 +56,5 @@ export function sendEdit(projectId: string, op: EditOp, baseRevision: number): P
         method: "POST",
         body: { base_revision, instruction: op.instruction },
       });
-    case "undo":
-      return apiRequest(`${base(projectId)}/undo`, { method: "POST" });
-    case "redo":
-      return apiRequest(`${base(projectId)}/redo`, { method: "POST" });
   }
 }

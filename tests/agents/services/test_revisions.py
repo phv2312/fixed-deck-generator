@@ -59,17 +59,15 @@ def test_commit_saves_the_given_state(built: Repos) -> None:
 
 
 def test_restore_brings_back_the_snapshot(built: Repos) -> None:
-    """Test that ``restore`` undoes a record and a commit, revision included."""
+    """Test that ``restore`` takes back a commit, revision included."""
     revisions = DeckRevisions(built)
     deck = revisions.load()
     snapshot = revisions.snapshot(deck)
-    revisions.record(deck)
     revisions.commit(make_deck(text="New"), edited="p1")
 
     revisions.restore(snapshot)
 
     assert built.deck.load() == deck
-    assert revisions.history().can_undo is False
     state = built.project.load_state()
     assert (state.deck_revision, state.built["p1"].edited) == (3, False)
 

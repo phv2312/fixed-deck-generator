@@ -2,10 +2,8 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import BarChartOutlined from "@mui/icons-material/BarChartOutlined";
 import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
 import ImageOutlined from "@mui/icons-material/ImageOutlined";
-import Redo from "@mui/icons-material/Redo";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import TextFields from "@mui/icons-material/TextFields";
-import Undo from "@mui/icons-material/Undo";
 import WarningAmber from "@mui/icons-material/WarningAmber";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -63,17 +61,14 @@ interface EditorBarProps {
   onAskAi: () => void;
 }
 
-/** One short bar: add an element, undo, redo, ask the assistant. The save state and notes sit beside it. */
+/** One short bar: add an element, ask the assistant. The save state and notes sit beside it. */
 export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Element {
-  const { deck, issues, notice, saving, locked } = editor;
+  const { issues, notice, saving, locked } = editor;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-center gap-3">
         <Paper elevation={0} sx={{ display: "flex", alignItems: "center", gap: 0.5, p: 0.5, borderRadius: 1, border: 1, borderColor: "divider", boxShadow: 2 }}>
           <AddButtons editor={editor} />
-          <Divider orientation="vertical" flexItem />
-          <IconButton aria-label={B.undo} title={B.undo} disabled={locked || !deck?.can_undo} onClick={editor.undo}><Undo /></IconButton>
-          <IconButton aria-label={B.redo} title={B.redo} disabled={locked || !deck?.can_redo} onClick={editor.redo}><Redo /></IconButton>
           <Divider orientation="vertical" flexItem />
           <Button startIcon={<AutoAwesome />} onClick={onAskAi} sx={{ borderRadius: 0.5 }}>{B.askAi}</Button>
         </Paper>

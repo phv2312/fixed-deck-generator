@@ -130,10 +130,10 @@ def insert(index: int, cells: list[str]) -> list:
     ]
 
 
-async def test_one_ai_edit_is_one_undo_step(
+async def test_one_ai_edit_saves_every_tool_change(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that two tool saves make one history step, and one undo brings the table back."""
+    """Test that the changes of two tool calls are both in the saved table."""
     script = insert(2, ["A", "1"])
     script.insert(
         2, [function_call("update_cell", {"row": 1, "col": 0, "text": "CTC2"}, call_id="c")]
@@ -143,13 +143,9 @@ async def test_one_ai_edit_is_one_undo_step(
     body = await ai_edit(client, project, "tb1")
 
     assert body["status"] == 200
-    assert body["can_undo"] is True
     after = props(await read(client, project), "tb1")
     assert after["rows"] == [["Head", "Score"], ["CTC2", "12"], ["A", "1"], ["RNN-T", "14"]]
     assert after["highlight_row"] == 2  # the highlight stays on RNN-T
-    undone = await client.post(URL.format(project) + "/undo")
-    assert undone.json()["can_undo"] is False
-    assert props(await read(client, project), "tb1")["rows"] == TABLE.rows
 
 
 async def test_the_box_of_the_element_does_not_change(
@@ -167,7 +163,7 @@ async def test_the_box_of_the_element_does_not_change(
 async def test_an_edit_that_changes_nothing_is_refused_and_leaves_no_step(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that a reply without a change gives 422 with the reply, and no undo step."""
+    """Test that a reply without a change gives 422 with the reply, and keeps the deck."""
     install([[assistant_message("I cannot sort by magic")]])
 
     body = await ai_edit(client, project, "tb1")
@@ -175,13 +171,13 @@ async def test_an_edit_that_changes_nothing_is_refused_and_leaves_no_step(
     assert body["status"] == 422
     assert body["code"] == "ElementEditFailedError"
     assert "cannot sort" in body["message"]
-    assert (await read(client, project))["can_undo"] is False
+    assert (await read(client, project))["revision"] == 1
 
 
 async def test_a_run_that_breaks_after_a_save_restores_the_deck(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that a failure after the first save brings back the table and the history."""
+    """Test that a failure after the first save brings back the table."""
     install(insert(1, ["A", "1"])[:2])  # the script ends before the reply
 
     body = await ai_edit(client, project, "tb1")
@@ -190,7 +186,6 @@ async def test_a_run_that_breaks_after_a_save_restores_the_deck(
 
     deck = await read(client, project)
     assert props(deck, "tb1")["rows"] == TABLE.rows
-    assert deck["can_undo"] is False
     assert deck["revision"] == 1  # the client's next edit is not stale
 
 
@@ -298,7 +293,7 @@ async def test_the_picture_is_drawn_again_and_the_source_moves(
 async def test_a_picture_that_nothing_uses_is_removed(
     client: AsyncClient, app: FastAPI, project: str, install: Callable[[list], None], tmp_path: Path
 ) -> None:
-    """Test that a made picture leaves with the last undo step that used it."""
+    """Test that a made picture that the deck and the plan do not use is removed."""
     repos = app.state.container.repositories.for_project(project)
     repos.assets.save(
         VisualManifest(id="v7", kind="diagram", alt="old", theme="green", parent="v1"), SVG, b"p"

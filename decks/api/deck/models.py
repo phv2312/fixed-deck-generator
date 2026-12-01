@@ -122,8 +122,6 @@ class DeckInfo(BaseModel):
     width: int
     height: int
     slides: list[SlideInfo]
-    can_undo: bool
-    can_redo: bool
 
 
 class EditResult(BaseModel):
@@ -132,15 +130,13 @@ class EditResult(BaseModel):
     revision: int
     element: ElementInfo | None
     issues: list[LayoutIssue]
-    can_undo: bool
-    can_redo: bool
 
 
 class SlideDigest:
     """Short hash of what a slide page shows: the slide and the look of its deck.
 
     The hash ignores the deck revision, so an edit changes only the hash of the slide that it
-    touches. Undo and redo bring back the old hash with the old slide.
+    touches.
     """
 
     LENGTH = 12
