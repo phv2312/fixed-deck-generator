@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { STALE_CODE } from "@/features/deck-editor/constants";
 import { moveChanges } from "@/features/deck-editor/geometry";
@@ -21,10 +21,6 @@ function selectionAfter(op: EditOp, result: EditResult | undefined): string | nu
   if (op.kind === "remove") return null;
   if ((op.kind === "add" || op.kind === "duplicate") && result?.element) return result.element.id;
   return undefined;
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
 export interface DeckEditorState {
@@ -54,8 +50,6 @@ export interface DeckEditorState {
   duplicate: () => void;
   order: (move: OrderMove) => void;
   add: (kind: NewKind, props: Record<string, unknown>) => void;
-  undo: () => void;
-  redo: () => void;
 }
 
 /** The state and the actions of the editor. Every edit saves at once. */
@@ -98,16 +92,6 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
     if (selectedId) void run(make(selectedId));
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z" || isTyping(event.target)) return;
-      event.preventDefault();
-      void run({ kind: event.shiftKey ? "redo" : "undo" });
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [run]);
-
   return {
     deck, query, slide, slideIndex, selected, notice, issues, locked, saving: isPending, aiBusy,
     editingText: editingText && !locked,
@@ -133,7 +117,5 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
     duplicate: () => withSelected((id) => ({ kind: "duplicate", slide: slideIndex, elementId: id })),
     order: (move) => withSelected((id) => ({ kind: "order", slide: slideIndex, elementId: id, move })),
     add: (kind, props) => void run({ kind: "add", slide: slideIndex, newKind: kind, props }),
-    undo: () => void run({ kind: "undo" }),
-    redo: () => void run({ kind: "redo" }),
   };
 }

@@ -39,7 +39,7 @@ class DeckDocs:
     )
     DELETE: ClassVar[RouteDoc] = RouteDoc(
         "Delete an element",
-        "Remove one element, also from inside a group. The deck can be undone.",
+        "Remove one element, also from inside a group.",
     )
     DUPLICATE: ClassVar[RouteDoc] = RouteDoc(
         "Duplicate an element",
@@ -54,16 +54,7 @@ class DeckDocs:
         "Edit an element with AI",
         "Give one instruction, and a small agent changes the content of one table, chart, or "
         "picture that the visual agent drew. It sees that element only, and it never changes "
-        "the box or the style. The whole run is one undo step. The call returns when the agent "
+        "the box or the style. The call returns when the agent "
         "is done, which can take some seconds. A chat turn in progress blocks it. Another kind "
         "of element, or a picture of unknown source, gives 422.",
-    )
-    UNDO: ClassVar[RouteDoc] = RouteDoc(
-        "Undo the last edit",
-        "Return the deck to how it was before the last edit. The revision still grows, so a "
-        "client sees that the deck changed. At most 20 steps are kept.",
-    )
-    REDO: ClassVar[RouteDoc] = RouteDoc(
-        "Redo an undone edit",
-        "Bring back the deck that the last undo removed. A new edit clears the redo steps.",
     )

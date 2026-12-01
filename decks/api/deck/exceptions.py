@@ -47,19 +47,3 @@ class StaleDeckRevisionError(DeckApiError):
     STATUS_CODE = HTTPStatus.CONFLICT
     given: int
     current: int
-
-
-@dataclass(eq=False)
-class NothingToUndoError(DeckApiError):
-    """Raised when there is no older deck to return to."""
-
-    TEMPLATE = "there is nothing to undo"
-    STATUS_CODE = HTTPStatus.CONFLICT
-
-
-@dataclass(eq=False)
-class NothingToRedoError(DeckApiError):
-    """Raised when there is no undone deck to bring back."""
-
-    TEMPLATE = "there is nothing to redo"
-    STATUS_CODE = HTTPStatus.CONFLICT

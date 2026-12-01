@@ -124,8 +124,8 @@ class VisualImageHandler(ElementHandler):
 class ElementAiEditor:
     """Run the agent of an element on one instruction.
 
-    It writes to the deck through the tools, one commit for each call. The caller records one
-    undo step around the whole run. It raises when the element is left as it was.
+    It writes to the deck through the tools, one commit for each call. The caller takes the
+    deck back when the run fails. It raises when the element is left as it was.
     """
 
     def __init__(

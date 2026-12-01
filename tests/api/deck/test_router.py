@@ -56,7 +56,6 @@ async def test_read_lists_elements_with_boxes_and_editable_fields(
     body = (await client.get(url(project))).json()
     assert body["revision"] == 3
     assert (body["width"], body["height"]) == (1280, 720)
-    assert body["can_undo"] is False
     elements = body["slides"][0]["elements"]
     assert [e["id"] for e in elements] == ["t1", "sh1", "g1", "c1", "c2"]
     text = elements[0]
@@ -87,7 +86,6 @@ async def test_patch_moves_and_styles_then_html_shows_it(client: AsyncClient, pr
     assert body["revision"] == 4
     assert body["element"]["x"] == 120
     assert body["element"]["props"]["bold"] is True
-    assert body["can_undo"] is True
     html = (await client.get(url(project, "/slides/0/html"))).text
     assert 'data-element-id="t1"' in html
     assert "Moved" in html
@@ -209,46 +207,6 @@ async def test_delete_and_duplicate_and_order(client: AsyncClient, project: str)
     assert "c1" not in ids
 
 
-async def test_undo_and_redo_walk_the_history(client: AsyncClient, project: str) -> None:
-    """Test that undo restores the old deck, redo brings the edit back, and revisions grow."""
-    await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"text": "A"}})
-    await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"text": "B"}})
-
-    undone = (await client.post(url(project, "/undo"))).json()
-    assert undone["revision"] == 6
-    assert undone["can_redo"] is True
-    text = (await client.get(url(project))).json()["slides"][0]["elements"][0]["props"]["text"]
-    assert text == "A"
-
-    redone = (await client.post(url(project, "/redo"))).json()
-    assert redone["revision"] == 7
-    text = (await client.get(url(project))).json()["slides"][0]["elements"][0]["props"]["text"]
-    assert text == "B"
-
-    await client.post(url(project, "/undo"))
-    await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"text": "C"}})
-    again = await client.post(url(project, "/redo"))
-    assert again.status_code == 409
-    assert again.json()["code"] == "NothingToRedoError"
-
-
-async def test_undo_without_history_is_409(client: AsyncClient, project: str) -> None:
-    """Test that a fresh deck cannot be undone."""
-    response = await client.post(url(project, "/undo"))
-    assert response.status_code == 409
-    assert response.json()["code"] == "NothingToUndoError"
-
-
-async def test_history_is_bounded(client: AsyncClient, app: FastAPI, project: str) -> None:
-    """Test that only the newest 20 steps can be undone."""
-    for step in range(25):
-        await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"x": step}})
-    undone = 0
-    while (await client.post(url(project, "/undo"))).status_code == 200:
-        undone += 1
-    assert undone == 20
-
-
 async def test_edit_marks_the_slide_as_edited(
     client: AsyncClient, app: FastAPI, project: str
 ) -> None:
@@ -281,7 +239,7 @@ async def test_each_slide_has_its_own_revision(client: AsyncClient, project: str
 async def test_an_edit_changes_only_the_revision_of_its_slide(
     client: AsyncClient, app: FastAPI, deck: Deck
 ) -> None:
-    """Test that an edit on slide 0 leaves the revision of slide 1 alone, and undo restores it."""
+    """Test that an edit on slide 0 leaves the revision of slide 1 alone."""
     created = (await client.post("/api/v1/projects", json={"name": "Two"})).json()["id"]
     app.state.container.repositories.for_project(created).deck.save(deck)
 
@@ -293,8 +251,6 @@ async def test_an_edit_changes_only_the_revision_of_its_slide(
     after = revisions((await client.get(url(created))).json())
     assert after[0] != before[0]
     assert after[1] == before[1]
-    await client.post(url(created, "/undo"))
-    assert revisions((await client.get(url(created))).json()) == before
 
 
 async def test_slide_html_has_an_etag_and_answers_304(client: AsyncClient, project: str) -> None:

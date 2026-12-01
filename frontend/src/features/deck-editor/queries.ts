@@ -52,12 +52,7 @@ function settle(client: QueryClient, projectId: string, op: EditOp, result: Edit
   const deck = client.getQueryData<Deck>(key);
   if (op.kind === "patch" && result?.element && deck) {
     const next = replaceElement(deck, op.slide, result.element);
-    client.setQueryData<Deck>(key, {
-      ...next,
-      revision: result.revision,
-      can_undo: result.can_undo,
-      can_redo: result.can_redo,
-    });
+    client.setQueryData<Deck>(key, { ...next, revision: result.revision });
   }
   // The slide revision names the page the frame loads. Only the server knows the new one, so reload the deck.
   void client.invalidateQueries({ queryKey: key });

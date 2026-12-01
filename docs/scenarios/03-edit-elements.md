@@ -9,7 +9,7 @@ You need a deck with the state **Ready**. Use the deck of [scenario 2](./02-chat
 - **Slide list** on the left. Select a thumbnail to open that slide.
 - **Slide** in the middle. Each element has an invisible box. A box shows its outline when you point at it.
 - **Element toolbar.** A short dark bar floats over the selected element. For text it has the text size, bold, italic, underline, align, color, a pencil, and a **More** menu (**⋯**).
-- **Bottom bar.** Icons to add text, an image, a table, a shape, or a chart. Then undo, redo, and **Ask AI**. **Saved** shows next to it.
+- **Bottom bar.** Icons to add text, an image, a table, a shape, or a chart. Then **Ask AI**. **Saved** shows next to it.
 
 ![The text toolbar over the selected title](./images/03-toolbar.png)
 
@@ -35,14 +35,13 @@ You need a deck with the state **Ready**. Use the deck of [scenario 2](./02-chat
 11. In the bottom bar, select the shape icon, then the text icon. Each adds an element to the slide.
 12. Select the table icon in the bottom bar.
 
-    ![The bottom bar: add elements, undo, redo, Ask AI](./images/03-bottom-bar.png)
+    ![The bottom bar: add elements, Ask AI](./images/03-bottom-bar.png)
 
     Then select the new table, select **Edit cells**, type in a cell, add a row, and select **Save**.
 
     ![The Edit cells dialog](./images/03-edit-cells.png)
 
 13. Select the image icon. Paste an address that starts with `https://` and select **Save**.
-14. Select **Undo** until the slide is as it was. Then select **Redo** once. Press `Ctrl+Z` (`Cmd+Z` on a Mac) once.
 
 ## Check
 
@@ -50,7 +49,6 @@ You need a deck with the state **Ready**. Use the deck of [scenario 2](./02-chat
 - The toolbar always sits over the element that you selected last.
 - After a drag, the handles are on the element. No old frame stays behind.
 - Delete removes the element. Duplicate adds one.
-- Undo and redo move the slide back and forward through your edits. A button is gray when it has nothing to do.
 - The bottom bar shows **Saved** after each edit.
 - Reload the page. Your edits are still there.
 

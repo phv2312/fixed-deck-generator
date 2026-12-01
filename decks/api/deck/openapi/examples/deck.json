@@ -24,7 +24,5 @@
         }
       ]
     }
-  ],
-  "can_undo": true,
-  "can_redo": false
+  ]
 }

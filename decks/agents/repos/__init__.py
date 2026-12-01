@@ -9,7 +9,6 @@ from decks.agents.repos.assets import ASSET_DIR, AssetRepository
 from decks.agents.repos.base import AtomicJsonStore, ModelRepository, ProjectLocks
 from decks.agents.repos.chat import ChatRepository
 from decks.agents.repos.project import ProjectRepository
-from decks.models.history import DeckHistory
 from decks.models.plan import Plan
 from decks.models.slides import Deck
 
@@ -17,7 +16,6 @@ PROJECT_FILE = "project.json"
 STATE_FILE = "state.json"
 PLAN_FILE = "plan.json"
 DECK_FILE = "deck.json"
-HISTORY_FILE = "deck_history.json"
 CHAT_FILE = "chat.json"
 
 
@@ -29,7 +27,6 @@ class Repos:
     project: ProjectRepository
     plan: ModelRepository[Plan]
     deck: ModelRepository[Deck]
-    history: ModelRepository[DeckHistory]
     chat: ChatRepository
     assets: AssetRepository
     lock: asyncio.Lock
@@ -57,7 +54,6 @@ class ProjectRepositories:
             ),
             plan=ModelRepository(Plan, AtomicJsonStore(folder / PLAN_FILE)),
             deck=ModelRepository(Deck, AtomicJsonStore(folder / DECK_FILE)),
-            history=ModelRepository(DeckHistory, AtomicJsonStore(folder / HISTORY_FILE)),
             chat=ChatRepository(project_id, AtomicJsonStore(folder / CHAT_FILE)),
             assets=AssetRepository(folder / ASSET_DIR),
             lock=self._locks.get(project_id),

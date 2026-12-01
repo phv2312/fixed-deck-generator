@@ -30,8 +30,6 @@ export interface Deck {
   width: number;
   height: number;
   slides: DeckSlide[];
-  can_undo: boolean;
-  can_redo: boolean;
 }
 
 export interface LayoutIssue {
@@ -46,8 +44,6 @@ export interface EditResult {
   revision: number;
   element: DeckElement | null;
   issues: LayoutIssue[];
-  can_undo: boolean;
-  can_redo: boolean;
 }
 
 /** One edit of the deck. The hook adds the base revision. */
@@ -57,9 +53,7 @@ export type EditOp =
   | { kind: "remove"; slide: number; elementId: string }
   | { kind: "duplicate"; slide: number; elementId: string }
   | { kind: "order"; slide: number; elementId: string; move: OrderMove }
-  | { kind: "aiEdit"; slide: number; elementId: string; instruction: string }
-  | { kind: "undo" }
-  | { kind: "redo" };
+  | { kind: "aiEdit"; slide: number; elementId: string; instruction: string };
 
 /** The chart types of the API. A doughnut chart shows one series. */
 export const CHART_TYPES = ["column", "bar", "stacked", "hstacked", "bar100", "line", "doughnut", "waterfall"] as const;

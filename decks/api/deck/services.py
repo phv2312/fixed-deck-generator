@@ -13,8 +13,6 @@ from decks.agents.services.revisions import DeckRevisions
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
     InvalidElementChangeError,
-    NothingToRedoError,
-    NothingToUndoError,
     SlideIndexNotFoundError,
     StaleDeckRevisionError,
 )
@@ -31,7 +29,6 @@ from decks.api.deck.models import (
     SlideInfo,
 )
 from decks.models.elements import Element, Image, ImageSource, Table
-from decks.models.history import DeckHistory
 from decks.models.slides import Deck, Slide, ZMove
 from decks.render.htmldoc.models import HtmlPageStyle
 from decks.render.htmldoc.services import HtmlRenderer
@@ -50,7 +47,7 @@ def new_element_id() -> str:
 
 
 class DeckService:
-    """Read the built deck and edit its elements. Each edit is saved at once and can be undone.
+    """Read the built deck and edit its elements. Each edit is saved at once.
 
     An edit waits for the write lock of the project and is refused while a chat turn runs,
     because the agent is then the only writer of the deck.
@@ -167,7 +164,7 @@ class DeckService:
         instruction: str,
         base_revision: int | None,
     ) -> EditResult:
-        """Change the content of one element with an agent. The whole run is one undo step.
+        """Change the content of one element with an agent.
 
         The deck is as before when the run fails or changes nothing. A chat turn cannot start,
         and no other edit runs, until the agent is done.
@@ -177,14 +174,6 @@ class DeckService:
             raise TurnInProgressError(project_id)
         async with repos.turn_lock, repos.lock:
             return await self._ai_edit(repos, index, element_id, instruction, base_revision)
-
-    async def undo(self, project_id: str) -> EditResult:
-        """Return the deck to the revision before the last edit."""
-        return await self._locked(project_id, self._undo)
-
-    async def redo(self, project_id: str) -> EditResult:
-        """Bring back the deck that the last undo removed."""
-        return await self._locked(project_id, self._redo)
 
     async def _edit(
         self,
@@ -214,9 +203,8 @@ class DeckService:
         revisions = DeckRevisions(repos)
         deck = self._current(revisions, base_revision)
         updated, element_id = change(self._slide(repos, deck, index))
-        history = revisions.record(deck)
         revision = revisions.commit(deck.with_slide(index, updated), edited=updated.id)
-        return self._result(repos, revision, history, updated, element_id)
+        return self._result(repos, revision, updated, element_id)
 
     async def _ai_edit(
         self,
@@ -231,15 +219,14 @@ class DeckService:
         slide = self._slide(repos, deck, index)
         self._require(slide, index, element_id)
         snapshot = revisions.snapshot(deck)
-        history = revisions.record(deck)
         try:
             await self._element_ai.edit(repos, slide.id, element_id, instruction)
             return await asyncio.to_thread(
-                self._finish_ai_edit, repos, revisions, index, element_id, history
+                self._finish_ai_edit, repos, revisions, index, element_id
             )
         except BaseException:
             revisions.restore(snapshot)
-            self._prune_pictures(repos, deck, snapshot.history or DeckHistory())
+            self._prune_pictures(repos, deck)
             raise
 
     def _finish_ai_edit(
@@ -248,68 +235,33 @@ class DeckService:
         revisions: DeckRevisions,
         index: int,
         element_id: str,
-        history: DeckHistory,
     ) -> EditResult:
         deck = revisions.load()
-        self._prune_pictures(repos, deck, history)
-        return self._result(repos, deck.revision, history, deck.slides[index], element_id)
+        self._prune_pictures(repos, deck)
+        return self._result(repos, deck.revision, deck.slides[index], element_id)
 
-    def _prune_pictures(self, repos: Repos, deck: Deck, history: DeckHistory) -> None:
-        """Delete the pictures that an AI edit made and that no deck, undo step or plan uses."""
+    def _prune_pictures(self, repos: Repos, deck: Deck) -> None:
+        """Delete the pictures that an AI edit made and that neither the deck nor the plan uses."""
         plan = repos.plan.load()
         planned = {
             s.id
             for d in (plan.slides if plan else [])
             if d.content.image and (s := ImageSource.of_path(d.content.image))
         }
-        VisualService(repos.assets).prune(deck.visual_ids | history.visual_ids | planned)
-
-    def _undo(self, repos: Repos) -> EditResult:
-        revisions = DeckRevisions(repos)
-        deck = revisions.load()
-        history = revisions.history()
-        if not history.can_undo:
-            raise NothingToUndoError
-        history, previous = history.undone(deck)
-        return self._restore(repos, revisions, deck, previous, history)
-
-    def _redo(self, repos: Repos) -> EditResult:
-        revisions = DeckRevisions(repos)
-        deck = revisions.load()
-        history = revisions.history()
-        if not history.can_redo:
-            raise NothingToRedoError
-        history, following = history.redone(deck)
-        return self._restore(repos, revisions, deck, following, history)
-
-    def _restore(
-        self,
-        repos: Repos,
-        revisions: DeckRevisions,
-        current: Deck,
-        target: Deck,
-        history: DeckHistory,
-    ) -> EditResult:
-        """Save ``target`` as the next revision, so that a client sees a change."""
-        revisions.save_history(history)
-        revision = revisions.commit(target.model_copy(update={"revision": current.revision}))
-        return self._result(repos, revision, history)
+        VisualService(repos.assets).prune(deck.visual_ids | planned)
 
     def _result(
         self,
         repos: Repos,
         revision: int,
-        history: DeckHistory,
-        slide: Slide | None = None,
+        slide: Slide,
         element_id: str | None = None,
     ) -> EditResult:
-        """Return the answer to an edit. ``slide`` is the edited slide; an undo has none."""
+        """Return the answer to an edit of ``slide``."""
         return EditResult(
             revision=revision,
-            element=self._element(slide, element_id) if slide is not None else None,
-            issues=DeckEditor(repos, DeckChecker()).check_slide(slide) if slide is not None else [],
-            can_undo=history.can_undo,
-            can_redo=history.can_redo,
+            element=self._element(slide, element_id),
+            issues=DeckEditor(repos, DeckChecker()).check_slide(slide),
         )
 
     def _current(self, revisions: DeckRevisions, base_revision: int | None) -> Deck:
@@ -328,7 +280,6 @@ class DeckService:
         revisions = DeckRevisions(repos)
         deck = revisions.load()
         plan = repos.plan.load()
-        history = revisions.history()
         digest = SlideDigest(deck)
         slides = []
         for index, slide in enumerate(deck.slides):
@@ -340,8 +291,6 @@ class DeckService:
             width=deck.width,
             height=deck.height,
             slides=slides,
-            can_undo=history.can_undo,
-            can_redo=history.can_redo,
         )
 
     def _slide_html(self, repos: Repos, index: int, known_revision: str | None) -> SlideHtml:
