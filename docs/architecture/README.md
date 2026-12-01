@@ -55,14 +55,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 
 | Command | Use |
 |---|---|
-| `uv run python -m scripts.pipeline build spec.json -o out/deck.json` | Stage 1. |
-| `uv run python -m scripts.pipeline render out/deck.json -o out/deck.html` | Stage 2. |
-| `uv run python -m scripts.pipeline gallery` | Render every example in both themes. |
-| `uv run python -m scripts.pipeline review -o gallery.html` | One review gallery. |
-| `uv run python -m scripts.chat` | Chat client for the agent layer. |
 | `uv run uvicorn decks.api.main:create_app --factory` | The HTTP API. |
-| `uv run python -m scripts.pipeline` | Build, render and gallery commands (`scripts/pipeline.py`). |
-| `uv run python -m scripts.gen_catalog` | Regenerate `docs/slide-catalog/`. |
 
 ## Design decisions
 

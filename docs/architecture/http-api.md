@@ -65,7 +65,7 @@ The `chat` and `plan` features are in `decks/api/chat/` and `decks/api/plan/`.
 
 **Plan.** `GET …/plan` returns `phase`, `revision`, `approved`, `can_approve`, `theme`, `meta`, `slides` (`id`, `kind`, `purpose`, `title`, `summary`, `points`), `missing`, `variety` and `pending_question`. A project without a plan gives an empty plan. `pending_question` is only set during `draft`, `interviewing` and `review`.
 
-**Approve.** `POST …/plan/approve` calls `InterviewService.approve`, like `/approve` in `scripts/chat.py`. It works only in `draft`, `interviewing` and `review`, so that it cannot move a built project back to `approved` (`PlanLockedError`). `PlanMissingError` and `PlanIncompleteError` are 409. To ask for changes, send them as a chat message. The agent edits the plan with its plan tools.
+**Approve.** `POST …/plan/approve` calls `InterviewService.approve`. It works only in `draft`, `interviewing` and `review`, so that it cannot move a built project back to `approved` (`PlanLockedError`). `PlanMissingError` and `PlanIncompleteError` are 409. To ask for changes, send them as a chat message. The agent edits the plan with its plan tools.
 
 ## Deck editing
 

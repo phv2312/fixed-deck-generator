@@ -93,8 +93,7 @@ frontend commands.
 
 1. Read [AGENTS.md](AGENTS.md) and the rule file for your task in [docs/rules/](docs/rules/).
 2. Make your change. Add or update tests. Mirror the source layout in `tests/`.
-3. Update the matching document in `docs/`. Run `uv run python -m scripts.gen_catalog` if you
-   change a slide kind. Do not edit `docs/slide-catalog/` by hand.
+3. Update the matching document in `docs/`. Do not edit `docs/slide-catalog/` by hand.
 4. Run all checks. All of them must pass. GitHub Actions runs the same checks (`pre-commit` and
    `pytest`) on every push to `main` and every pull request to `main`:
 

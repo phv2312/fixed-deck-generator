@@ -1,6 +1,6 @@
 # Slide catalog
 
-`scripts/gen_catalog.py` generates these pages from the builder registry. Each family page shows its slides with a preview, the LLM-facing description, and the parameters that an LLM must supply.
+A generator makes these pages from the builder registry. Each family page shows its slides with a preview, the LLM-facing description, and the parameters that an LLM must supply.
 
 Do not edit these pages. Change the builder or the spec model, then run the generator again.
 
