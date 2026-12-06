@@ -1,6 +1,6 @@
 # SQL Repositories (SQLAlchemy async)
 
-This rule extends the Repository pattern in [design-patterns.md](../python/design-patterns.md) for a relational database. The examples use SQLAlchemy 2 with `AsyncSession`. The examples omit imports.
+This rule extends the Repository pattern in [repository.md](../python/design-patterns/repository.md) for a relational database. The examples use SQLAlchemy 2 with `AsyncSession`. The examples omit imports.
 
 ## Classes of one entity
 
@@ -46,7 +46,7 @@ Rules:
 
 One unit of work has one session and one transaction.
 
-1. The entry point opens the session: a request dependency in FastAPI, or the `main` of a worker or CLI.
+1. The entry point opens the session: a request dependency in FastAPI, each call of a background activity, or the `main` of a CLI command.
 2. Each repository gets the session through its constructor.
 3. A repository can call `flush()` to get generated values. **A repository never commits.**
 4. A service that writes owns the transaction through a `UnitOfWork` collaborator. The service never calls the session directly.

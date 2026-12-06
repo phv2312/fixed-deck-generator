@@ -12,6 +12,7 @@ Read the rule file for your task before you write code. The rule files are the s
 | Python | [docs/rules/python/](./docs/rules/python/README.md) | You write Python. The OOP method placement rule is non-negotiable. |
 | Backend | [docs/rules/backend/](./docs/rules/backend/README.md) | You write an HTTP service, SQL repositories, or migrations. |
 | AI | [docs/rules/ai/](./docs/rules/ai/README.md) | You write agents, tools, run contexts, event streams, or sessions with the OpenAI Agents SDK. |
+| Background | [docs/rules/background/](./docs/rules/background/README.md) | You write work that runs outside the request: Temporal workflows, activities, schedules, or workers. |
 | Frontend | [docs/rules/frontend/](./docs/rules/frontend/README.md) | You write a browser app: components, hooks, API calls, or styles. |
 
 The areas and the non-negotiable rules are in [docs/rules/README.md](./docs/rules/README.md).

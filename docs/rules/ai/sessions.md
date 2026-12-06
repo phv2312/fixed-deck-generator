@@ -4,7 +4,7 @@ A session keeps the conversation items of an agent between runs. The SDK loads t
 
 ## A session is a repository
 
-- Implement `SessionABC` in a repository class: the attribute `session_id`, and the methods `get_items`, `add_items`, `pop_item`, and `clear_session`. Follow the Repository pattern in [design-patterns.md](../python/design-patterns.md). The class gets its store through the constructor.
+- Implement `SessionABC` in a repository class: the attribute `session_id`, and the methods `get_items`, `add_items`, `pop_item`, and `clear_session`. Follow the Repository pattern in [repository.md](../python/design-patterns/repository.md). The class gets its store through the constructor.
 - Keep the signatures of `SessionABC`. When a signature breaks a rule, for example the keyword-only rule, write a comment that gives the reason.
 - Give the session to the run with `session=`. Do not build the input history yourself.
 - The stored items have the format of the SDK. Treat this format as dependent on the SDK version. Keep a test with stored items. Then an SDK update that changes the format fails in tests.

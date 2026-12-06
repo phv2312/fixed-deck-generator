@@ -26,6 +26,7 @@ Each error response has this JSON body:
 | 409 | The resource exists or is in a conflicting state. |
 | 422 | The request body or parameters fail validation. |
 | 500 | The server has a defect. |
+| 503 | A dependency of the server is not available. The client can retry later. |
 
 ## Authentication
 

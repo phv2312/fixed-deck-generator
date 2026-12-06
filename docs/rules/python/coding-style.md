@@ -96,6 +96,7 @@ Do not use module-level mutable state. Give dependencies explicitly. These items
 - Constants.
 - A registry that the import fills one time and that nothing changes later, for example a framework router.
 - A lazy logger proxy. See [logging.md](./logging.md).
+- An OpenTelemetry tracer or meter from `trace.get_tracer(__name__)` or `metrics.get_meter(__name__)`, and the instruments of that meter. They forward to the provider that the entry point configures.
 
 ## Async
 
