@@ -40,6 +40,8 @@ commands  →  services  →  repositories  →  models
 
 Put all configuration in one `Settings` class in `<app>/settings.py`. Use `pydantic_settings.BaseSettings`.
 
+Exception: when a library reads its own standard environment variables, for example the `OTEL_*` variables of OpenTelemetry, let the library read them. Do not copy them into `Settings`.
+
 ```python
 class Settings(BaseSettings):
     """Configuration of the app. Read from environment variables with the prefix ``APP_``."""

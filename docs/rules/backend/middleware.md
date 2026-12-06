@@ -14,4 +14,4 @@ The endpoint rules are in [fastapi.md](./fastapi.md).
 
 ## Background work
 
-Use `BackgroundTasks` only for short work after the response, for example one email. It must not use the request session. Send long work to a queue.
+Use `BackgroundTasks` only for short work after the response that can be lost when the process stops, for example a cache warm-up. It must not use the request session. Send other background work, for example an email, to a durable workflow engine.
