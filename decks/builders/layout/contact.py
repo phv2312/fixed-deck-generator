@@ -1,10 +1,10 @@
 """Contact slides: people cards with contact details."""
 
 import math
-import os
 
 from decks.builders.base import BaseBuilder
 from decks.builders.common import background, deco_blocks, mid_text, title_el
+from decks.builders.pictures.image import can_show
 from decks.design import (
     CONTENT_TOP,
     CONTENT_W,
@@ -149,7 +149,7 @@ class ContactBuilder(BaseBuilder[ContactSlide]):
             els.append(Line(x1=x, y1=y, x2=x + cw, y2=y, color="primary", width=RULE["thin"]))
             d = min(96, ch * 0.34)
             ax, ay = x + cw / 2 - d / 2, y + 16
-            if person.photo and (person.photo.startswith("http") or os.path.isfile(person.photo)):
+            if person.photo and can_show(person.photo):
                 els.append(Image(src=person.photo, x=ax, y=ay, w=d, h=d, fit="cover"))
             else:
                 els.append(Shape(x=ax, y=ay, w=d, h=d, shape="ellipse", fill="primary"))

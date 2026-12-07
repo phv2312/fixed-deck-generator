@@ -63,16 +63,18 @@ class DeckEditor:
         self._metrics = metrics or TextMetrics()
         self._tables = tables or TableLayout(self._metrics)
 
-    def read_slide(self, slide_id: str) -> SlideView:
+    async def read_slide(self, slide_id: str) -> SlideView:
         """Return a short view of every element of a slide."""
-        slide = self._locate(slide_id).slide
+        slide = (await self._locate(slide_id)).slide
         return SlideView(
             id=slide.id, kind=slide.kind, elements=[ElementView.of(e) for e in slide.flat]
         )
 
-    def update_element(self, slide_id: str, element_id: str, patch: StylePatch) -> ElementChange:
+    async def update_element(
+        self, slide_id: str, element_id: str, patch: StylePatch
+    ) -> ElementChange:
         """Apply the style fields that are set. Raise when the element cannot take one."""
-        location = self._locate(slide_id)
+        location = await self._locate(slide_id)
         deck, slide, index = location.deck, location.slide, location.index
         element = slide.element(element_id)
         if element is None:
@@ -88,13 +90,13 @@ class DeckEditor:
             )
             if name not in allowed:
                 raise StyleNotSupportedError(element_id, element.type, name)
-        return self._save(deck, slide, index, element_id, changes)
+        return await self._save(deck, slide, index, element_id, changes)
 
-    def set_text(
+    async def set_text(
         self, slide_id: str, element_id: str, text: str, *, autofit: bool = True
     ) -> TextFitResult:
         """Replace the text of an element. With ``autofit`` shrink the font until it fits."""
-        location = self._locate(slide_id)
+        location = await self._locate(slide_id)
         deck, slide, index = location.deck, location.slide, location.index
         element = slide.element(element_id)
         if not isinstance(element, Text):
@@ -107,7 +109,7 @@ class DeckEditor:
         changes: dict[str, object] = {"text": text}
         if autofit and overflow:
             changes["font_size"] = fitted
-        change = self._save(deck, slide, index, element_id, changes)
+        change = await self._save(deck, slide, index, element_id, changes)
         final = changes.get("font_size", size)
         return TextFitResult(
             element=change.element,
@@ -117,13 +119,15 @@ class DeckEditor:
             issues=change.issues,
         )
 
-    def set_table(self, slide_id: str, element_id: str, rows: list[list[str]]) -> ElementChange:
+    async def set_table(
+        self, slide_id: str, element_id: str, rows: list[list[str]]
+    ) -> ElementChange:
         """Replace the rows of a table. Rows and columns can be added or removed.
 
         The first row is the header when the table has one. The widths, the row height and the
         font are made again when the number of rows or columns changes.
         """
-        location = self._locate(slide_id)
+        location = await self._locate(slide_id)
         deck, slide, index = location.deck, location.slide, location.index
         element = slide.element(element_id)
         if not isinstance(element, Table):
@@ -134,54 +138,54 @@ class DeckEditor:
         Table.model_validate({**element.model_dump(), "rows": rows, **unsized})
         candidate = element.model_copy(update={"rows": rows})
         changes = {"rows": rows, **self._tables.layout_changes(element, candidate)}
-        return self._save(deck, slide, index, element_id, changes)
+        return await self._save(deck, slide, index, element_id, changes)
 
-    def element(self, slide_id: str, element_id: str) -> Element:
+    async def element(self, slide_id: str, element_id: str) -> Element:
         """Return one element of a slide."""
-        element = self._locate(slide_id).slide.element(element_id)
+        element = (await self._locate(slide_id)).slide.element(element_id)
         if element is None:
             raise ElementNotFoundError(slide_id, element_id)
         return element
 
-    def element_issues(self, slide_id: str, element_id: str) -> list[LayoutIssue]:
+    async def element_issues(self, slide_id: str, element_id: str) -> list[LayoutIssue]:
         """Return the layout issues of one element."""
-        slide = self._locate(slide_id).slide
-        return [i for i in self.check_slide(slide) if i.element_id == element_id]
+        slide = (await self._locate(slide_id)).slide
+        return [i for i in await self.check_slide(slide) if i.element_id == element_id]
 
-    def read_table(self, slide_id: str, element_id: str) -> TableView:
+    async def read_table(self, slide_id: str, element_id: str) -> TableView:
         """Return the rows and the highlight of a table."""
-        return TableView.of(self._table(self._locate(slide_id), element_id)[1])
+        return TableView.of(self._table(await self._locate(slide_id), element_id)[1])
 
-    def insert_row(
+    async def insert_row(
         self, slide_id: str, element_id: str, index: int, cells: list[str]
     ) -> ElementChange:
         """Insert a row before row ``index``, counted over all rows, the header too."""
-        location, table = self._table(self._locate(slide_id), element_id)
-        return self._save_table(location, table, table.with_row_inserted(index, cells))
+        location, table = self._table(await self._locate(slide_id), element_id)
+        return await self._save_table(location, table, table.with_row_inserted(index, cells))
 
-    def delete_row(self, slide_id: str, element_id: str, index: int) -> ElementChange:
+    async def delete_row(self, slide_id: str, element_id: str, index: int) -> ElementChange:
         """Delete row ``index``, counted over all rows. The header cannot be deleted."""
-        location, table = self._table(self._locate(slide_id), element_id)
-        return self._save_table(location, table, table.with_row_deleted(index))
+        location, table = self._table(await self._locate(slide_id), element_id)
+        return await self._save_table(location, table, table.with_row_deleted(index))
 
-    def update_cell(
+    async def update_cell(
         self, slide_id: str, element_id: str, row: int, col: int, text: str
     ) -> ElementChange:
         """Replace the text of one cell."""
-        location, table = self._table(self._locate(slide_id), element_id)
-        return self._save_table(location, table, table.with_cell(row, col, text))
+        location, table = self._table(await self._locate(slide_id), element_id)
+        return await self._save_table(location, table, table.with_cell(row, col, text))
 
-    def read_chart(self, slide_id: str, element_id: str) -> ChartSpec:
+    async def read_chart(self, slide_id: str, element_id: str) -> ChartSpec:
         """Return the spec of a chart."""
-        return self._chart(self._locate(slide_id), element_id)[1].spec
+        return self._chart(await self._locate(slide_id), element_id)[1].spec
 
-    def set_chart(self, slide_id: str, element_id: str, spec: ChartSpec) -> ElementChange:
+    async def set_chart(self, slide_id: str, element_id: str, spec: ChartSpec) -> ElementChange:
         """Replace the spec of a chart. A doughnut chart takes one series."""
-        location, _ = self._chart(self._locate(slide_id), element_id)
+        location, _ = self._chart(await self._locate(slide_id), element_id)
         count = len(spec.named_series())
         if spec.type == "doughnut" and count > 1:
             raise ChartSeriesCountError(count)
-        return self._save(
+        return await self._save(
             location.deck,
             location.slide,
             location.index,
@@ -190,14 +194,14 @@ class DeckEditor:
             allowed=CHART_AI_FIELDS,
         )
 
-    def set_image(
+    async def set_image(
         self, slide_id: str, element_id: str, src: str, source: ImageSource
     ) -> ElementChange:
         """Point an image at a new file and record where it came from."""
-        location = self._locate(slide_id)
+        location = await self._locate(slide_id)
         if not isinstance(location.slide.element(element_id), Image):
             raise ElementNotFoundError(slide_id, element_id)
-        return self._save(
+        return await self._save(
             location.deck,
             location.slide,
             location.index,
@@ -206,13 +210,13 @@ class DeckEditor:
             allowed=IMAGE_AI_FIELDS,
         )
 
-    def check_slide(self, slide: Slide) -> list[LayoutIssue]:
+    async def check_slide(self, slide: Slide) -> list[LayoutIssue]:
         """Return the layout issues of ``slide``. The number check reads the plan."""
-        plan = self._repos.plan.load()
+        plan = await self._repos.plan.load()
         return self._checker.check_slide(slide, plan.slide(slide.id) if plan else None)
 
-    def _locate(self, slide_id: str) -> SlideLocation:
-        deck = self._revisions.load()
+    async def _locate(self, slide_id: str) -> SlideLocation:
+        deck = await self._revisions.load()
         for index, slide in enumerate(deck.slides):
             if slide.id == slide_id:
                 return SlideLocation(deck=deck, slide=slide, index=index)
@@ -230,14 +234,16 @@ class DeckEditor:
             raise ElementNotFoundError(location.slide.id, element_id)
         return location, element
 
-    def _save_table(self, location: SlideLocation, before: Table, after: Table) -> ElementChange:
+    async def _save_table(
+        self, location: SlideLocation, before: Table, after: Table
+    ) -> ElementChange:
         """Save ``after``: the rows, the highlight, and the layout that its shape needs."""
         changes = {
             "rows": after.rows,
             "highlight_row": after.highlight_row,
             **self._tables.layout_changes(before, after),
         }
-        return self._save(
+        return await self._save(
             location.deck,
             location.slide,
             location.index,
@@ -246,7 +252,7 @@ class DeckEditor:
             allowed=TABLE_AI_FIELDS,
         )
 
-    def _save(
+    async def _save(
         self,
         deck: Deck,
         slide: Slide,
@@ -260,11 +266,11 @@ class DeckEditor:
             if allowed is not None and name not in allowed:
                 raise FieldNotEditableError(element_id, name)
         updated = slide.updated(element_id, changes)
-        self._revisions.commit(deck.with_slide(index, updated), edited=updated.id)
+        await self._revisions.commit(deck.with_slide(index, updated), edited=updated.id)
         element = updated.element(element_id)
         if element is None:
             raise ElementNotFoundError(slide.id, element_id)
-        plan = self._repos.plan.load()
+        plan = await self._repos.plan.load()
         draft = plan.slide(slide.id) if plan else None
         return ElementChange(
             element=ElementView.of(element), issues=self._checker.check_slide(updated, draft)

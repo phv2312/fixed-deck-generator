@@ -14,11 +14,10 @@ from decks.agents.runner import ProjectRunner
 from decks.agents.services.element_ai import ElementAiEditor
 from decks.agents.services.history import HistoryTrimmer
 from decks.settings import Settings
+from decks.storages.local import LocalStorage
 
 
 class Container:
-    """Create and connect the dependencies of the app. Build it only at an entry point."""
-
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._stack = AsyncExitStack()
@@ -30,7 +29,6 @@ class Container:
         await self.close()
 
     async def close(self) -> None:
-        """Close each resource that the Container created, in reverse order."""
         await self._stack.aclose()
 
     @cached_property
@@ -102,13 +100,15 @@ class Container:
     @cached_property
     def repositories(self) -> ProjectRepositories:
         """The project repositories under ``projects_root``."""
-        return ProjectRepositories(self._settings.projects_root)
+        root = self._settings.projects_root
+        return ProjectRepositories(
+            LocalStorage(root), lambda project_id: LocalStorage(root / project_id)
+        )
 
     @cached_property
     def runner(self) -> ProjectRunner:
         """The chat-turn runner."""
         return ProjectRunner(
-            self.repositories,
             self.interview_agent,
             self.deck_agent,
             run_config=self.run_config,

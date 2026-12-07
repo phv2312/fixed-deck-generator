@@ -12,11 +12,11 @@ from decks.storages.exceptions import (
     ObjectNotFoundError,
     StorageUnavailableError,
 )
-from decks.storages.interface import LocalFileStorage
+from decks.storages.interface import FileStorage
 from decks.storages.models import ObjectInfo, StorageBackend
 
 
-class LocalStorage(LocalFileStorage):
+class LocalStorage(FileStorage):
     """Keep each object as one file under ``root``. It does not keep ``content_type``."""
 
     KEY = StorageBackend.LOCAL
@@ -48,9 +48,6 @@ class LocalStorage(LocalFileStorage):
             infos = await asyncio.to_thread(self._scan, prefix)
         for info in infos:
             yield info
-
-    def _local_path(self, key: str) -> Path:
-        return self._path(key)
 
     def _path(self, key: str) -> Path:
         path = (self._root / key).resolve()

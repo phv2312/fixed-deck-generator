@@ -22,55 +22,55 @@ class ChartSeries(BaseModel):
 
 
 @function_tool(failure_error_function=tool_error)
-def read_table(ctx: RunContextWrapper[ElementContext]) -> str:
+async def read_table(ctx: RunContextWrapper[ElementContext]) -> str:
     """Read the rows of the table and its highlight."""
-    return ctx.context.editor.read_table(
-        ctx.context.slide_id, ctx.context.element_id
+    return (
+        await ctx.context.editor.read_table(ctx.context.slide_id, ctx.context.element_id)
     ).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def insert_row(ctx: RunContextWrapper[ElementContext], index: int, cells: list[str]) -> str:
+async def insert_row(ctx: RunContextWrapper[ElementContext], index: int, cells: list[str]) -> str:
     """Insert a row before row `index`. Row 0 is the header. `cells` has one text per column."""
     c = ctx.context
-    return c.editor.insert_row(c.slide_id, c.element_id, index, cells).model_dump_json()
+    return (await c.editor.insert_row(c.slide_id, c.element_id, index, cells)).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def delete_row(ctx: RunContextWrapper[ElementContext], index: int) -> str:
+async def delete_row(ctx: RunContextWrapper[ElementContext], index: int) -> str:
     """Delete row `index`. Row 0 is the header. The header cannot be deleted."""
     c = ctx.context
-    return c.editor.delete_row(c.slide_id, c.element_id, index).model_dump_json()
+    return (await c.editor.delete_row(c.slide_id, c.element_id, index)).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def update_cell(ctx: RunContextWrapper[ElementContext], row: int, col: int, text: str) -> str:
+async def update_cell(ctx: RunContextWrapper[ElementContext], row: int, col: int, text: str) -> str:
     """Replace the text of one cell. `row` counts the header as row 0."""
     c = ctx.context
-    return c.editor.update_cell(c.slide_id, c.element_id, row, col, text).model_dump_json()
+    return (await c.editor.update_cell(c.slide_id, c.element_id, row, col, text)).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def set_table(ctx: RunContextWrapper[ElementContext], rows: list[list[str]]) -> str:
+async def set_table(ctx: RunContextWrapper[ElementContext], rows: list[list[str]]) -> str:
     """Replace all rows. Use it for many cells, or to add or remove a column.
 
     Send every row again, the header first, with the same number of cells in each row. It
     clears the highlight, so use insert_row, delete_row or update_cell for a small change.
     """
     c = ctx.context
-    return c.editor.set_table(c.slide_id, c.element_id, rows).model_dump_json()
+    return (await c.editor.set_table(c.slide_id, c.element_id, rows)).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def read_chart(ctx: RunContextWrapper[ElementContext]) -> str:
+async def read_chart(ctx: RunContextWrapper[ElementContext]) -> str:
     """Read the type, the categories and the series of the chart."""
-    return ctx.context.editor.read_chart(
-        ctx.context.slide_id, ctx.context.element_id
+    return (
+        await ctx.context.editor.read_chart(ctx.context.slide_id, ctx.context.element_id)
     ).model_dump_json()
 
 
 @function_tool(name_override=SET_CHART, failure_error_function=tool_error)
-def set_chart(
+async def set_chart(
     ctx: RunContextWrapper[ElementContext],
     type: ChartType,
     categories: list[str],
@@ -94,22 +94,20 @@ def set_chart(
         totals=totals,
     )
     c = ctx.context
-    return c.editor.set_chart(c.slide_id, c.element_id, spec).model_dump_json()
+    return (await c.editor.set_chart(c.slide_id, c.element_id, spec)).model_dump_json()
 
 
 @function_tool(name_override=SAVE_IMAGE, failure_error_function=tool_error)
 async def save_image(ctx: RunContextWrapper[ElementContext], svg: str, alt: str) -> str:
     """Check and save the new SVG. It returns issues to fix, or saves it as the new picture."""
     c = ctx.context
-    manifest = c.repos.assets.manifest(c.parent_visual or "")
+    manifest = await c.repos.assets.manifest(c.parent_visual or "")
     kind: VisualKind = manifest.kind if manifest is not None else "diagram"
     result = await c.visuals.save(kind, alt, svg, c.theme, parent=c.parent_visual)
     if result.ok and result.id and result.path:
-        path = c.visuals.resolve(result.path)
-        if path is not None:
-            c.editor.set_image(
-                c.slide_id, c.element_id, path, ImageSource(kind="visual", id=result.id)
-            )
+        await c.editor.set_image(
+            c.slide_id, c.element_id, result.path, ImageSource(kind="visual", id=result.id)
+        )
     return result.model_dump_json()
 
 

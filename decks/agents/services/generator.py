@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
 from decks.agents.exceptions import (
     FillFailedError,
-    GenerationInProgressError,
     PlanIncompleteError,
     PlanMissingError,
     PlanNotApprovedError,
@@ -75,19 +74,16 @@ class DeckGenerator:
 
     async def generate(self) -> DeckReport:
         """Build every missing or changed slide and return a small report."""
-        plan = self._precondition()
-        if self._repos.lock.locked():
-            raise GenerationInProgressError(self._repos.project_id)
-        async with self._repos.lock:
-            before = self._repos.project.load_state()
-            self._repos.project.save_state(
-                before.model_copy(update={"phase": "generating", "repairs_remaining": MAX_REPAIRS})
-            )
-            try:
-                report = await self._generate(plan)
-            except BaseException:
-                self._repos.project.save_state(before)
-                raise
+        plan = await self._precondition()
+        before = await self._repos.project.load_state()
+        await self._repos.project.save_state(
+            before.model_copy(update={"phase": "generating", "repairs_remaining": MAX_REPAIRS})
+        )
+        try:
+            report = await self._generate(plan)
+        except BaseException:
+            await self._repos.project.save_state(before)
+            raise
         await self._sink.emit(
             DeckReady(built=report.built, failed=report.failed, warnings=report.warnings)
         )
@@ -95,41 +91,40 @@ class DeckGenerator:
 
     async def fix_slide(self, slide_id: str, instructions: str) -> FixResult:
         """Refill one slide with ``instructions``. Each call uses one repair."""
-        plan = self._precondition()
-        async with self._repos.lock:
-            deck = self._revisions.load()
-            draft = plan.slide(slide_id)
-            index = next((i for i, s in enumerate(deck.slides) if s.id == slide_id), None)
-            if draft is None or index is None:
-                raise SlideNotFoundError(slide_id)
-            state = self._repos.project.load_state()
-            if state.repairs_remaining <= 0:
-                raise RepairBudgetExceededError(self._repos.project_id)
-            filled = await self._fill(draft, plan, instructions)
-            if filled.slide is None:
-                raise FillFailedError(draft.kind or FALLBACK_KIND, slide_id, "no slide built")
-            slide = filled.slide.numbered(index + 1)
-            built = {
-                **state.built,
-                slide_id: BuiltSlide(
-                    content_hash=draft.content_hash,
-                    revision=deck.revision + 1,
-                    warnings=filled.warnings,
-                ),
-            }
-            left = state.repairs_remaining - 1
-            self._revisions.commit(
-                deck.with_slide(index, slide),
-                state.model_copy(update={"built": built, "repairs_remaining": left}),
-            )
+        plan = await self._precondition()
+        deck = await self._revisions.load()
+        draft = plan.slide(slide_id)
+        index = next((i for i, s in enumerate(deck.slides) if s.id == slide_id), None)
+        if draft is None or index is None:
+            raise SlideNotFoundError(slide_id)
+        state = await self._repos.project.load_state()
+        if state.repairs_remaining <= 0:
+            raise RepairBudgetExceededError(self._repos.project_id)
+        filled = await self._fill(draft, plan, instructions)
+        if filled.slide is None:
+            raise FillFailedError(draft.kind or FALLBACK_KIND, slide_id, "no slide built")
+        slide = filled.slide.numbered(index + 1)
+        built = {
+            **state.built,
+            slide_id: BuiltSlide(
+                content_hash=draft.content_hash,
+                revision=deck.revision + 1,
+                warnings=filled.warnings,
+            ),
+        }
+        left = state.repairs_remaining - 1
+        await self._revisions.commit(
+            deck.with_slide(index, slide),
+            state.model_copy(update={"built": built, "repairs_remaining": left}),
+        )
         return FixResult(
             slide_id=slide_id,
             issues=self._checker.check_slide(slide, draft),
             repairs_remaining=left,
         )
 
-    def _precondition(self) -> Plan:
-        plan = self._repos.plan.load()
+    async def _precondition(self) -> Plan:
+        plan = await self._repos.plan.load()
         if plan is None:
             raise PlanMissingError
         if plan.missing:
@@ -139,8 +134,8 @@ class DeckGenerator:
         return plan
 
     async def _generate(self, plan: Plan) -> DeckReport:
-        state = self._repos.project.load_state()
-        deck = self._repos.deck.load()
+        state = await self._repos.project.load_state()
+        deck = await self._repos.deck.load()
         asset_warnings = await self._visuals.sync(plan.theme) if self._visuals else []
         targets = [
             s
@@ -148,7 +143,7 @@ class DeckGenerator:
             if s.id not in state.built or state.built[s.id].content_hash != s.content_hash
         ]
         if not targets and deck is not None and self._is_current(plan, deck):
-            self._repos.project.save_state(state.model_copy(update={"phase": "generated"}))
+            await self._repos.project.save_state(state.model_copy(update={"phase": "generated"}))
             return DeckReport(
                 built=0, failed=[], issues=[], warnings=asset_warnings, revision=deck.revision
             )
@@ -161,7 +156,7 @@ class DeckGenerator:
                 if s.id in state.built and state.built[s.id].edited
             ),
         ]
-        return self._commit(plan, state, deck, results, warnings)
+        return await self._commit(plan, state, deck, results, warnings)
 
     def _is_current(self, plan: Plan, deck: Deck) -> bool:
         """Return whether ``deck`` already has the plan's theme, slides and slide order."""
@@ -169,7 +164,7 @@ class DeckGenerator:
             s.id for s in plan.slides
         ]
 
-    def _commit(
+    async def _commit(
         self,
         plan: Plan,
         state: BuildState,
@@ -205,7 +200,7 @@ class DeckGenerator:
             font=FONT,
             slides=slides,
         )
-        self._revisions.commit(
+        await self._revisions.commit(
             new_deck, state.model_copy(update={"phase": "generated", "built": built})
         )
         issues = self._checker.check_deck(new_deck, plan)
@@ -234,29 +229,22 @@ class DeckGenerator:
 
         return list(await asyncio.gather(*(one(i, d) for i, d in enumerate(targets, 1))))
 
-    def _with_asset(self, draft: SlideDraft) -> SlideDraft | None:
-        """Return ``draft`` with a project asset path made absolute, or ``None`` when unusable.
+    async def _has_asset(self, draft: SlideDraft) -> bool:
+        """Return ``False`` when the draft names a project asset that is unusable.
 
-        A path that is not an asset path (a URL, a file path) stays as it is.
+        A path that is not an asset path (a URL, a file path) is not checked.
         """
         image = draft.content.image
         if image is None or not image.startswith(f"{ASSET_DIR}/"):
-            return draft
-        resolved = self._visuals.resolve(image) if self._visuals else None
-        if resolved is None:
-            return None
-        return draft.model_copy(
-            update={"content": draft.content.model_copy(update={"image": resolved})}
-        )
+            return True
+        return self._visuals is not None and await self._visuals.usable(image)
 
     async def _fill(self, draft: SlideDraft, plan: Plan, feedback: str) -> FilledSlide:
-        usable = self._with_asset(draft)
-        if usable is None:
+        if not await self._has_asset(draft):
             imageless = draft.content.model_copy(update={"image": None})
             fallback = self._fallback(draft.model_copy(update={"content": imageless}))
             note = f"slide {draft.id}: asset {draft.content.image} is missing"
             return FilledSlide(draft, fallback.slide, [note, *fallback.warnings])
-        draft = usable
         kind = self._valid(draft.kind)
         if "image" in self._catalog.required_fields(kind) and not draft.content.image:
             fallback = self._fallback(draft)

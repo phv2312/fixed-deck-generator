@@ -31,15 +31,13 @@ class ProjectContext:
     editor: DeckEditor
     visuals: VisualService
 
-    @property
-    def phase(self) -> Phase:
+    async def phase(self) -> Phase:
         """Current phase of the project."""
-        return self.repos.project.load_state().phase
+        return (await self.repos.project.load_state()).phase
 
-    @property
-    def deck_enabled(self) -> bool:
+    async def deck_enabled(self) -> bool:
         """Whether deck work is allowed: the plan is approved and complete."""
-        plan = self.repos.plan.load()
+        plan = await self.repos.plan.load()
         return plan is not None and plan.approved and not plan.missing
 
     @classmethod

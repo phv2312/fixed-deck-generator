@@ -55,9 +55,9 @@ class InterviewService:
         self._variety = variety
         self._checks = 0
 
-    def read(self) -> Plan:
+    async def read(self) -> Plan:
         """Return the plan, or an empty one when none exists yet."""
-        return self._repos.plan.load() or Plan()
+        return (await self._repos.plan.load()) or Plan()
 
     def variety(self, plan: Plan, *, complete: bool = False) -> list[VarietyViolation]:
         """Return the variety advice. ``complete`` checks the first and last slide too."""
@@ -65,9 +65,9 @@ class InterviewService:
             return []
         return self._variety.violations(plan, complete=complete)
 
-    def snapshot(self) -> PlanView:
+    async def snapshot(self) -> PlanView:
         """Summarise the plan with its advice and next step, for the interview prompt."""
-        plan = self.read()
+        plan = await self.read()
         return PlanView.of(plan, self.variety(plan), self.next_action(plan))
 
     def next_action(self, plan: Plan) -> str:
@@ -88,9 +88,9 @@ class InterviewService:
             return f"Fix {issues[0].line}. Then call final_check."
         return "Call final_check, then summarise the plan in two sentences and stop."
 
-    def final_check(self) -> PlanCheck:
+    async def final_check(self) -> PlanCheck:
         """Check the whole plan. It lists concrete issues and stops asking for fixes after two."""
-        plan = self.read()
+        plan = await self.read()
         if not plan.slides:
             raise NoSlidesError
         self._checks += 1
@@ -125,7 +125,7 @@ class InterviewService:
         """Set several meta keys in one commit. ``keys`` and ``values`` have equal length."""
         if len(keys) != len(values):
             raise MetaLengthMismatchError(len(keys), len(values))
-        plan = self.read()
+        plan = await self.read()
         for key, value in zip(keys, values, strict=True):
             plan = self._with_meta(plan, key, value)
         return await self._commit(plan)
@@ -140,7 +140,7 @@ class InterviewService:
 
     async def remove_meta(self, key: str) -> Plan:
         """Remove one meta key. Removing an unknown key changes nothing."""
-        plan = self.read()
+        plan = await self.read()
         return await self._commit(
             plan.model_copy(update={"meta": {k: v for k, v in plan.meta.items() if k != key}})
         )
@@ -155,7 +155,7 @@ class InterviewService:
         content: ContentBlock,
     ) -> PlanSlideChange:
         """Insert a slide after ``after_id``, or at the end. Return the plan and the new slide."""
-        plan = self.read()
+        plan = await self.read()
         self._check_kind(kind)
         self._require_meta(plan)
         draft = SlideDraft(
@@ -171,7 +171,7 @@ class InterviewService:
 
     async def add_slides(self, slides: list[SlideInput], *, after_id: str | None) -> Plan:
         """Insert ``slides`` in order after ``after_id``, or at the end, in one commit."""
-        plan = self.read()
+        plan = await self.read()
         for item in slides:
             self._check_kind(item.kind)
         self._require_meta(plan)
@@ -192,7 +192,7 @@ class InterviewService:
 
     async def move_slide(self, slide_id: str, after_id: str | None) -> Plan:
         """Move a slide after ``after_id``, or to the start when ``after_id`` is ``None``."""
-        plan = self.read()
+        plan = await self.read()
         moved = plan.slides[self._index(plan, slide_id)]
         rest = [s for s in plan.slides if s.id != slide_id]
         position = 0
@@ -203,7 +203,7 @@ class InterviewService:
 
     async def update_slide(self, slide_id: str, patch: SlideDraftPatch) -> PlanSlideChange:
         """Apply ``patch`` to a slide. Return the plan and the changed slide."""
-        plan = self.read()
+        plan = await self.read()
         self._check_kind(patch.kind)
         draft = plan.slides[self._index(plan, slide_id)]
         changes = patch.model_dump(exclude_none=True, exclude={"content"})
@@ -216,22 +216,22 @@ class InterviewService:
 
     async def remove_slide(self, slide_id: str) -> Plan:
         """Remove a slide."""
-        plan = self.read()
+        plan = await self.read()
         self._index(plan, slide_id)
         slides = [s for s in plan.slides if s.id != slide_id]
         return await self._commit(plan.model_copy(update={"slides": slides}))
 
     async def approve(self) -> Plan:
         """Approve the plan. Raise when it is missing or incomplete."""
-        plan = self._repos.plan.load()
+        plan = await self._repos.plan.load()
         if plan is None:
             raise PlanMissingError
         if plan.missing:
             raise PlanIncompleteError(plan.missing)
         approved = plan.model_copy(update={"approved": True})
-        self._repos.plan.save(approved)
-        state = self._repos.project.load_state()
-        self._repos.project.save_state(state.model_copy(update={"phase": "approved"}))
+        await self._repos.plan.save(approved)
+        state = await self._repos.project.load_state()
+        await self._repos.project.save_state(state.model_copy(update={"phase": "approved"}))
         return approved
 
     def _require_meta(self, plan: Plan) -> None:
@@ -251,9 +251,9 @@ class InterviewService:
 
     async def _commit(self, plan: Plan) -> Plan:
         saved = plan.model_copy(update={"revision": plan.revision + 1, "approved": False})
-        self._repos.plan.save(saved)
-        state = self._repos.project.load_state()
-        self._repos.project.save_state(
+        await self._repos.plan.save(saved)
+        state = await self._repos.project.load_state()
+        await self._repos.project.save_state(
             state.model_copy(
                 update={
                     "plan_revision": saved.revision,

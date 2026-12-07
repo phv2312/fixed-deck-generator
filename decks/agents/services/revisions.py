@@ -20,20 +20,20 @@ class DeckRevisions:
     """Write the deck of one project. Every change of ``deck.json`` goes through ``commit``.
 
     A commit gives the deck the next revision and keeps the revision of the build state equal
-    to it. The caller holds the write lock of the project.
+    to it.
     """
 
     def __init__(self, repos: Repos) -> None:
         self._repos = repos
 
-    def load(self) -> Deck:
+    async def load(self) -> Deck:
         """Return the built deck. Raise ``DeckMissingError`` when there is none."""
-        deck = self._repos.deck.load()
+        deck = await self._repos.deck.load()
         if deck is None:
             raise DeckMissingError
         return deck
 
-    def commit(
+    async def commit(
         self, deck: Deck, state: BuildState | None = None, *, edited: str | None = None
     ) -> int:
         """Save ``deck`` with the next revision and return that revision.
@@ -43,22 +43,21 @@ class DeckRevisions:
         as edited.
         """
         revision = deck.revision + 1
-        self._repos.deck.save(deck.model_copy(update={"revision": revision}))
-        state = state or self._repos.project.load_state()
+        await self._repos.deck.save(deck.model_copy(update={"revision": revision}))
+        state = state or (await self._repos.project.load_state())
         if edited is not None:
             state = state.with_edited(edited)
-        self._repos.project.save_state(state.model_copy(update={"deck_revision": revision}))
+        await self._repos.project.save_state(state.model_copy(update={"deck_revision": revision}))
         return revision
 
-    def snapshot(self, deck: Deck) -> DeckSnapshot:
+    async def snapshot(self, deck: Deck) -> DeckSnapshot:
         """Return what ``restore`` needs to take back every write after this call."""
-        return DeckSnapshot(deck=deck, state=self._repos.project.load_state())
+        return DeckSnapshot(deck=deck, state=await self._repos.project.load_state())
 
-    def restore(self, snapshot: DeckSnapshot) -> None:
+    async def restore(self, snapshot: DeckSnapshot) -> None:
         """Write the deck, its revision and the build state of ``snapshot`` again.
 
-        The revision is not bumped: the locks keep every client from seeing the revisions in
-        between, so the revision of the client stays the right one for its next edit.
+        The revision is not bumped.
         """
-        self._repos.deck.save(snapshot.deck)
-        self._repos.project.save_state(snapshot.state)
+        await self._repos.deck.save(snapshot.deck)
+        await self._repos.project.save_state(snapshot.state)

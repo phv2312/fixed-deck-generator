@@ -1,6 +1,5 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from pathlib import Path
 from typing import ClassVar, Final
 
 from decks.storages.exceptions import InvalidObjectKeyError, ObjectNotFoundError
@@ -82,14 +81,3 @@ class FileStorage(ABC):
 
     @abstractmethod
     def _list_objects(self, prefix: str) -> AsyncIterator[ObjectInfo]: ...
-
-
-class LocalFileStorage(FileStorage):
-    """A storage whose objects are also files that another program can open."""
-
-    def local_path(self, key: str) -> Path:
-        """Return the file of ``key``. The file does not have to exist."""
-        return self._local_path(check_key(key))
-
-    @abstractmethod
-    def _local_path(self, key: str) -> Path: ...

@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import AsyncIterator
 
 from agents import RunConfig
@@ -19,9 +18,9 @@ class ChatHistoryService:
 
     async def transcript(self, project_id: str) -> ChatTranscript:
         """Return the transcript of the chat. Raise ``ProjectNotFoundError`` for an unknown id."""
-        repos = await asyncio.to_thread(self._repositories.for_project, project_id)
+        repos = await self._repositories.for_project(project_id)
         items = await repos.chat.get_items()
-        return ChatTranscript(items, running=repos.turn_lock.locked())
+        return ChatTranscript(items)
 
     async def field(self, project_id: str, call_id: str, key: str) -> FieldValue:
         """Return the full value of one input or output of a tool call."""
@@ -51,10 +50,10 @@ class ChatTurnService:
     async def start(self, project_id: str, message: str) -> AsyncIterator[StreamEvent]:
         """Check the project, then return the events of the turn for ``message``.
 
-        Raise ``ProjectNotFoundError`` or ``TurnInProgressError`` before any event is sent, so
+        Raise ``ProjectNotFoundError`` before any event is sent, so
         that the caller can answer with an error status. The last event is always ``done``.
         """
-        repos = await asyncio.to_thread(self._repositories.for_project, project_id)
+        repos = await self._repositories.for_project(project_id)
         context = ProjectContext.create(
             repos,
             sink=EventSink(),

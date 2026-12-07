@@ -14,8 +14,8 @@ def build_interview_agent(catalog_prompt: str) -> Agent[ProjectContext]:
 
     prompts = AgentPrompts()
 
-    def instructions(ctx: RunContextWrapper[ProjectContext], _: Agent[ProjectContext]) -> str:
-        state = ctx.context.interview.snapshot().model_dump_json(indent=2)
+    async def instructions(ctx: RunContextWrapper[ProjectContext], _: Agent[ProjectContext]) -> str:
+        state = (await ctx.context.interview.snapshot()).model_dump_json(indent=2)
         return prompts.interview(catalog=catalog_prompt, state=state)
 
     return Agent[ProjectContext](

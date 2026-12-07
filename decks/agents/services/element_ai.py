@@ -40,11 +40,11 @@ class ElementHandler(ABC):
     def agent(self) -> Agent[ElementContext]:
         """Return the agent that edits this kind of element."""
 
-    def check(self, element: Element, context: ElementContext) -> None:
+    async def check(self, element: Element, context: ElementContext) -> None:
         """Raise ``ElementNotEditableError`` when the element cannot be edited now."""
         return None
 
-    def request(self, element: Element, instruction: str, context: ElementContext) -> str:
+    async def request(self, element: Element, instruction: str, context: ElementContext) -> str:
         """Return the input text of the agent."""
         return f"Instruction: {instruction}"
 
@@ -103,19 +103,22 @@ class VisualImageHandler(ElementHandler):
             tool_use_behavior=stop_when_saved,
         )
 
-    def check(self, element: Element, context: ElementContext) -> None:
+    async def check(self, element: Element, context: ElementContext) -> None:
         """Need Chrome, and the SVG of the picture."""
         if not context.visuals.available:
             raise ElementNotEditableError(element.id, element.type, "Chrome is not installed")
-        if context.parent_visual is None or context.repos.assets.svg(context.parent_visual) is None:
+        if (
+            context.parent_visual is None
+            or await context.repos.assets.svg(context.parent_visual) is None
+        ):
             raise ElementNotEditableError(
                 element.id, element.type, "the SVG of the picture is missing"
             )
 
-    def request(self, element: Element, instruction: str, context: ElementContext) -> str:
+    async def request(self, element: Element, instruction: str, context: ElementContext) -> str:
         """Return the frame, the instruction and the current SVG."""
         width, height = PICTURE_SIZE
-        svg = context.repos.assets.svg(context.parent_visual or "")
+        svg = await context.repos.assets.svg(context.parent_visual or "")
         return (
             f'use viewBox="0 0 {width} {height}"\ninstruction: {instruction}\ncurrent SVG:\n{svg}'
         )
@@ -148,27 +151,27 @@ class ElementAiEditor:
     async def edit(self, repos: Repos, slide_id: str, element_id: str, instruction: str) -> str:
         """Change the element as ``instruction`` says. Return the reply of the agent."""
         editor = DeckEditor(repos, DeckChecker())
-        element = editor.element(slide_id, element_id)
+        element = await editor.element(slide_id, element_id)
         handler = self._handler(element)
-        context = self._context(repos, editor, slide_id, element)
-        handler.check(element, context)
+        context = await self._context(repos, editor, slide_id, element)
+        await handler.check(element, context)
         agent = handler.agent()
-        message = handler.request(element, instruction, context)
+        message = await handler.request(element, instruction, context)
         reply = ""
         # Only the errors that the edit brings are the agent's to fix.
-        known = {i.code for i in editor.element_issues(slide_id, element_id)}
+        known = {i.code for i in await editor.element_issues(slide_id, element_id)}
         for _ in range(1 + MAX_FIX_ROUNDS):
             reply = await self._run(agent, message, context, element_id)
-            issues = editor.element_issues(slide_id, element_id)
+            issues = await editor.element_issues(slide_id, element_id)
             errors = [i for i in issues if i.severity == "error" and i.code not in known]
             if not errors:
                 break
             problems = "; ".join(f"{i.code}: {i.message} ({i.suggestion})" for i in errors)
             message = (
-                f"{handler.request(element, instruction, context)}\n"
+                f"{await handler.request(element, instruction, context)}\n"
                 f"The element now has layout errors. Fix them: {problems}"
             )
-        if editor.element(slide_id, element_id) == element:
+        if await editor.element(slide_id, element_id) == element:
             raise ElementEditFailedError(element_id, reply or "nothing changed")
         return reply
 
@@ -199,10 +202,10 @@ class ElementAiEditor:
             raise ElementNotEditableError(element.id, element.type, reason)
         return handler
 
-    def _context(
+    async def _context(
         self, repos: Repos, editor: DeckEditor, slide_id: str, element: Element
     ) -> ElementContext:
-        plan = repos.plan.load()
+        plan = await repos.plan.load()
         source = element.effective_source if isinstance(element, Image) else None
         return ElementContext(
             repos=repos,

@@ -17,10 +17,10 @@ async def generate_deck(ctx: RunContextWrapper[ProjectContext]) -> str:
 
 
 @function_tool(failure_error_function=tool_error)
-def check_deck(ctx: RunContextWrapper[ProjectContext], slide_id: str | None = None) -> str:
+async def check_deck(ctx: RunContextWrapper[ProjectContext], slide_id: str | None = None) -> str:
     """Check the deck, or one slide, for layout problems. It reports; it never fails."""
-    deck = ctx.context.repos.deck.load()
-    plan = ctx.context.repos.plan.load()
+    deck = await ctx.context.repos.deck.load()
+    plan = await ctx.context.repos.plan.load()
     if deck is None:
         raise DeckMissingError
     if plan is None:
@@ -28,7 +28,7 @@ def check_deck(ctx: RunContextWrapper[ProjectContext], slide_id: str | None = No
     issues = ctx.context.checker.check_deck(deck, plan)
     if slide_id is not None:
         issues = [i for i in issues if i.slide_id == slide_id]
-    left = ctx.context.repos.project.load_state().repairs_remaining
+    left = (await ctx.context.repos.project.load_state()).repairs_remaining
     return CheckReport(
         ok=not any(i.severity == "error" for i in issues), issues=issues, repairs_remaining=left
     ).model_dump_json()
@@ -43,21 +43,21 @@ async def fix_slide(
 
 
 @function_tool(failure_error_function=tool_error)
-def read_slide(ctx: RunContextWrapper[ProjectContext], slide_id: str) -> str:
+async def read_slide(ctx: RunContextWrapper[ProjectContext], slide_id: str) -> str:
     """Read a short view of the elements of one slide."""
-    return ctx.context.editor.read_slide(slide_id).model_dump_json()
+    return (await ctx.context.editor.read_slide(slide_id)).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def update_element(
+async def update_element(
     ctx: RunContextWrapper[ProjectContext], slide_id: str, element_id: str, patch: StylePatch
 ) -> str:
     """Change the style of one element: font, colour, bold, italic, underline, fill."""
-    return ctx.context.editor.update_element(slide_id, element_id, patch).model_dump_json()
+    return (await ctx.context.editor.update_element(slide_id, element_id, patch)).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def set_text(
+async def set_text(
     ctx: RunContextWrapper[ProjectContext],
     slide_id: str,
     element_id: str,
@@ -66,13 +66,13 @@ def set_text(
     autofit: bool = True,
 ) -> str:
     """Replace the text of one element. With autofit the font shrinks until the text fits."""
-    return ctx.context.editor.set_text(
-        slide_id, element_id, text, autofit=autofit
+    return (
+        await ctx.context.editor.set_text(slide_id, element_id, text, autofit=autofit)
     ).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
-def set_table(
+async def set_table(
     ctx: RunContextWrapper[ProjectContext],
     slide_id: str,
     element_id: str,
@@ -83,7 +83,7 @@ def set_table(
     Read the slide first: the table text lists every row. Send every row again, the header
     first, with the same number of cells in each row.
     """
-    return ctx.context.editor.set_table(slide_id, element_id, rows).model_dump_json()
+    return (await ctx.context.editor.set_table(slide_id, element_id, rows)).model_dump_json()
 
 
 DECK_TOOLS = [generate_deck, check_deck, fix_slide, read_slide, update_element, set_text, set_table]

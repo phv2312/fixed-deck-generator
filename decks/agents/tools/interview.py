@@ -40,7 +40,9 @@ async def set_meta(
     """
     service = ctx.context.interview
     plan = await service.set_metas(keys, values)
-    return PlanMetaView.of(plan, ctx.context.phase, service.next_action(plan)).model_dump_json()
+    return PlanMetaView.of(
+        plan, await ctx.context.phase(), service.next_action(plan)
+    ).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
@@ -48,7 +50,9 @@ async def remove_meta(ctx: RunContextWrapper[ProjectContext], key: str) -> str:
     """Remove one plan fact."""
     service = ctx.context.interview
     plan = await service.remove_meta(key)
-    return PlanMetaView.of(plan, ctx.context.phase, service.next_action(plan)).model_dump_json()
+    return PlanMetaView.of(
+        plan, await ctx.context.phase(), service.next_action(plan)
+    ).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
@@ -67,7 +71,11 @@ async def add_plan_slide(
     )
     plan = change.plan
     return SlideRef.of(
-        plan, change.draft, ctx.context.phase, service.variety(plan), service.next_action(plan)
+        plan,
+        change.draft,
+        await ctx.context.phase(),
+        service.variety(plan),
+        service.next_action(plan),
     ).model_dump_json()
 
 
@@ -93,7 +101,11 @@ async def update_plan_slide(
     change = await service.update_slide(slide_id, patch)
     plan = change.plan
     return SlideRef.of(
-        plan, change.draft, ctx.context.phase, service.variety(plan), service.next_action(plan)
+        plan,
+        change.draft,
+        await ctx.context.phase(),
+        service.variety(plan),
+        service.next_action(plan),
     ).model_dump_json()
 
 
@@ -116,9 +128,9 @@ async def move_plan_slide(
 
 
 @function_tool(failure_error_function=tool_error)
-def final_check(ctx: RunContextWrapper[ProjectContext]) -> str:
+async def final_check(ctx: RunContextWrapper[ProjectContext]) -> str:
     """Check the whole plan. It lists issues with the slide to change and the fix."""
-    return ctx.context.interview.final_check().model_dump_json()
+    return (await ctx.context.interview.final_check()).model_dump_json()
 
 
 INTERVIEW_TOOLS = [

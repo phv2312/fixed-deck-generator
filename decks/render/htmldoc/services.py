@@ -1,5 +1,6 @@
 import base64
 import mimetypes
+from collections.abc import Mapping
 from html import escape
 from pathlib import Path
 
@@ -33,8 +34,16 @@ class HtmlRenderer(DeckRenderer[str]):
     that a template cannot get from the element itself.
     """
 
-    def __init__(self, deck: Deck, style: HtmlPageStyle | None = None) -> None:
+    def __init__(
+        self,
+        deck: Deck,
+        style: HtmlPageStyle | None = None,
+        *,
+        images: Mapping[str, str] | None = None,
+    ) -> None:
+        """Render ``deck``. ``images`` replaces a picture source, for example with a data URI."""
         super().__init__(deck)
+        self._images = images or {}
         self.style = style or HtmlPageStyle()
         self._env = self._make_environment()
 
@@ -72,7 +81,7 @@ class HtmlRenderer(DeckRenderer[str]):
 
     def image(self, e: Image) -> str:
         """Render an image. A local file becomes a data URI."""
-        return self._render("image", e=e, src=img_src(e.src))
+        return self._render("image", e=e, src=img_src(self._images.get(e.src, e.src)))
 
     def table(self, e: Table) -> str:
         """Render a table. The first row is a header when ``e.header`` is true."""

@@ -1,10 +1,10 @@
 import asyncio
+import base64
 from collections.abc import Callable
 from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
-from decks.agents.exceptions import TurnInProgressError
 from decks.agents.repos import ProjectRepositories, Repos
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
@@ -47,11 +47,7 @@ def new_element_id() -> str:
 
 
 class DeckService:
-    """Read the built deck and edit its elements. Each edit is saved at once.
-
-    An edit waits for the write lock of the project and is refused while a chat turn runs,
-    because the agent is then the only writer of the deck.
-    """
+    """Read the built deck and edit its elements. Each edit is saved at once."""
 
     def __init__(
         self,
@@ -67,8 +63,8 @@ class DeckService:
 
     async def get(self, project_id: str) -> DeckInfo:
         """Return the deck with the box and the fields of every element."""
-        repos = self._repositories.for_project(project_id)
-        return await asyncio.to_thread(self._info, repos)
+        repos = await self._repositories.for_project(project_id)
+        return await self._info(repos)
 
     async def slide_html(
         self, project_id: str, index: int, known_revision: str | None
@@ -78,8 +74,8 @@ class DeckService:
         The page is left out when ``known_revision`` is the revision of the slide, because the
         client already has that page.
         """
-        repos = self._repositories.for_project(project_id)
-        return await asyncio.to_thread(self._slide_html, repos, index, known_revision)
+        repos = await self._repositories.for_project(project_id)
+        return await self._slide_html(repos, index, known_revision)
 
     async def update_element(
         self,
@@ -166,14 +162,10 @@ class DeckService:
     ) -> EditResult:
         """Change the content of one element with an agent.
 
-        The deck is as before when the run fails or changes nothing. A chat turn cannot start,
-        and no other edit runs, until the agent is done.
+        The deck is as before when the run fails or changes nothing.
         """
-        repos = self._repositories.for_project(project_id)
-        if repos.turn_lock.locked():
-            raise TurnInProgressError(project_id)
-        async with repos.turn_lock, repos.lock:
-            return await self._ai_edit(repos, index, element_id, instruction, base_revision)
+        repos = await self._repositories.for_project(project_id)
+        return await self._ai_edit(repos, index, element_id, instruction, base_revision)
 
     async def _edit(
         self,
@@ -182,18 +174,10 @@ class DeckService:
         base_revision: int | None,
         change: Callable[[Slide], tuple[Slide, str | None]],
     ) -> EditResult:
-        return await self._locked(
-            project_id, lambda repos: self._apply(repos, index, base_revision, change)
-        )
+        repos = await self._repositories.for_project(project_id)
+        return await self._apply(repos, index, base_revision, change)
 
-    async def _locked(self, project_id: str, work: Callable[[Repos], EditResult]) -> EditResult:
-        repos = self._repositories.for_project(project_id)
-        if repos.turn_lock.locked():
-            raise TurnInProgressError(project_id)
-        async with repos.lock:
-            return await asyncio.to_thread(work, repos)
-
-    def _apply(
+    async def _apply(
         self,
         repos: Repos,
         index: int,
@@ -201,10 +185,10 @@ class DeckService:
         change: Callable[[Slide], tuple[Slide, str | None]],
     ) -> EditResult:
         revisions = DeckRevisions(repos)
-        deck = self._current(revisions, base_revision)
+        deck = await self._current(revisions, base_revision)
         updated, element_id = change(self._slide(repos, deck, index))
-        revision = revisions.commit(deck.with_slide(index, updated), edited=updated.id)
-        return self._result(repos, revision, updated, element_id)
+        revision = await revisions.commit(deck.with_slide(index, updated), edited=updated.id)
+        return await self._result(repos, revision, updated, element_id)
 
     async def _ai_edit(
         self,
@@ -215,42 +199,40 @@ class DeckService:
         base_revision: int | None,
     ) -> EditResult:
         revisions = DeckRevisions(repos)
-        deck = await asyncio.to_thread(self._current, revisions, base_revision)
+        deck = await self._current(revisions, base_revision)
         slide = self._slide(repos, deck, index)
         self._require(slide, index, element_id)
-        snapshot = revisions.snapshot(deck)
+        snapshot = await revisions.snapshot(deck)
         try:
             await self._element_ai.edit(repos, slide.id, element_id, instruction)
-            return await asyncio.to_thread(
-                self._finish_ai_edit, repos, revisions, index, element_id
-            )
+            return await self._finish_ai_edit(repos, revisions, index, element_id)
         except BaseException:
-            revisions.restore(snapshot)
-            self._prune_pictures(repos, deck)
+            await revisions.restore(snapshot)
+            await self._prune_pictures(repos, deck)
             raise
 
-    def _finish_ai_edit(
+    async def _finish_ai_edit(
         self,
         repos: Repos,
         revisions: DeckRevisions,
         index: int,
         element_id: str,
     ) -> EditResult:
-        deck = revisions.load()
-        self._prune_pictures(repos, deck)
-        return self._result(repos, deck.revision, deck.slides[index], element_id)
+        deck = await revisions.load()
+        await self._prune_pictures(repos, deck)
+        return await self._result(repos, deck.revision, deck.slides[index], element_id)
 
-    def _prune_pictures(self, repos: Repos, deck: Deck) -> None:
+    async def _prune_pictures(self, repos: Repos, deck: Deck) -> None:
         """Delete the pictures that an AI edit made and that neither the deck nor the plan uses."""
-        plan = repos.plan.load()
+        plan = await repos.plan.load()
         planned = {
             s.id
             for d in (plan.slides if plan else [])
             if d.content.image and (s := ImageSource.of_path(d.content.image))
         }
-        VisualService(repos.assets).prune(deck.visual_ids | planned)
+        await VisualService(repos.assets).prune(deck.visual_ids | planned)
 
-    def _result(
+    async def _result(
         self,
         repos: Repos,
         revision: int,
@@ -261,12 +243,12 @@ class DeckService:
         return EditResult(
             revision=revision,
             element=self._element(slide, element_id),
-            issues=DeckEditor(repos, DeckChecker()).check_slide(slide),
+            issues=await DeckEditor(repos, DeckChecker()).check_slide(slide),
         )
 
-    def _current(self, revisions: DeckRevisions, base_revision: int | None) -> Deck:
+    async def _current(self, revisions: DeckRevisions, base_revision: int | None) -> Deck:
         """Return the deck. Raise when the client edits an older revision than the saved one."""
-        deck = revisions.load()
+        deck = await revisions.load()
         if base_revision is not None and base_revision != deck.revision:
             raise StaleDeckRevisionError(base_revision, deck.revision)
         return deck
@@ -276,10 +258,10 @@ class DeckService:
             raise SlideIndexNotFoundError(repos.project_id, index)
         return deck.slides[index]
 
-    def _info(self, repos: Repos) -> DeckInfo:
+    async def _info(self, repos: Repos) -> DeckInfo:
         revisions = DeckRevisions(repos)
-        deck = revisions.load()
-        plan = repos.plan.load()
+        deck = await revisions.load()
+        plan = await repos.plan.load()
         digest = SlideDigest(deck)
         slides = []
         for index, slide in enumerate(deck.slides):
@@ -293,13 +275,30 @@ class DeckService:
             slides=slides,
         )
 
-    def _slide_html(self, repos: Repos, index: int, known_revision: str | None) -> SlideHtml:
-        deck = DeckRevisions(repos).load()
+    async def _slide_html(self, repos: Repos, index: int, known_revision: str | None) -> SlideHtml:
+        deck = await DeckRevisions(repos).load()
         revision = SlideDigest(deck).of(self._slide(repos, deck, index))
         if revision == known_revision:
             return SlideHtml(revision=revision, html=None)
-        html = HtmlRenderer(deck, EMBEDDED_PAGE).slide_document(index)
+        images = await self._pictures(repos, deck.slides[index])
+        renderer = HtmlRenderer(deck, EMBEDDED_PAGE, images=images)
+        html = await asyncio.to_thread(renderer.slide_document, index)
         return SlideHtml(revision=revision, html=html)
+
+    async def _pictures(self, repos: Repos, slide: Slide) -> dict[str, str]:
+        """Return a data URI for each project asset that ``slide`` shows, by picture source.
+
+        A picture that is missing keeps its source.
+        """
+        pictures: dict[str, str] = {}
+        for element in slide.flat:
+            if not isinstance(element, Image):
+                continue
+            if not await repos.assets.exists(element.src):
+                continue
+            data = base64.b64encode(await repos.assets.read(element.src)).decode()
+            pictures[element.src] = f"data:image/png;base64,{data}"
+        return pictures
 
     def _element(self, slide: Slide, element_id: str | None) -> ElementInfo | None:
         if element_id is None:
