@@ -11,12 +11,6 @@ NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 
 class DeckChecker:
-    """Check slides and return issues, never raise. Four checks: empty, bounds, overflow, numbers.
-
-    Only the text overflow and the number check read the plan. ``error`` issues make the generator
-    fill the slide again; ``warning`` issues only go in the report.
-    """
-
     def __init__(
         self, *, metrics: TextMetrics | None = None, tables: TableLayout | None = None
     ) -> None:

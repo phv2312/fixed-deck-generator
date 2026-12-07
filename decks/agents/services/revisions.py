@@ -3,9 +3,9 @@
 from dataclasses import dataclass
 
 from decks.agents.exceptions import DeckMissingError
-from decks.agents.repos import Repos
 from decks.models.build import BuildState
 from decks.models.slides import Deck
+from decks.repos import Repos
 
 
 @dataclass(frozen=True)

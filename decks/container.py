@@ -9,10 +9,10 @@ from openai.types.shared import Reasoning
 
 from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
-from decks.agents.repos import ProjectRepositories
+from decks.agents.element.services import ElementAiEditor
+from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
-from decks.agents.services.element_ai import ElementAiEditor
-from decks.agents.services.history import HistoryTrimmer
+from decks.repos import ProjectRepositories
 from decks.settings import Settings
 from decks.storages.local import LocalStorage
 
@@ -81,14 +81,14 @@ class Container:
     @cached_property
     def interview_agent(self) -> Agent[ProjectContext]:
         """The agent that interviews the user until the plan is approved."""
-        from decks.agents.agents.interview import build_interview_agent
+        from decks.agents.interview.factories import build_interview_agent
 
         return build_interview_agent(self.slide_catalog.prompt)
 
     @cached_property
     def deck_agent(self) -> Agent[ProjectContext]:
         """The agent that builds and edits the deck."""
-        from decks.agents.agents.deck import build_deck_agent
+        from decks.agents.deck.factories import build_deck_agent
 
         return build_deck_agent()
 

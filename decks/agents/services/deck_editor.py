@@ -15,12 +15,12 @@ from decks.agents.models import (
     TableView,
     TextFitResult,
 )
-from decks.agents.repos import Repos
 from decks.agents.services.checker import DeckChecker, TextMetrics
 from decks.agents.services.revisions import DeckRevisions
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Element, Image, ImageSource, Polygon, Shape, Table, Text
 from decks.models.slides import Deck, Slide
+from decks.repos import Repos
 from decks.table_layout import TableLayout
 
 TEXT_FIELDS = frozenset(

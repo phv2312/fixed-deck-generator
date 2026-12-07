@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ValidationError
 
-from decks.agents.exceptions import ArtifactCorruptError
+from decks.repos.exceptions import ArtifactCorruptError
 from decks.storages.exceptions import ObjectNotFoundError
 from decks.storages.interface import FileStorage
 

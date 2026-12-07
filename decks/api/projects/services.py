@@ -1,8 +1,8 @@
 from collections.abc import Callable
 from uuid import uuid4
 
-from decks.agents.repos import ProjectRepositories, Repos
 from decks.api.projects.models import ProjectSummary
+from decks.repos import ProjectRepositories, Repos
 
 
 def new_project_id() -> str:

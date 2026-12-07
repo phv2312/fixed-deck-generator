@@ -2,12 +2,13 @@ from collections.abc import AsyncIterator
 
 from agents import RunConfig
 
-from decks.agents import ProjectContext, ProjectRepositories, ProjectRunner
+from decks.agents import ProjectContext, ProjectRunner
 from decks.agents.catalog import SlideCatalog
+from decks.agents.events import EventSink
 from decks.agents.models import StreamEvent
-from decks.agents.services.events import EventSink
 from decks.api.chat.exceptions import ToolCallNotFoundError, ToolFieldNotFoundError
 from decks.api.chat.models import ChatTranscript, FieldValue
+from decks.repos import ProjectRepositories
 
 
 class ChatHistoryService:

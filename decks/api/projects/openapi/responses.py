@@ -1,9 +1,10 @@
 from http import HTTPStatus
 from typing import ClassVar
 
-from decks.agents.exceptions import ProjectNotFoundError, TurnInProgressError
+from decks.agents.exceptions import TurnInProgressError
 from decks.api.openapi import EmptyResponse, ErrorResponse, ExampleResponse, Responses
 from decks.api.projects.openapi.examples import ProjectExamples
+from decks.repos.exceptions import ProjectNotFoundError
 
 
 class ProjectResponses:

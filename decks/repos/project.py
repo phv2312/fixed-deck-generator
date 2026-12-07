@@ -1,6 +1,6 @@
-from decks.agents.exceptions import ProjectNotFoundError
-from decks.agents.repos.base import ModelRepository
 from decks.models.build import BuildState, ProjectInfo
+from decks.repos.base import ModelRepository
+from decks.repos.exceptions import ProjectNotFoundError
 
 
 class ProjectRepository:

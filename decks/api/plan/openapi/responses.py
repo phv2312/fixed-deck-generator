@@ -4,12 +4,12 @@ from typing import ClassVar
 from decks.agents.exceptions import (
     PlanIncompleteError,
     PlanMissingError,
-    ProjectNotFoundError,
     TurnInProgressError,
 )
 from decks.api.openapi import ErrorResponse, ExampleResponse, MultipleExamples, Responses
 from decks.api.plan.exceptions import PlanLockedError
 from decks.api.plan.openapi.examples import PlanExamples
+from decks.repos.exceptions import ProjectNotFoundError
 
 
 class PlanResponses:

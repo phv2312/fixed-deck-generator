@@ -21,9 +21,15 @@ Run it with `uv run uvicorn decks.api.main:create_app --factory`. Swagger is at 
 
 A feature has the layers `router → deps | openapi → payloads → services → models | exceptions`. import-linter checks them (`uv run lint-imports`).
 
+## One writer for each project
+
+Each endpoint that writes a project declares `dependencies=[ProjectLock]`: chat, the element edits, plan approve and project delete. A second write on the same project gets 409 `TurnInProgressError` at once. It does not wait. A chat turn holds the lock until its stream ends. Reads and other projects are not blocked.
+
+The locks are a dict of `asyncio.Lock` in `app.state.project_locks`, in the memory of one process. Run one worker.
+
 ## Errors
 
-Every error is an `AppError` (`decks/exceptions.py`). The class name is the `code`. `STATUS_CODE` is the HTTP status. The agent-layer errors extend `AppError`. `ProjectNotFoundError` and `DeckMissingError` are 404. `TurnInProgressError`, `GenerationInProgressError`, `PlanMissingError` and `PlanIncompleteError` are 409. An error with a status of 500 or more has a generic message.
+Every error is an `AppError` (`decks/exceptions.py`). The class name is the `code`. `STATUS_CODE` is the HTTP status. The agent-layer errors extend `AppError`. `ProjectNotFoundError` and `DeckMissingError` are 404. `TurnInProgressError`, `PlanMissingError` and `PlanIncompleteError` are 409. An error with a status of 500 or more has a generic message.
 
 An error that Starlette raises outside the middlewares (an unhandled `Exception`) goes through the outermost handler. It has no `X-Request-ID` header and no CORS headers.
 
@@ -34,7 +40,7 @@ An error that Starlette raises outside the middlewares (an unhandled `Exception`
 | `GET /api/v1/projects?limit&offset` | `{items, total}`. The newest change comes first. `limit` is at most 100. |
 | `POST /api/v1/projects` `{name?}` | 201 and the new project. The server makes the id. Without a name, the project takes the title of its first plan slide. |
 | `GET /api/v1/projects/{id}` | One project. 404 `ProjectNotFoundError`. |
-| `DELETE /api/v1/projects/{id}` | 204. 409 `TurnInProgressError` while a chat turn runs. |
+| `DELETE /api/v1/projects/{id}` | 204. 409 `TurnInProgressError` while another write runs. |
 | `GET /api/v1/projects/{id}/deck/slides/{index}/html` | `text/html` of one slide, for an `iframe`, with an `ETag` and 304 for an unchanged slide. It belongs to the `deck` feature. See [Deck editing](#deck-editing). |
 | `POST /api/v1/projects/{id}/chat` `{message}` | `text/event-stream`: one frame for each `StreamEvent`, last `done`. 404, 409 `TurnInProgressError`. |
 | `GET /api/v1/projects/{id}/chat` | `{messages, running, pending_question}`: the transcript of the chat. |
@@ -56,7 +62,7 @@ The `chat` and `plan` features are in `decks/api/chat/` and `decks/api/plan/`.
 
 **Read the chat.** `GET …/chat` turns the items of `chat.json` into messages. A user item is a user message. The function calls, outputs and text items after it are one assistant message, with `tool_calls` and `text`. A message id is `m<index of its first item>`. Reasoning items are not shown. A tool call has `id`, `name`, `summary`, `status` and `fields`.
 
-- `status` is `done` when the call has an output. A call without output is `running` while the turn lock is held, and `error` when the turn stopped before the call ended. `chat.json` does not store a tool failure, so a failed tool call that the agent corrected shows as `done`.
+- `status` is `done` when the call has an output. A call without output is `error`. `chat.json` does not store a tool failure, so a failed tool call that the agent corrected shows as `done`.
 - `duration_ms` is `null`: `chat.json` keeps no timing.
 - `summary` is the question for a question call, and the first line of the output for any other call (at most 100 characters).
 - A question call fills `question` of its message. `pending_question` is the question of the last message when no user message follows. The user's answer is the next chat message, one question at a time.
@@ -85,7 +91,6 @@ The `deck` feature (`decks/api/deck/`) reads the built deck and edits its elemen
 - **Save at once.** Each edit writes `deck.json`, so a later `GET` and the slide HTML show it. The write goes through `DeckRevisions.commit`, which also marks the slide as edited in the build state.
 - **Revision.** `Deck.revision` grows by one with each edit. An edit with an older `base_revision` fails with 409 `StaleDeckRevisionError`.
 - **Slide revision.** Each slide in the deck response has `revision`, a 12 character hash (`SlideDigest`) of the slide JSON and the look of the deck (size, theme, palette, font). It leaves out `Deck.revision`, so an edit changes only the hash of the slide that it touches. A hash is better than a counter here: it needs no state, and a slide that returns to an earlier state is the same page again. The slide HTML answers `ETag: "<revision>"` and `Cache-Control: private, max-age=0, must-revalidate`. A client reloads a thumbnail only when its `revision` changed; `?rev=` in the URL only gives a changed slide a new URL, and the server ignores it. `If-None-Match` is read as the first tag only.
-- **One writer.** An edit takes the write lock of the project. While a chat turn runs it fails with 409 `TurnInProgressError`.
 - **Bad edit.** A field that is not in `editable`, a bad value, an empty change, a group duplicate, or a reorder of a group child gives 422 `InvalidElementChangeError`. An image `src` must be an `http(s)` URL or a `data:image` URI, so that the renderer never reads a file from the server disk. `issues` holds the `DeckChecker` result of the edited slide (bounds, text overflow). An issue never blocks the edit.
 - **Not supported.** Slide duplicate, move and delete are not endpoints. A slide belongs to a plan slide, and the build state keys on the slide id. Change slides through the plan (`move_plan_slide`, `remove_plan_slide`) and rebuild.
 - **No `alt`.** The `Image` model has no alt field, so it cannot be edited.

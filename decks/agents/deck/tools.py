@@ -1,12 +1,15 @@
 from agents import RunContextWrapper, function_tool
 
 from decks.agents.context import ProjectContext
-from decks.agents.exceptions import DeckMissingError, PlanMissingError
+from decks.agents.exceptions import (
+    DeckMissingError,
+    PlanMissingError,
+)
 from decks.agents.models import (
     CheckReport,
     StylePatch,
 )
-from decks.agents.tools.errors import tool_error
+from decks.agents.tool_errors import tool_error
 
 
 # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.

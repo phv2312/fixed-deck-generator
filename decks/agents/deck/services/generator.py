@@ -6,6 +6,10 @@ from agents.exceptions import AgentsException
 from pydantic import ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
+from decks.agents.deck.prompts import DeckPrompts
+from decks.agents.deck.services.fallback import SlideFallback
+from decks.agents.deck.services.fitter import LayoutFitter
+from decks.agents.events import EventSink
 from decks.agents.exceptions import (
     FillFailedError,
     PlanIncompleteError,
@@ -15,18 +19,14 @@ from decks.agents.exceptions import (
     SlideNotFoundError,
 )
 from decks.agents.models import DeckProgress, DeckReady, DeckReport, FixResult, LayoutIssue
-from decks.agents.prompts import AgentPrompts
-from decks.agents.repos import Repos
-from decks.agents.repos.assets import ASSET_DIR
 from decks.agents.services.checker import DeckChecker
-from decks.agents.services.events import EventSink
-from decks.agents.services.fallback import SlideFallback
-from decks.agents.services.fitter import LayoutFitter
 from decks.agents.services.revisions import DeckRevisions
 from decks.models.build import MAX_REPAIRS, BuildState, BuiltSlide
 from decks.models.plan import Plan, SlideDraft
 from decks.models.slides import Deck, Slide
 from decks.models.theme import FONT, THEMES
+from decks.repos import Repos
+from decks.repos.assets import ASSET_DIR
 from decks.visuals.service import VisualService
 
 DEFAULT_CONCURRENCY = 4  # slides filled in parallel
@@ -37,16 +37,12 @@ FILL_MAX_TURNS = 1  # the filler agent answers in one turn
 
 @dataclass
 class FilledSlide:
-    """Result of filling one slide."""
-
     draft: SlideDraft
     slide: Slide | None
     warnings: list[str] = field(default_factory=list)
 
 
 class DeckGenerator:
-    """Build the deck of one project. Needs an approved, complete plan."""
-
     def __init__(
         self,
         repos: Repos,
@@ -73,7 +69,6 @@ class DeckGenerator:
         self._fitter = fitter
 
     async def generate(self) -> DeckReport:
-        """Build every missing or changed slide and return a small report."""
         plan = await self._precondition()
         before = await self._repos.project.load_state()
         await self._repos.project.save_state(
@@ -90,7 +85,6 @@ class DeckGenerator:
         return report
 
     async def fix_slide(self, slide_id: str, instructions: str) -> FixResult:
-        """Refill one slide with ``instructions``. Each call uses one repair."""
         plan = await self._precondition()
         deck = await self._revisions.load()
         draft = plan.slide(slide_id)
@@ -159,7 +153,6 @@ class DeckGenerator:
         return await self._commit(plan, state, deck, results, warnings)
 
     def _is_current(self, plan: Plan, deck: Deck) -> bool:
-        """Return whether ``deck`` already has the plan's theme, slides and slide order."""
         return deck.theme == plan.theme and [s.id for s in deck.slides] == [
             s.id for s in plan.slides
         ]
@@ -229,27 +222,28 @@ class DeckGenerator:
 
         return list(await asyncio.gather(*(one(i, d) for i, d in enumerate(targets, 1))))
 
-    async def _has_asset(self, draft: SlideDraft) -> bool:
-        """Return ``False`` when the draft names a project asset that is unusable.
-
-        A path that is not an asset path (a URL, a file path) is not checked.
-        """
+    async def _has_broken_asset(self, draft: SlideDraft) -> bool:
         image = draft.content.image
         if image is None or not image.startswith(f"{ASSET_DIR}/"):
-            return True
-        return self._visuals is not None and await self._visuals.usable(image)
+            return False
+        return self._visuals is None or (not await self._visuals.usable(image))
 
     async def _fill(self, draft: SlideDraft, plan: Plan, feedback: str) -> FilledSlide:
-        if not await self._has_asset(draft):
+        kind = self._valid(draft.kind)
+        
+        # Image exists but is broken
+        if await self._has_broken_asset(draft):
             imageless = draft.content.model_copy(update={"image": None})
             fallback = self._fallback(draft.model_copy(update={"content": imageless}))
             note = f"slide {draft.id}: asset {draft.content.image} is missing"
             return FilledSlide(draft, fallback.slide, [note, *fallback.warnings])
-        kind = self._valid(draft.kind)
+        
+        # SlideSpec requires image but plan has none
         if "image" in self._catalog.required_fields(kind) and not draft.content.image:
             fallback = self._fallback(draft)
             note = f"slide {draft.id}: kind {kind} needs an image and the plan has none"
             return FilledSlide(draft, fallback.slide, [note, *fallback.warnings])
+        
         cause = ""
         for _ in range(MAX_FILL_ATTEMPTS):
             try:
@@ -276,7 +270,7 @@ class DeckGenerator:
         builder = self._catalog.builder(kind)
         agent = Agent(
             name=f"fill-{kind}",
-            instructions=AgentPrompts().fill,
+            instructions=DeckPrompts().fill,
             output_type=AgentOutputSchema(
                 builder.SPEC, strict_json_schema=self._catalog.strict(kind)
             ),

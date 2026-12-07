@@ -8,17 +8,17 @@ import structlog
 from agents import Agent, RunConfig, Runner
 
 from decks.agents.context import ElementContext
+from decks.agents.element.prompts import ElementPrompts
+from decks.agents.element.tools import CHART_TOOLS, IMAGE_TOOLS, TABLE_TOOLS, stop_when_saved
 from decks.agents.exceptions import (
     ElementEditFailedError,
     ElementNotEditableError,
 )
-from decks.agents.prompts import AgentPrompts
-from decks.agents.repos import Repos
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
-from decks.agents.tools.element import CHART_TOOLS, IMAGE_TOOLS, TABLE_TOOLS, stop_when_saved
 from decks.models.elements import Element, Image
 from decks.models.theme import DEFAULT_THEME
+from decks.repos import Repos
 from decks.visuals.models import PICTURE_SIZE
 from decks.visuals.prompts import VisualPromptBuilder
 from decks.visuals.service import VisualService
@@ -33,7 +33,7 @@ class ElementHandler(ABC):
 
     KEY: ClassVar[str]
 
-    def __init__(self, prompts: AgentPrompts) -> None:
+    def __init__(self, prompts: ElementPrompts) -> None:
         self._prompts = prompts
 
     @abstractmethod
@@ -85,7 +85,7 @@ class VisualImageHandler(ElementHandler):
 
     def __init__(
         self,
-        prompts: AgentPrompts,
+        prompts: ElementPrompts,
         *,
         visual_prompts: VisualPromptBuilder | None = None,
     ) -> None:
@@ -136,9 +136,9 @@ class ElementAiEditor:
         run_config: RunConfig | None = None,
         *,
         visuals: Callable[[Repos], VisualService] = lambda repos: VisualService(repos.assets),
-        prompts: AgentPrompts | None = None,
+        prompts: ElementPrompts | None = None,
     ) -> None:
-        prompts = prompts or AgentPrompts()
+        prompts = prompts or ElementPrompts()
         self._run_config = run_config or RunConfig()
         self._visuals = visuals
         handlers = (

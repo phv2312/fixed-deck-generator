@@ -2,8 +2,8 @@
 
 import asyncio
 
-from decks.agents.repos.assets import AssetRepository
 from decks.models.theme import ThemeName
+from decks.repos.assets import AssetRepository
 from decks.visuals.checker import SvgChecker
 from decks.visuals.exceptions import VisualError
 from decks.visuals.models import (

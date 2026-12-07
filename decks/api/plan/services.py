@@ -1,4 +1,4 @@
-from decks.agents import ProjectContext, ProjectRepositories, Repos
+from decks.agents import ProjectContext
 from decks.agents.catalog import SlideCatalog
 from decks.agents.runner import INTERVIEW_PHASES
 from decks.api.chat.models import ChatTranscript
@@ -6,6 +6,7 @@ from decks.api.plan.exceptions import PlanLockedError
 from decks.api.plan.models import PlanSnapshot
 from decks.models.build import Phase
 from decks.models.plan import Plan
+from decks.repos import ProjectRepositories, Repos
 
 
 class PlanService:

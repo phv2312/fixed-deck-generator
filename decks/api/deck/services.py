@@ -5,10 +5,9 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
-from decks.agents.repos import ProjectRepositories, Repos
+from decks.agents.element.services import ElementAiEditor
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
-from decks.agents.services.element_ai import ElementAiEditor
 from decks.agents.services.revisions import DeckRevisions
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
@@ -32,6 +31,7 @@ from decks.models.elements import Element, Image, ImageSource, Table
 from decks.models.slides import Deck, Slide, ZMove
 from decks.render.htmldoc.models import HtmlPageStyle
 from decks.render.htmldoc.services import HtmlRenderer
+from decks.repos import ProjectRepositories, Repos
 from decks.table_layout import TableLayout
 from decks.visuals.service import VisualService
 

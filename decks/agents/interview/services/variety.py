@@ -11,22 +11,11 @@ VISUAL_FAMILIES = frozenset({"diagram", "analytics", "pictures"})
 
 
 class VarietyPolicy:
-    """Check the slide kinds of a plan for variety.
-
-    A violation is advice. It never blocks the plan.
-    """
-
     def __init__(self, catalog: SlideCatalog, *, visuals_available: bool = True) -> None:
         self._catalog = catalog
         self._visuals_available = visuals_available
 
     def violations(self, plan: Plan, *, complete: bool) -> list[VarietyViolation]:
-        """Return the broken rules.
-
-        The rules on repeated kinds and on families hold for every part of a plan, so they are
-        always checked. The first and last slide rules and the visual rule need the whole deck, so
-        they are checked only when ``complete`` is true.
-        """
         found = [
             *self._repeated_kinds(plan),
             *self._family_runs(plan),
@@ -38,7 +27,6 @@ class VarietyPolicy:
         return found
 
     def _missing_images(self, plan: Plan) -> list[VarietyViolation]:
-        """Flag a slide whose kind needs an image but has none. Any part of a plan can break it."""
         found: list[VarietyViolation] = []
         for slide in plan.slides:
             if slide.kind is None or slide.kind not in self._catalog:
@@ -67,7 +55,6 @@ class VarietyPolicy:
         return kind is not None and self._catalog.family_of(kind) in VISUAL_FAMILIES
 
     def _visual(self, plan: Plan) -> list[VarietyViolation]:
-        """Advise a picture when a long deck has none. Silent when the tools are unavailable."""
         if not self._visuals_available or len(plan.slides) < MIN_SLIDES_FOR_VISUAL:
             return []
         if any(s.kind is None for s in plan.slides):
@@ -86,7 +73,6 @@ class VarietyPolicy:
         ]
 
     def _repeated_kinds(self, plan: Plan) -> list[VarietyViolation]:
-        """Flag a slide that has the same kind as the slide before it."""
         return [
             VarietyViolation(
                 slide_id=current.id,

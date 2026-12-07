@@ -1,6 +1,6 @@
 import re
 
-from decks.agents.repos.base import ModelRepository
+from decks.repos.base import ModelRepository
 from decks.storages.exceptions import ObjectNotFoundError
 from decks.storages.interface import FileStorage
 from decks.visuals.exceptions import AssetMissingError, AssetPathError

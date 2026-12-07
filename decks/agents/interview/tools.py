@@ -8,7 +8,7 @@ from decks.agents.models import (
     QuestionEvent,
     SlideRef,
 )
-from decks.agents.tools.errors import tool_error
+from decks.agents.tool_errors import tool_error
 from decks.models.plan import ContentBlock, SlideDraftPatch, SlideInput
 
 

@@ -31,7 +31,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 | Stage | Input | Output | Code |
 |---|---|---|---|
 | Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/` |
-| Fill | `SlideDraft` of the plan | Slide spec (one pydantic model per kind) | `decks/agents/services/generator.py` |
+| Fill | `SlideDraft` of the plan | Slide spec (one pydantic model per kind) | `decks/agents/deck/services/generator.py` |
 | Stage 1: build | `DeckSpec` | `Deck` (`deck.json`) | `decks/builders/` |
 | Stage 2: render | `Deck` | One HTML file | `decks/render/htmldoc/services.py` |
 
@@ -44,6 +44,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 | `decks/builders/charts/` | The shared chart renderer. |
 | `decks/render/` | HTML renderer and the review gallery. |
 | `decks/agents/` | The agent layer. |
+| `decks/repos/` | The project repositories. |
 | `decks/visuals/` | The visual agent: SVG check, Chrome measure, PNG render. |
 | `decks/design.py` | Design tokens: canvas size, type scale, spacing. |
 | `decks/text_metrics.py` | Text size estimate. Builders and the checker share it. |
@@ -63,7 +64,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 - **The LLM fills parameters. It does not draw.** The spec model is the contract. A wrong spec fails validation, and the generator repairs it.
 - **Layout errors cost no LLM call when possible.** `LayoutFitter` fixes overflow before the checker asks for a new fill.
 - **Advice does not block.** `VarietyPolicy` returns advice in the tool result. It never stops `/approve`.
-- **One writer for each project turn.** The turn lock stops two chat turns on one project.
+- **One writer for each project.** The HTTP layer locks the project for each write. The lock is in memory, so run one worker.
 - **A merged kind keeps old plans alive.** `KIND_ALIASES` maps a removed kind to its successor.
 
 ## Rules

@@ -5,7 +5,6 @@ from decks.agents.exceptions import (
     DeckMissingError,
     ElementEditFailedError,
     ElementNotEditableError,
-    ProjectNotFoundError,
     TurnInProgressError,
 )
 from decks.api.deck.exceptions import (
@@ -16,6 +15,7 @@ from decks.api.deck.exceptions import (
 )
 from decks.api.deck.openapi.examples import DeckExamples
 from decks.api.openapi import ErrorResponse, ExampleResponse, Responses
+from decks.repos.exceptions import ProjectNotFoundError
 
 NOT_FOUND = ErrorResponse(
     ProjectNotFoundError, DeckMissingError, SlideIndexNotFoundError, ElementIdNotFoundError

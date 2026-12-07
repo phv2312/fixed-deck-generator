@@ -11,13 +11,10 @@ PICTURE_KIND = "figure"
 
 
 class SlideFallback:
-    """Turn a plan slide into a plain slide that keeps its picture and every line of text."""
-
     def __init__(self, catalog: SlideCatalog) -> None:
         self._catalog = catalog
 
     def build(self, draft: SlideDraft, *, cause: str = "") -> FallbackResult:
-        """Return the slide, or ``None``, and the warnings. ``cause`` says why the fill failed."""
         for kind, spec in self._candidates(draft):
             slide = self._slide(draft, kind, spec)
             if slide is not None:
@@ -33,7 +30,6 @@ class SlideFallback:
         return FallbackResult(slide=None, warnings=[f"slide {draft.id}: could not be built"])
 
     def lines(self, draft: SlideDraft) -> list[str]:
-        """Return all the text of ``draft`` as lines: points, items, rows, stages and series."""
         content = draft.content
         lines = list(content.points)
         lines += [f"{item.label}: {item.value}" for item in content.items]

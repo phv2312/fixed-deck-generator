@@ -4,17 +4,17 @@ from typing import Self
 from agents import RunConfig
 
 from decks.agents.catalog import SlideCatalog
-from decks.agents.repos import Repos
+from decks.agents.deck.services.fallback import SlideFallback
+from decks.agents.deck.services.fitter import LayoutFitter
+from decks.agents.deck.services.generator import DeckGenerator
+from decks.agents.events import EventSink
+from decks.agents.interview.services.interview import InterviewService
+from decks.agents.interview.services.variety import VarietyPolicy
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
-from decks.agents.services.events import EventSink
-from decks.agents.services.fallback import SlideFallback
-from decks.agents.services.fitter import LayoutFitter
-from decks.agents.services.generator import DeckGenerator
-from decks.agents.services.interview import InterviewService
-from decks.agents.services.variety import VarietyPolicy
 from decks.models.build import Phase
 from decks.models.theme import ThemeName
+from decks.repos import Repos
 from decks.visuals.service import VisualService
 
 

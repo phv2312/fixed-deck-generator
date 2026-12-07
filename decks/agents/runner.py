@@ -5,10 +5,11 @@ import structlog
 from agents import Agent, RunConfig, Runner
 
 from decks.agents.context import ProjectContext
+from decks.agents.events import SdkEventMapper
 from decks.agents.exceptions import AgentsError
 from decks.agents.models import ErrorEvent, RunStarted, StreamEvent, Token
-from decks.agents.services.events import SdkEventMapper
 from decks.models.build import Phase
+from decks.repos.exceptions import RepositoryError
 
 INTERVIEW_PHASES: frozenset[Phase] = frozenset({"draft", "interviewing", "review"})
 
@@ -59,7 +60,7 @@ class ProjectRunner:
     async def _produce(self, query: str, context: ProjectContext) -> None:
         try:
             await self._run_turn(query, context)
-        except AgentsError as exc:
+        except (AgentsError, RepositoryError) as exc:
             await context.sink.emit(ErrorEvent(code=type(exc).__name__, message=str(exc)))
         except Exception:
             logger.exception("turn_failed", project_id=context.repos.project_id)
