@@ -52,7 +52,7 @@ The `table` builder writes one `Table` element, not one text for each cell. A pe
 - The model refuses a table with no cell, one with more than 40 rows or 12 columns, uneven rows, a list that does not match the columns, and a highlight outside the table.
 - `TableLayout` (`decks/table_layout.py`) is the only code that sizes a table. The builder, the deck API, the checker, the fitter and the `set_table` tool all use it. `relaid` sets the row height, the column widths, the alignment and the table height. It only lowers the font size. It drops a highlight that left the table. `adapted` calls `relaid` only when the number of rows or columns changes, so a change of cell text keeps the layout.
 - The checker reports a cell that needs more height than its row (`text_overflow`) and checks the cell numbers against the plan. The fitter lowers the font size until each cell fits.
-- Decks that an older builder made have a table slide of many texts and lines. They still render. Run `uv run python -m scripts.migrate_tables <project folder>` to change them. The script shows the change first. Add `--write` to save it. It keeps `deck.json.bak`.
+- Decks that an older builder made have a table slide of many texts and lines. They still render.
 
 ## Render
 

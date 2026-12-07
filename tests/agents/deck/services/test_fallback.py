@@ -1,6 +1,6 @@
 from decks.agents.catalog import SlideCatalog
-from decks.agents.services.fallback import SlideFallback
-from decks.agents.services.fitter import LayoutFitter
+from decks.agents.deck.services.fallback import SlideFallback
+from decks.agents.deck.services.fitter import LayoutFitter
 from decks.models.elements import BULLET, Group, Image, Text
 from decks.models.plan import ContentBlock, ContentItem, ContentSeries, SlideDraft
 from decks.models.slides import Slide

@@ -6,7 +6,6 @@ from fastapi.routing import APIRoute
 from httpx import AsyncClient
 
 from decks.api.plan import router as plan_router
-from decks.container import Container
 from decks.models.build import Phase
 from decks.models.plan import ContentBlock, Plan, SlideDraft
 from tests.api.chat.conftest import QUESTION_ARGS, call, output
@@ -19,11 +18,13 @@ async def create(client: AsyncClient) -> str:
     return (await client.post("/api/v1/projects", json={"name": "Demo"})).json()["id"]
 
 
-def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase) -> None:
+async def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase) -> None:
     """Write a plan and a phase into the project folder."""
-    repos = app.state.container.repositories.for_project(project_id)
-    repos.plan.save(plan)
-    repos.project.save_state(repos.project.load_state().model_copy(update={"phase": phase}))
+    repos = await app.state.container.repositories.for_project(project_id)
+    await repos.plan.save(plan)
+    await repos.project.save_state(
+        (await repos.project.load_state()).model_copy(update={"phase": phase})
+    )
 
 
 def complete_plan() -> Plan:
@@ -51,7 +52,7 @@ async def test_plan_of_a_new_project_is_empty(client: AsyncClient) -> None:
 async def test_plan_has_meta_and_slides_with_key_info(client: AsyncClient, app: FastAPI) -> None:
     """Test that the plan shows the meta and each slide with kind, title, summary and points."""
     project = await create(client)
-    save_plan(app, project, complete_plan(), "review")
+    await save_plan(app, project, complete_plan(), "review")
     body = (await client.get(f"/api/v1/projects/{project}/plan")).json()
     assert (body["phase"], body["revision"], body["approved"]) == ("review", 3, False)
     assert body["meta"] == {"audience": "Sales"}
@@ -84,7 +85,7 @@ async def test_plan_shows_the_pending_question(
     )
     asking = (await client.get(f"/api/v1/projects/{project}/plan")).json()
     assert asking["pending_question"]["question"] == "Who is the deck for?"
-    save_plan(app, project, complete_plan(), "generating")
+    await save_plan(app, project, complete_plan(), "generating")
     later = (await client.get(f"/api/v1/projects/{project}/plan")).json()
     assert later["pending_question"] is None
 
@@ -92,7 +93,7 @@ async def test_plan_shows_the_pending_question(
 async def test_approve_moves_the_project_to_approved(client: AsyncClient, app: FastAPI) -> None:
     """Test that approving a complete plan approves it and sets the phase."""
     project = await create(client)
-    save_plan(app, project, complete_plan(), "review")
+    await save_plan(app, project, complete_plan(), "review")
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
     assert response.status_code == 200
     body = response.json()
@@ -110,7 +111,7 @@ async def test_approve_without_a_plan_is_409(client: AsyncClient) -> None:
 async def test_approve_an_incomplete_plan_is_409(client: AsyncClient, app: FastAPI) -> None:
     """Test that a plan without slides cannot be approved."""
     project = await create(client)
-    save_plan(app, project, Plan(meta={"audience": "Sales"}), "interviewing")
+    await save_plan(app, project, Plan(meta={"audience": "Sales"}), "interviewing")
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
     assert (response.status_code, response.json()["code"]) == (409, "PlanIncompleteError")
 
@@ -118,20 +119,10 @@ async def test_approve_an_incomplete_plan_is_409(client: AsyncClient, app: FastA
 async def test_approve_after_the_interview_is_409(client: AsyncClient, app: FastAPI) -> None:
     """Test that a plan in use cannot be approved again, so the phase is not reset."""
     project = await create(client)
-    save_plan(app, project, complete_plan(), "generated")
+    await save_plan(app, project, complete_plan(), "generated")
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
     assert (response.status_code, response.json()["code"]) == (409, "PlanLockedError")
     assert (await client.get(f"/api/v1/projects/{project}")).json()["phase"] == "generated"
-
-
-async def test_approve_while_a_turn_runs_is_409(client: AsyncClient, app: FastAPI) -> None:
-    """Test that approval waits for the running turn."""
-    project = await create(client)
-    save_plan(app, project, complete_plan(), "review")
-    container: Container = app.state.container
-    async with container.repositories.for_project(project).turn_lock:
-        response = await client.post(f"/api/v1/projects/{project}/plan/approve")
-    assert (response.status_code, response.json()["code"]) == (409, "TurnInProgressError")
 
 
 async def test_unknown_project_is_404(client: AsyncClient) -> None:

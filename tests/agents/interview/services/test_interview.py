@@ -10,8 +10,8 @@ from decks.agents.exceptions import (
     SlideNotFoundError,
     UnsupportedKindError,
 )
-from decks.agents.repos import Repos
 from decks.models.plan import ContentBlock, SlideDraftPatch, SlideInput
+from decks.repos import Repos
 from tests.agents.conftest import make_context
 
 
@@ -24,11 +24,11 @@ def ctx(repos: Repos) -> ProjectContext:
 async def test_phase_moves_from_draft_to_review(ctx: ProjectContext, repos: Repos) -> None:
     """The service, not the model, moves the phase as the plan fills up."""
     await ctx.interview.set_meta("audience", "board")
-    assert repos.project.load_state().phase == "interviewing"
+    assert (await repos.project.load_state()).phase == "interviewing"
     await ctx.interview.add_slide(
         after_id=None, purpose="open", title="Hi", kind="title", content=ContentBlock()
     )
-    state = repos.project.load_state()
+    state = await repos.project.load_state()
     assert state.phase == "review"
     assert state.plan_revision == 2
 
@@ -40,10 +40,10 @@ async def test_edit_revokes_approval(ctx: ProjectContext, repos: Repos) -> None:
         after_id=None, purpose="p", title="t", kind=None, content=ContentBlock()
     )
     await ctx.interview.approve()
-    assert repos.project.load_state().phase == "approved"
+    assert (await repos.project.load_state()).phase == "approved"
     plan = await ctx.interview.set_meta("tone", "formal")
     assert not plan.approved
-    assert repos.project.load_state().phase == "review"
+    assert (await repos.project.load_state()).phase == "review"
 
 
 async def test_approve_requires_complete_plan(ctx: ProjectContext) -> None:
@@ -85,7 +85,7 @@ async def test_slide_crud(ctx: ProjectContext) -> None:
             after_id=first.id, purpose="b", title="B", kind=None, content=ContentBlock()
         )
     ).draft
-    assert [s.id for s in svc.read().slides] == [first.id, second.id, third.id]
+    assert [s.id for s in (await svc.read()).slides] == [first.id, second.id, third.id]
     changed = (
         await svc.update_slide(second.id, SlideDraftPatch(title="B2", kind="statement"))
     ).draft
@@ -111,15 +111,15 @@ async def test_variety_advice_does_not_block_approval(ctx: ProjectContext) -> No
         await ctx.interview.add_slide(
             after_id=None, purpose="p", title=kind, kind=kind, content=ContentBlock()
         )
-    plan = ctx.interview.read()
+    plan = await ctx.interview.read()
     assert len(ctx.interview.variety(plan)) == 1
     assert len(ctx.interview.variety(plan, complete=True)) == 3
     assert (await ctx.interview.approve()).approved
 
 
-def test_variety_of_an_empty_plan(ctx: ProjectContext) -> None:
+async def test_variety_of_an_empty_plan(ctx: ProjectContext) -> None:
     """A plan without slides has no advice."""
-    assert ctx.interview.variety(ctx.interview.read(), complete=True) == []
+    assert ctx.interview.variety(await ctx.interview.read(), complete=True) == []
 
 
 def _slide(title: str, kind: str) -> SlideInput:
@@ -137,7 +137,7 @@ async def test_set_metas_rejects_unequal_lists(ctx: ProjectContext) -> None:
     """Lists of different length raise and change nothing."""
     with pytest.raises(MetaLengthMismatchError):
         await ctx.interview.set_metas(["audience", "theme"], ["board"])
-    assert ctx.interview.read().revision == 0
+    assert (await ctx.interview.read()).revision == 0
 
 
 async def test_slides_need_the_required_meta(ctx: ProjectContext) -> None:
@@ -172,7 +172,7 @@ async def test_move_slide(ctx: ProjectContext) -> None:
 async def test_next_action_follows_the_plan_state(ctx: ProjectContext) -> None:
     """The next step moves from meta to slides to final_check."""
     svc = ctx.interview
-    assert "set_meta" in svc.next_action(svc.read())
+    assert "set_meta" in svc.next_action(await svc.read())
     plan = await svc.set_meta("audience", "board")
     assert "add_plan_slides" in svc.next_action(plan)
     plan = await svc.add_slides([_slide("A", "title"), _slide("B", "content")], after_id=None)
@@ -183,16 +183,16 @@ async def test_final_check_stops_asking_after_two_revisions(ctx: ProjectContext)
     """final_check lists the issue, then tells the agent to stop after the third check."""
     svc = ctx.interview
     with pytest.raises(NoSlidesError):
-        svc.final_check()
+        await svc.final_check()
     await svc.set_meta("audience", "board")
     await svc.add_slides([_slide("A", "title"), _slide("B", "swot")], after_id=None)
-    first = svc.final_check()
+    first = await svc.final_check()
     assert not first.ok
     assert first.issues[0].slide_id == "p2"
     assert first.checks_remaining == 2
-    svc.final_check()
-    last = svc.final_check()
+    await svc.final_check()
+    last = await svc.final_check()
     assert last.checks_remaining == 0
     assert last.next_action.startswith("Stop revising")
     await svc.add_slides([_slide("End", "contact")], after_id=None)
-    assert ctx.interview.final_check().ok
+    assert (await ctx.interview.final_check()).ok

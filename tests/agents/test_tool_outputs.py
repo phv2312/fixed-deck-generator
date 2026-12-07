@@ -1,5 +1,5 @@
-from decks.agents.tools.errors import GENERIC_TOOL_ERROR
-from decks.agents.tools.outputs import parse_output
+from decks.agents.tool_errors import GENERIC_TOOL_ERROR
+from decks.agents.tool_outputs import parse_output
 from decks.visuals.models import VisualResult
 
 

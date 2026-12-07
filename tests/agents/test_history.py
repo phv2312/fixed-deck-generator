@@ -3,7 +3,7 @@ from typing import Any, cast
 import pytest
 from agents.items import TResponseInputItem
 
-from decks.agents.services.history import ELIDED_NOTE, HistoryTrimmer
+from decks.agents.history import ELIDED_NOTE, HistoryTrimmer
 
 
 def _user(text: str) -> TResponseInputItem:

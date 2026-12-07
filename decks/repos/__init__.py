@@ -21,7 +21,7 @@ DECK_FILE = "deck.json"
 @dataclass(frozen=True)
 class Repos:
     project_id: str
-    
+
     project: ProjectRepository
     plan: ModelRepository[Plan]
     deck: ModelRepository[Deck]
@@ -75,7 +75,7 @@ class ProjectRepositories:
     async def delete(self, project_id: str) -> None:
         await self.for_project(project_id)
         keys = [info.key async for info in self._root.list_objects(f"{project_id}/")]
-        
+
         for key in sorted(keys, key=lambda k: k == f"{project_id}/{PROJECT_FILE}"):
             await self._root.delete(key)
 

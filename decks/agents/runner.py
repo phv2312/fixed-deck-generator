@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 
+import anyio
 import structlog
 from agents import Agent, RunConfig, Runner
 
@@ -14,6 +15,7 @@ from decks.repos.exceptions import RepositoryError
 INTERVIEW_PHASES: frozenset[Phase] = frozenset({"draft", "interviewing", "review"})
 
 DEFAULT_MAX_TURNS = 20  # model calls allowed in one chat turn
+SHUTDOWN_SECONDS = 10  # time that a cancelled turn gets for its cleanup
 logger = structlog.get_logger()
 
 
@@ -56,6 +58,10 @@ class ProjectRunner:
                 yield event
         finally:
             task.cancel()
+            # Shielded: the server may cancel this reader too, and the project lock must
+            # stay held until the turn finished its cleanup.
+            with anyio.move_on_after(SHUTDOWN_SECONDS, shield=True):
+                await asyncio.wait([task])
 
     async def _produce(self, query: str, context: ProjectContext) -> None:
         try:

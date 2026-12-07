@@ -230,20 +230,20 @@ class DeckGenerator:
 
     async def _fill(self, draft: SlideDraft, plan: Plan, feedback: str) -> FilledSlide:
         kind = self._valid(draft.kind)
-        
+
         # Image exists but is broken
         if await self._has_broken_asset(draft):
             imageless = draft.content.model_copy(update={"image": None})
             fallback = self._fallback(draft.model_copy(update={"content": imageless}))
             note = f"slide {draft.id}: asset {draft.content.image} is missing"
             return FilledSlide(draft, fallback.slide, [note, *fallback.warnings])
-        
+
         # SlideSpec requires image but plan has none
         if "image" in self._catalog.required_fields(kind) and not draft.content.image:
             fallback = self._fallback(draft)
             note = f"slide {draft.id}: kind {kind} needs an image and the plan has none"
             return FilledSlide(draft, fallback.slide, [note, *fallback.warnings])
-        
+
         cause = ""
         for _ in range(MAX_FILL_ATTEMPTS):
             try:

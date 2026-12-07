@@ -4,13 +4,13 @@ import pytest
 from agents import Agent, FunctionTool, RunConfig, RunContextWrapper, Runner
 from agents.testing import ScriptedModel, assistant_message, function_call
 
-from decks.agents.agents.interview import build_interview_agent
 from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
-from decks.agents.repos import Repos
-from decks.agents.tools.deck import DECK_TOOLS
-from decks.agents.tools.errors import tool_error
-from decks.agents.tools.interview import INTERVIEW_TOOLS
+from decks.agents.deck.tools import DECK_TOOLS
+from decks.agents.interview.factories import build_interview_agent
+from decks.agents.interview.tools import INTERVIEW_TOOLS
+from decks.agents.tool_errors import tool_error
+from decks.repos import Repos
 from tests.agents.conftest import make_context
 
 
@@ -43,8 +43,8 @@ async def test_interviewer_records_a_fact_and_replies(repos: Repos) -> None:
         session=repos.chat,
     )
     assert "How many slides?" in str(result.final_output)
-    assert ctx.interview.read().meta == {"audience": "board"}
-    assert repos.project.load_state().phase == "interviewing"
+    assert (await ctx.interview.read()).meta == {"audience": "board"}
+    assert (await repos.project.load_state()).phase == "interviewing"
     assert len(await repos.chat.get_items()) > 0
     script.assert_complete()
 

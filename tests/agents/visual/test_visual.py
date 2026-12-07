@@ -4,9 +4,9 @@ import pytest
 from agents import RunConfig, Runner
 from agents.testing import ScriptedModel, assistant_message, function_call
 
-from decks.agents.agents.interview import build_interview_agent
 from decks.agents.catalog import SlideCatalog
-from decks.agents.repos import Repos
+from decks.agents.interview.factories import build_interview_agent
+from decks.repos import Repos
 from decks.visuals.rasterizer import Rasterizer
 from tests.agents.conftest import make_context
 from tests.visuals import svgs
@@ -60,9 +60,9 @@ async def test_visual_tool_saves_and_returns_path(repos: Repos) -> None:
     model, final = await _run(repos, script)
     assert final == "done"
     model.assert_complete()
-    manifests = repos.assets.manifests()
+    manifests = await repos.assets.manifests()
     assert [(m.id, m.kind) for m in manifests] == [("v1", "diagram")]
-    assert repos.assets.resolve("assets/v1.png").is_file()
+    assert await repos.assets.exists("assets/v1.png")
 
 
 @needs_chrome
@@ -76,4 +76,4 @@ async def test_failed_visual_tells_the_agent_to_fall_back(repos: Repos) -> None:
     model, _ = await _run(repos, script)
     outer_input = json.dumps([str(call) for call in model.calls[-1:]])
     assert "text-only" in outer_input
-    assert repos.assets.manifests() == []
+    assert await repos.assets.manifests() == []

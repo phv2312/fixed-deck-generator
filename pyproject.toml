@@ -86,6 +86,7 @@ source_modules = [
     "decks.models",
     "decks.agents.models",
     "decks.agents.exceptions",
+    "decks.repos.exceptions",
 ]
 forbidden_modules = ["agents"]
 
@@ -97,6 +98,7 @@ source_modules = [
     "decks.models",
     "decks.render",
     "decks.agents",
+    "decks.repos",
     "decks.api.projects.services",
     "decks.api.projects.models",
     "decks.api.projects.exceptions",

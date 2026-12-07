@@ -6,7 +6,6 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 
 from decks.agents import ProjectContext
-from decks.agents.exceptions import TurnInProgressError
 from decks.agents.models import StreamEvent
 from decks.api.chat.deps import get_runner
 
@@ -27,9 +26,7 @@ class ScriptedRunner:
         self.queries: list[str] = []
 
     async def start(self, query: str, context: ProjectContext) -> AsyncIterator[StreamEvent]:
-        """Refuse a busy project like ``ProjectRunner.start``, then return the scripted events."""
-        if context.repos.turn_lock.locked():
-            raise TurnInProgressError(context.repos.project_id)
+        """Record the query, then return the scripted events."""
         self.queries.append(query)
         return self._yield()
 

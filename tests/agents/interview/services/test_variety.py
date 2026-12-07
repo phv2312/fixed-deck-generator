@@ -1,7 +1,7 @@
 import pytest
 
 from decks.agents.catalog import SlideCatalog
-from decks.agents.services.variety import VarietyPolicy
+from decks.agents.interview.services.variety import VarietyPolicy
 from decks.models.plan import Plan, SlideDraft
 
 
