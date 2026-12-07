@@ -1,36 +1,33 @@
 from decks.agents.exceptions import ProjectNotFoundError
-from decks.agents.repos.base import AtomicJsonStore
+from decks.agents.repos.base import ModelRepository
 from decks.models.build import BuildState, ProjectInfo
 
 
 class ProjectRepository:
-    """Persist project metadata and build state."""
-
     def __init__(
-        self, project_id: str, info_store: AtomicJsonStore, state_store: AtomicJsonStore
+        self,
+        project_id: str,
+        info: ModelRepository[ProjectInfo],
+        state: ModelRepository[BuildState],
     ) -> None:
         self._project_id = project_id
-        self._info = info_store
-        self._state = state_store
+        self._info = info
+        self._state = state
 
-    def create(self, name: str) -> ProjectInfo:
-        """Create the project metadata and an empty state."""
+    async def create(self, name: str) -> ProjectInfo:
         info = ProjectInfo(id=self._project_id, name=name)
-        self._info.write_model(info)
-        self._state.write_model(BuildState())
+        await self._info.save(info)
+        await self._state.save(BuildState())
         return info
 
-    def load_info(self) -> ProjectInfo:
-        """Return the project metadata. Raise when the project does not exist."""
-        info = self._info.read_model(ProjectInfo)
+    async def load_info(self) -> ProjectInfo:
+        info = await self._info.load()
         if info is None:
             raise ProjectNotFoundError(self._project_id)
         return info
 
-    def load_state(self) -> BuildState:
-        """Return the build state. A new project has the default state."""
-        return self._state.read_model(BuildState) or BuildState()
+    async def load_state(self) -> BuildState:
+        return await self._state.load() or BuildState()
 
-    def save_state(self, state: BuildState) -> None:
-        """Write ``state``."""
-        self._state.write_model(state)
+    async def save_state(self, state: BuildState) -> None:
+        await self._state.save(state)
