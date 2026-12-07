@@ -43,9 +43,7 @@ RETRY_STATUS = frozenset({429, 502, 503, 504})
 
 def _log_retry(state: RetryCallState) -> None:
     error = state.outcome.exception() if state.outcome else None
-    logger.warning(
-        "storage_retry_scheduled", attempt=state.attempt_number, error=repr(error)
-    )
+    logger.warning("storage_retry_scheduled", attempt=state.attempt_number, error=repr(error))
 
 
 class StorageClient:

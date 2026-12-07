@@ -27,9 +27,7 @@ class OrderService:
             order = group.create_task(self._orders.get(order_id))
             customer = group.create_task(self._customers.for_order(order_id))
             items = group.create_task(self._items.for_order(order_id))
-        return OrderView(
-            order=order.result(), customer=customer.result(), items=items.result()
-        )
+        return OrderView(order=order.result(), customer=customer.result(), items=items.result())
 ```
 
 - Use `asyncio.TaskGroup` when all tasks must succeed. When one task fails, the group cancels the others.
