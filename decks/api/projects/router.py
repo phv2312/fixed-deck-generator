@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
 
+from decks.api.deps import ProjectLock
 from decks.api.payloads import PageQuery, PageResponse
 from decks.api.projects.deps import ProjectServiceDep
 from decks.api.projects.openapi.descriptions import ProjectDocs
@@ -61,6 +62,7 @@ async def read_project(project_id: ProjectId, projects: ProjectServiceDep) -> Pr
     summary=ProjectDocs.DELETE.summary,
     description=ProjectDocs.DELETE.description,
     responses=ProjectResponses.DELETE,
+    dependencies=[ProjectLock],
 )
 async def delete_project(project_id: ProjectId, projects: ProjectServiceDep) -> Response:
     """Delete one project."""

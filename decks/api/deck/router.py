@@ -18,6 +18,7 @@ from decks.api.deck.payloads import (
     ElementUpdate,
     SlideIndex,
 )
+from decks.api.deps import ProjectLock
 from decks.api.projects.payloads import ProjectId
 
 router = APIRouter()
@@ -70,6 +71,7 @@ async def read_slide_html(
     description=DeckDocs.CREATE.description,
     response_model=EditResponse,
     responses=DeckResponses.CREATE,
+    dependencies=[ProjectLock],
 )
 async def add_element(
     project_id: ProjectId, index: SlideIndex, body: ElementCreate, decks: DeckServiceDep
@@ -85,6 +87,7 @@ async def add_element(
     description=DeckDocs.UPDATE.description,
     response_model=EditResponse,
     responses=DeckResponses.EDIT,
+    dependencies=[ProjectLock],
 )
 async def update_element(
     project_id: ProjectId,
@@ -106,6 +109,7 @@ async def update_element(
     description=DeckDocs.DELETE.description,
     response_model=EditResponse,
     responses=DeckResponses.EDIT,
+    dependencies=[ProjectLock],
 )
 async def delete_element(
     project_id: ProjectId,
@@ -128,6 +132,7 @@ async def delete_element(
     description=DeckDocs.DUPLICATE.description,
     response_model=EditResponse,
     responses=DeckResponses.CREATE,
+    dependencies=[ProjectLock],
 )
 async def duplicate_element(
     project_id: ProjectId,
@@ -147,6 +152,7 @@ async def duplicate_element(
     description=DeckDocs.ORDER.description,
     response_model=EditResponse,
     responses=DeckResponses.EDIT,
+    dependencies=[ProjectLock],
 )
 async def reorder_element(
     project_id: ProjectId,
@@ -168,6 +174,7 @@ async def reorder_element(
     description=DeckDocs.AI_EDIT.description,
     response_model=EditResponse,
     responses=DeckResponses.AI_EDIT,
+    dependencies=[ProjectLock],
 )
 async def ai_edit_element(
     project_id: ProjectId,

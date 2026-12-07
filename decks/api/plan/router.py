@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from decks.api.deps import ProjectLock
 from decks.api.plan.deps import PlanServiceDep
 from decks.api.plan.openapi.descriptions import PlanDocs
 from decks.api.plan.openapi.responses import PlanResponses
@@ -27,6 +28,7 @@ async def read_plan(project_id: ProjectId, plans: PlanServiceDep) -> PlanRespons
     description=PlanDocs.APPROVE.description,
     response_model=PlanResponse,
     responses=PlanResponses.APPROVE,
+    dependencies=[ProjectLock],
 )
 async def approve_plan(project_id: ProjectId, plans: PlanServiceDep) -> PlanResponse:
     """Approve the plan of a project."""

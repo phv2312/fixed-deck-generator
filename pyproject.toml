@@ -1,7 +1,7 @@
 [project]
 name = "slide-decks"
 version = "0.1.0"
-description = "Add your description here"
+description = "Slide deck generator"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
