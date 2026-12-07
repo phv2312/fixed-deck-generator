@@ -1,3 +1,5 @@
+import asyncio
+from collections import defaultdict
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -30,6 +32,8 @@ def create_app(*, settings: Settings | None = None) -> FastAPI:
         generate_unique_id_function=RouteIds.generate,
         lifespan=lifespan,
     )
+    # One write lock for each project, in the memory of this process: run one worker.
+    app.state.project_locks = defaultdict(asyncio.Lock)
     Middlewares(settings).install(app)
     ErrorHandlers().install(app)
     app.include_router(create_api_router())

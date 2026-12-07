@@ -4,7 +4,8 @@ from unittest.mock import MagicMock
 import pytest
 from pytest_mock import MockerFixture
 
-from decks.agents.repos.assets import AssetRepository
+from decks.repos.assets import AssetRepository
+from decks.storages.local import LocalStorage
 from decks.visuals.exceptions import ChromeTimeoutError
 from decks.visuals.models import Measurement, TextBox
 from decks.visuals.rasterizer import Rasterizer
@@ -27,7 +28,7 @@ def rasterizer(mocker: MockerFixture) -> MagicMock:
 @pytest.fixture
 def assets(tmp_path: Path) -> AssetRepository:
     """Asset repository in a temp folder."""
-    return AssetRepository(tmp_path / "assets")
+    return AssetRepository(LocalStorage(tmp_path))
 
 
 @pytest.fixture
@@ -46,9 +47,9 @@ async def test_save_stores_three_files(service: VisualService, assets: AssetRepo
         440,
     )
     assert CONTENT_WARNING in result.warnings
-    assert assets.svg("v1") == svgs.GOOD
-    assert assets.resolve("assets/v1.png").read_bytes() == b"\x89PNG-fake"
-    assert assets.manifests()[0].theme == "green"
+    assert await assets.svg("v1") == svgs.GOOD
+    assert await assets.read("assets/v1.png") == b"\x89PNG-fake"
+    assert (await assets.manifests())[0].theme == "green"
 
 
 async def test_save_returns_alt_to_match_a_slide(service: VisualService) -> None:
@@ -72,7 +73,7 @@ async def test_static_error_stops_before_chrome(
     assert not result.ok
     assert [i.code for i in result.issues] == ["color_literal"]
     assert rasterizer.measure.call_count == 0
-    assert assets.manifests() == []
+    assert await assets.manifests() == []
 
 
 async def test_geometry_error_is_returned(
@@ -84,7 +85,7 @@ async def test_geometry_error_is_returned(
     )
     result = await service.save("diagram", "x", svgs.GOOD, "green")
     assert [i.code for i in result.issues] == ["text_clipped"]
-    assert assets.manifests() == []
+    assert await assets.manifests() == []
 
 
 async def test_chrome_failure_becomes_issue(service: VisualService, rasterizer: MagicMock) -> None:
@@ -103,7 +104,7 @@ async def test_sync_renders_other_theme_only(
     rasterizer.render.reset_mock()
     assert await service.sync("orange") == []
     assert rasterizer.render.call_count == 1
-    assert {m.id: m.theme for m in assets.manifests()} == {"v1": "orange", "v2": "orange"}
+    assert {m.id: m.theme for m in await assets.manifests()} == {"v1": "orange", "v2": "orange"}
 
 
 async def test_sync_reports_failure(service: VisualService, rasterizer: MagicMock) -> None:
@@ -115,10 +116,10 @@ async def test_sync_reports_failure(service: VisualService, rasterizer: MagicMoc
     assert "v1" in warnings[0]
 
 
-async def test_resolve(service: VisualService) -> None:
-    """Resolve gives a path for a saved asset and None for a bad or missing one."""
+async def test_usable(service: VisualService) -> None:
+    """Only the asset path of a saved picture is usable."""
     await service.save("diagram", "a", svgs.GOOD, "green")
-    assert service.resolve("assets/v1.png") is not None
-    assert service.resolve("assets/v9.png") is None
-    assert service.resolve("../secret.png") is None
-    assert service.resolve("https://x.test/a.png") is None
+    assert await service.usable("assets/v1.png")
+    assert not await service.usable("assets/v9.png")
+    assert not await service.usable("../secret.png")
+    assert not await service.usable("https://x.test/a.png")

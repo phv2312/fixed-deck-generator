@@ -62,6 +62,8 @@ def write_chat(app: FastAPI) -> Callable[[str, list[dict[str, object]]], Awaitab
     container: Container = app.state.container
 
     async def write(project_id: str, items: list[dict[str, object]]) -> None:
-        await container.repositories.for_project(project_id).chat.add_items(cast(Any, items))
+        await (await container.repositories.for_project(project_id)).chat.add_items(
+            cast(Any, items)
+        )
 
     return write

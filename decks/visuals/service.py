@@ -2,10 +2,10 @@
 
 import asyncio
 
-from decks.agents.repos.assets import AssetRepository
 from decks.models.theme import ThemeName
+from decks.repos.assets import AssetRepository
 from decks.visuals.checker import SvgChecker
-from decks.visuals.exceptions import AssetMissingError, AssetPathError, VisualError
+from decks.visuals.exceptions import VisualError
 from decks.visuals.models import (
     PICTURE_SIZE,
     VisualIssue,
@@ -79,11 +79,11 @@ class VisualService:
             return VisualResult(ok=False, issues=[*issues, failure])
         warnings = [CONTENT_WARNING, *(i.message for i in issues)]
         async with self._lock:
-            visual_id = self._assets.next_id()
+            visual_id = await self._assets.next_id()
             manifest = VisualManifest(
                 id=visual_id, kind=kind, alt=alt, theme=theme, warnings=warnings, parent=parent
             )
-            self._assets.save(manifest, svg, png)
+            await self._assets.save(manifest, svg, png)
         width, height = PICTURE_SIZE
         return VisualResult(
             ok=True,
@@ -101,10 +101,10 @@ class VisualService:
         It needs no LLM call: the SVG source uses tokens only.
         """
         warnings: list[str] = []
-        for manifest in self._assets.manifests():
+        for manifest in await self._assets.manifests():
             if manifest.theme == theme:
                 continue
-            svg = self._assets.svg(manifest.id)
+            svg = await self._assets.svg(manifest.id)
             if svg is None:
                 warnings.append(f"asset {manifest.id}: the SVG source is missing")
                 continue
@@ -113,22 +113,19 @@ class VisualService:
             except VisualError as exc:
                 warnings.append(f"asset {manifest.id}: {exc}")
                 continue
-            self._assets.save_png(manifest.model_copy(update={"theme": theme}), png)
+            await self._assets.save_png(manifest.model_copy(update={"theme": theme}), png)
         return warnings
 
-    def prune(self, in_use: set[str]) -> list[str]:
+    async def prune(self, in_use: set[str]) -> list[str]:
         """Delete the pictures that an edit made and that nothing uses. Return their ids.
 
         A picture that did not come from an edit stays: the plan may still name it.
         """
-        gone = [m.id for m in self._assets.manifests() if m.parent and m.id not in in_use]
+        gone = [m.id for m in await self._assets.manifests() if m.parent and m.id not in in_use]
         for visual_id in gone:
-            self._assets.delete(visual_id)
+            await self._assets.delete(visual_id)
         return gone
 
-    def resolve(self, path: str) -> str | None:
-        """Return the absolute file of an asset path, or ``None`` when it is not usable."""
-        try:
-            return str(self._assets.resolve(path))
-        except (AssetPathError, AssetMissingError):
-            return None
+    async def usable(self, path: str) -> bool:
+        """Return ``True`` when ``path`` is an asset path of a stored picture."""
+        return await self._assets.exists(path)

@@ -40,7 +40,7 @@ async def project(client: AsyncClient, app: FastAPI, rich_deck: Deck) -> str:
     """A project that has ``rich_deck``. Return its id."""
     created = (await client.post("/api/v1/projects", json={"name": "Deck"})).json()
     container: Container = app.state.container
-    container.repositories.for_project(created["id"]).deck.save(rich_deck)
+    await (await container.repositories.for_project(created["id"])).deck.save(rich_deck)
     return created["id"]
 
 
@@ -132,19 +132,6 @@ async def test_stale_revision_is_409(client: AsyncClient, project: str) -> None:
     assert response.json()["code"] == "StaleDeckRevisionError"
 
 
-async def test_edit_is_refused_while_a_turn_runs(
-    client: AsyncClient, app: FastAPI, project: str
-) -> None:
-    """Test that the agent is the only writer during a chat turn."""
-    container: Container = app.state.container
-    async with container.repositories.for_project(project).turn_lock:
-        response = await client.patch(
-            url(project, "/slides/0/elements/t1"), json={"changes": {"x": 5}}
-        )
-    assert response.status_code == 409
-    assert response.json()["code"] == "TurnInProgressError"
-
-
 async def test_overflow_is_reported_as_an_issue(client: AsyncClient, project: str) -> None:
     """Test that the layout checker runs on the edited slide."""
     response = await client.patch(
@@ -213,7 +200,7 @@ async def test_edit_marks_the_slide_as_edited(
     """Test that the build state records the new revision."""
     await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"x": 5}})
     container: Container = app.state.container
-    state = container.repositories.for_project(project).project.load_state()
+    state = await (await container.repositories.for_project(project)).project.load_state()
     assert state.deck_revision == 4
 
 
@@ -241,7 +228,7 @@ async def test_an_edit_changes_only_the_revision_of_its_slide(
 ) -> None:
     """Test that an edit on slide 0 leaves the revision of slide 1 alone."""
     created = (await client.post("/api/v1/projects", json={"name": "Two"})).json()["id"]
-    app.state.container.repositories.for_project(created).deck.save(deck)
+    await (await app.state.container.repositories.for_project(created)).deck.save(deck)
 
     def revisions(body: dict) -> list[str]:
         return [slide["revision"] for slide in body["slides"]]

@@ -6,7 +6,7 @@ The agent layer uses the OpenAI Agents SDK. It connects to Azure OpenAI through 
 
 ## Project storage
 
-One folder holds one project. Each file has one repository class in `decks/agents/repos/`:
+One folder holds one project. Each file has one repository class in `decks/repos/`:
 
 | File | Repository | Content |
 |---|---|---|
@@ -17,7 +17,11 @@ One folder holds one project. Each file has one repository class in `decks/agent
 | `chat.json` | `ChatRepository` | The chat history. It is an SDK `Session`. `chat.json` keeps all items. A turn loads only the newest items. The `history_limit` setting sets the count. The Container sets this in `run_config`. `HistoryTrimmer` then drops items before the first user message and shortens long tool outputs of earlier turns. |
 | `assets/` | `AssetRepository` | Pictures from the visual agent. |
 
-`AtomicJsonStore` writes each file atomically. `ProjectLocks` gives each project a write lock and a chat-turn lock.
+Each repository reads and writes through a `FileStorage` that is opened for one project (see [the storage rules](../rules/python/design-patterns/storages/README.md)). `LocalStorage` writes each object atomically. A plan and a deck store a picture as its key, `assets/v<n>.png`. `DeckService` reads the bytes and gives them to `HtmlRenderer` as data URIs.
+
+## Packages
+
+`decks/agents/` has one package for each agent: `deck/`, `interview/`, `element/` and `visual/`. A package holds its factories, tools, prompts, templates and services. Code that more than one of them uses is at the root of `decks/agents/` and in `decks/agents/services/` (`checker.py`, `deck_editor.py`, `revisions.py`). The repositories and their errors are in `decks/repos/`. `decks/visuals/` processes SVG and does not use the Agents SDK.
 
 ## Phases
 
@@ -32,31 +36,31 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 ## One chat turn
 
 1. The caller gets the `Repos` of the project and builds a `ProjectContext` with `ProjectContext.create`. An unknown project raises `ProjectNotFoundError` here.
-2. `ProjectRunner.start(query, context)` takes the turn lock of the project at once. A second turn raises `TurnInProgressError` before any event, so HTTP answers 409. Then `start` starts the turn as a task and returns the events of `context.sink`.
-3. The task starts the agent with `Runner.run_streamed`. It releases the turn lock when it ends, also when it fails or is cancelled.
+2. `ProjectRunner.start(query, context)` starts the turn as a task and returns the events of `context.sink`. The runner does not lock: over HTTP, the `lock_project` dependency does (see [http-api.md](./http-api.md)).
+3. The task starts the agent with `Runner.run_streamed`.
 4. `SdkEventMapper` maps SDK events to `StreamEvent` objects (`RunStarted`, `Status`, `Token`, `ToolStarted`, `ToolFinished`, `QuestionEvent`, `PlanUpdated`, `DeckProgress`, `DeckReady`, `ErrorEvent`, `Done`).
 5. The stream always ends with `Done`. An error does not raise out of the stream. It arrives as an `ErrorEvent`. An agent-layer error gives its class name as `code`. Any other error is logged, and gives `InternalServerError` with a generic message.
-6. When the client disconnects, the runner cancels the task. It waits for the task in a shielded scope with a time limit (`SHUTDOWN_SECONDS`). Without the shield, the next cancel of the server goes into the task and stops its cleanup.
+6. When the client disconnects, the runner cancels the task. It waits for the task in a shielded scope with a time limit (`SHUTDOWN_SECONDS`), so the project lock stays held during the cleanup.
 
 ## Agents and tools
 
-- `agents/interview.py` builds the interview agent. A question to the user ends its run. The system prompt comes from `AgentPrompts.interview` in `decks/agents/prompts.py`. It renders the template `decks/agents/templates/interview.j2` with the slide catalog and the plan state.
-- `agents/deck.py` builds the deck agent.
-- `tools/interview.py` has the plan tools: `ask_user_question`, `set_meta`, `remove_meta`, `add_plan_slide`, `add_plan_slides`, `update_plan_slide`, `remove_plan_slide`, `move_plan_slide` and `final_check`. Every plan tool returns a `next_action`.
-- `tools/deck.py` has the deck tools: `generate_deck`, `check_deck`, `fix_slide`, `read_slide`, `update_element`, `set_text` and `set_table`. Each `fix_slide` call uses one of `MAX_REPAIRS` repairs of the project. `set_table` replaces the rows of a table. It adds or removes a row or a column, and `TableLayout` sizes the table again. `read_slide` lists the cells of a table in its `text` as a JSON list of rows, with no cut. The tool checks the rows before it saves them. It refuses uneven or empty rows. It keeps the highlights as they are.
-- `tools/visual.py` has the visual tools. See [visual-agent.md](visual-agent.md).
-- **Tool results.** Each tool returns the JSON text of its result model (`model_dump_json()`). The SDK sends any other value as `str(value)`, which is not JSON. `parse_output` in `tools/outputs.py` reads a result back, for example in `stop_when_saved`.
-- **Tool failures.** Each tool sets `failure_error_function=tool_error` (`tools/errors.py`). These errors come from the input of the model, so the model gets their message: an `AgentsError`, a `ModelError`, a pydantic `ValidationError` (each message, without the input values), and an SDK `ModelBehaviorError`. By default the SDK message only names the tool. Any other error is logged as `tool_failed`, and the model gets a generic text.
+- `interview/factories.py` builds the interview agent. A question to the user ends its run. The system prompt comes from `InterviewPrompts.interview` in `decks/agents/interview/prompts.py`. It renders the template `decks/agents/interview/templates/interview.j2` with the slide catalog and the plan state.
+- `deck/factories.py` builds the deck agent.
+- `interview/tools.py` has the plan tools: `ask_user_question`, `set_meta`, `remove_meta`, `add_plan_slide`, `add_plan_slides`, `update_plan_slide`, `remove_plan_slide`, `move_plan_slide` and `final_check`. Every plan tool returns a `next_action`.
+- `deck/tools.py` has the deck tools: `generate_deck`, `check_deck`, `fix_slide`, `read_slide`, `update_element`, `set_text` and `set_table`. Each `fix_slide` call uses one of `MAX_REPAIRS` repairs of the project. `set_table` replaces the rows of a table. It adds or removes a row or a column, and `TableLayout` sizes the table again. `read_slide` lists the cells of a table in its `text` as a JSON list of rows, with no cut. The tool checks the rows before it saves them. It refuses uneven or empty rows. It keeps the highlights as they are.
+- `visual/factories.py` builds the visual agents and wraps them as tools. `visual/tools.py` has their `save_visual` tool. See [visual-agent.md](visual-agent.md).
+- **Tool results.** Each tool returns the JSON text of its result model (`model_dump_json()`). The SDK sends any other value as `str(value)`, which is not JSON. `parse_output` in `tool_outputs.py` reads a result back, for example in `stop_when_saved`.
+- **Tool failures.** Each tool sets `failure_error_function=tool_error` (`tool_errors.py`). These errors come from the input of the model, so the model gets their message: an `AgentsError`, a `RepositoryError`, a `ModelError`, a pydantic `ValidationError` (each message, without the input values), and an SDK `ModelBehaviorError`. By default the SDK message only names the tool. Any other error is logged as `tool_failed`, and the model gets a generic text.
 
 ## Edit one element with AI
 
-`POST …/elements/{id}/ai-edit` runs `ElementAiEditor` (`services/element_ai.py`). It is not a chat turn: it has no chat history and no plan phase. One `ElementHandler` for each kind of element owns the agent, its checks and its request text: `table`, `chart` and `image.visual`. A new source of pictures adds a handler with a new key. It does not add an `if`.
+`POST …/elements/{id}/ai-edit` runs `ElementAiEditor` (`element/services.py`). It is not a chat turn: it has no chat history and no plan phase. One `ElementHandler` for each kind of element owns the agent, its checks and its request text: `table`, `chart` and `image.visual`. A new source of pictures adds a handler with a new key. It does not add an `if`.
 
-- **One element.** `ElementContext` holds the slide and element ids. The tools of `tools/element.py` take no id, so the agent cannot reach another element. `DeckEditor` also checks, on each save, that the fields belong to the list of the kind (`TABLE_AI_FIELDS`, `CHART_AI_FIELDS`, `IMAGE_AI_FIELDS`). The box is in no list. A table may change `h`, `row_height` and `font_size`, because a table fits its rows.
+- **One element.** `ElementContext` holds the slide and element ids. The tools of `element/tools.py` take no id, so the agent cannot reach another element. `DeckEditor` also checks, on each save, that the fields belong to the list of the kind (`TABLE_AI_FIELDS`, `CHART_AI_FIELDS`, `IMAGE_AI_FIELDS`). The box is in no list. A table may change `h`, `row_height` and `font_size`, because a table fits its rows.
 - **Tools.** Table: `read_table`, `insert_row`, `delete_row`, `update_cell`, `set_table`. The row logic is in `Table.with_row_inserted`, `with_row_deleted` and `with_cell`, which move `highlight_row` with its row. Chart: `read_chart`, `set_chart`. A doughnut chart takes one series. Picture: `save_image` only. The run ends when `set_chart` or `save_image` saved, or when the agent replies.
 - **Picture.** The agent gets the system prompt of the visual agent, the current SVG and the instruction. `VisualService.save` stores the new picture as `v<n+1>` with `parent` set to `v<n>`. The image then points at it and its `source` is `{kind: "visual", id}`. After the run, `VisualService.prune` deletes the pictures that have a `parent` and that neither the deck nor a plan slide uses. It needs Chrome.
 - **Checks.** After a run, the layout errors of the element go back to the agent, at most `MAX_FIX_ROUNDS` times. A run that leaves the element as it was gives `ElementEditFailedError`.
-- **Rollback.** `DeckService.ai_edit` takes a `DeckRevisions.snapshot` before the run. The tools commit each call. When the run fails or changes nothing, `DeckRevisions.restore` writes the deck and the build state back as they were. The call holds the chat-turn lock and the write lock, so a chat turn or another edit gets 409 until it ends.
+- **Rollback.** `DeckService.ai_edit` takes a `DeckRevisions.snapshot` before the run. The tools commit each call. When the run fails or changes nothing, `DeckRevisions.restore` writes the deck and the build state back as they were.
 
 ## Services
 
@@ -82,6 +86,6 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 Every system prompt is a Jinja2 template. Do not build a prompt with `str.format` or with string concatenation.
 
 - `PromptTemplates` in `decks/prompting/services.py` renders the templates of one directory. It does not escape text. It raises an error when a variable is missing.
-- `AgentPrompts` in `decks/agents/prompts.py` renders the prompts of the interview, deck, and fill agents. The templates are `fill.j2`, `interview.j2`, and `deck.j2` in `decks/agents/templates/`.
+- Each agent package has a prompt class in `prompts.py` and its templates in `templates/`: `DeckPrompts` (`deck.j2`, `fill.j2`), `InterviewPrompts` (`interview.j2`) and `ElementPrompts` (`element_*.j2`).
 - `VisualPromptBuilder.system` in `decks/visuals/prompts.py` renders `system.j2` in `decks/visuals/guidelines/`. This template includes `core.md.j2` and the section of the picture kind. `VisualPromptBuilder.request` stays in code, because it computes the JSON of the request.
 - A value that you give to a template is inserted as it is. A brace in the value is safe.

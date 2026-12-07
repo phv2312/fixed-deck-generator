@@ -31,7 +31,7 @@ async def project(client: AsyncClient, app: FastAPI) -> str:
     slide = Slide(id="p1", family="body", kind="table", elements=[TABLE])
     deck = Deck(revision=1, theme="green", palette=THEMES["green"], font=FONT, slides=[slide])
     container: Container = app.state.container
-    container.repositories.for_project(created["id"]).deck.save(deck)
+    await (await container.repositories.for_project(created["id"])).deck.save(deck)
     return created["id"]
 
 

@@ -1,13 +1,13 @@
 import inspect
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from httpx import AsyncClient
 
-from decks.agents.models import Done, QuestionEvent, RunStarted, Token
+from decks.agents.models import Done, QuestionEvent, RunStarted, StreamEvent, Token
 from decks.api.chat import router as chat
-from decks.container import Container
+from decks.api.chat.deps import get_runner
 from tests.api.chat.conftest import QUESTION_ARGS, SVG, ScriptedRunner, assistant, call, output
 
 WriteChat = Callable[[str, list[dict[str, object]]], Awaitable[None]]
@@ -49,18 +49,6 @@ async def test_send_to_unknown_project_is_404(client: AsyncClient, runner: Scrip
     response = await client.post("/api/v1/projects/missing/chat", json={"message": "hi"})
     assert response.status_code == 404
     assert response.json()["code"] == "ProjectNotFoundError"
-
-
-async def test_send_while_a_turn_runs_is_409(
-    client: AsyncClient, app: FastAPI, project: str, runner: ScriptedRunner
-) -> None:
-    """Test that a second turn gets ``TurnInProgressError`` before any event."""
-    container: Container = app.state.container
-    async with container.repositories.for_project(project).turn_lock:
-        response = await client.post(f"/api/v1/projects/{project}/chat", json={"message": "hi"})
-    assert response.status_code == 409
-    assert response.json()["code"] == "TurnInProgressError"
-    assert runner.queries == []
 
 
 async def test_send_rejects_an_empty_message(client: AsyncClient, project: str) -> None:
@@ -129,18 +117,6 @@ async def test_history_clears_the_question_after_the_answer(
     assert body["pending_question"] is None
 
 
-async def test_history_marks_a_running_turn(
-    client: AsyncClient, app: FastAPI, project: str, write_chat: WriteChat
-) -> None:
-    """Test that an unfinished call is ``running`` while the turn lock is held."""
-    await write_chat(project, [{"role": "user", "content": "go"}, call("c1", "slow", {})])
-    container: Container = app.state.container
-    async with container.repositories.for_project(project).turn_lock:
-        body = (await client.get(f"/api/v1/projects/{project}/chat")).json()
-    assert body["running"] is True
-    assert body["messages"][1]["tool_calls"][0]["status"] == "running"
-
-
 async def test_field_returns_the_full_value_with_its_own_type(
     client: AsyncClient, project: str, write_chat: WriteChat
 ) -> None:
@@ -197,3 +173,20 @@ def test_every_route_is_documented() -> None:
         assert route.description, route.path
         assert route.description != docstring, route.path
         assert route.responses, route.path
+
+
+async def test_lock_is_held_until_the_stream_ends(
+    client: AsyncClient, app: FastAPI, project: str
+) -> None:
+    """Test that the project stays locked while events are sent, and is free afterwards."""
+    codes: list[int] = []
+
+    class DeletingRunner(ScriptedRunner):
+        async def _yield(self) -> AsyncIterator[StreamEvent]:
+            codes.append((await client.delete(f"/api/v1/projects/{project}")).status_code)
+            yield Done()
+
+    app.dependency_overrides[get_runner] = lambda: DeletingRunner([])
+    await client.post(f"/api/v1/projects/{project}/chat", json={"message": "hi"})
+    assert codes == [409]
+    assert (await client.delete(f"/api/v1/projects/{project}")).status_code == 204

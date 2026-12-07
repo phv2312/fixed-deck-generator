@@ -13,6 +13,7 @@ from decks.api.chat.payloads import (
     FieldKey,
     ServerSentEvents,
 )
+from decks.api.deps import ProjectLock
 from decks.api.projects.payloads import ProjectId
 
 router = APIRouter()
@@ -34,6 +35,7 @@ VALUE_HEADERS = {
     description=ChatDocs.SEND.description,
     response_class=StreamingResponse,
     responses=ChatResponses.SEND,
+    dependencies=[ProjectLock],
 )
 async def send_chat_message(
     project_id: ProjectId, body: ChatMessageCreate, turns: ChatTurnServiceDep

@@ -7,8 +7,7 @@ from agents.testing import ScriptedModel, assistant_message, function_call
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from decks.agents.repos import Repos
-from decks.agents.services.element_ai import ElementAiEditor
+from decks.agents.element.services import ElementAiEditor
 from decks.container import Container
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Image, ImageSource, Table, Text
@@ -56,12 +55,8 @@ class FakeVisuals(VisualService):
     async def save(self, kind, alt, svg, theme, parent=None) -> VisualResult:  # noqa: ANN001
         """Store ``svg`` as ``v2`` and return its result."""
         manifest = VisualManifest(id="v2", kind=kind, alt=alt, theme=theme, parent=parent)
-        self._assets.save(manifest, svg, b"png")
+        await self._assets.save(manifest, svg, b"png")
         return VisualResult(ok=True, id="v2", path="assets/v2.png", alt=alt)
-
-    def resolve(self, path: str) -> str | None:
-        """Return a fixed absolute path."""
-        return f"/projects/x/{path}"
 
 
 @pytest.fixture
@@ -98,9 +93,11 @@ async def project(client: AsyncClient, app: FastAPI) -> str:
         id="p1", family="body", kind="table", elements=[TEXT, TABLE, CHART, picture, plain]
     )
     deck = Deck(revision=1, theme="green", palette=THEMES["green"], font=FONT, slides=[slide])
-    repos = app.state.container.repositories.for_project(created["id"])
-    repos.deck.save(deck)
-    repos.assets.save(VisualManifest(id="v1", kind="diagram", alt="a", theme="green"), SVG, b"p")
+    repos = await app.state.container.repositories.for_project(created["id"])
+    await repos.deck.save(deck)
+    await repos.assets.save(
+        VisualManifest(id="v1", kind="diagram", alt="a", theme="green"), SVG, b"p"
+    )
     return created["id"]
 
 
@@ -217,19 +214,6 @@ async def test_missing_element_and_slide_give_404(
     assert slide.status_code == 404
 
 
-async def test_a_running_turn_blocks_the_edit(
-    client: AsyncClient, app: FastAPI, project: str, install: Callable[[list], None]
-) -> None:
-    """Test that the edit gives 409 while a chat turn runs."""
-    install([])
-    repos: Repos = app.state.container.repositories.for_project(project)
-
-    async with repos.turn_lock:
-        body = await ai_edit(client, project, "tb1")
-
-    assert (body["status"], body["code"]) == (409, "TurnInProgressError")
-
-
 async def test_a_stale_revision_gives_409(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
@@ -284,23 +268,35 @@ async def test_the_picture_is_drawn_again_and_the_source_moves(
     assert body["status"] == 200
     picture = props(await read(client, project), "im1")
     assert picture["source"] == {"kind": "visual", "id": "v2"}
-    assert picture["src"].endswith("assets/v2.png")
-    repos = app.state.container.repositories.for_project(project)
-    assert repos.assets.manifest("v2").parent == "v1"  # ty: ignore[possibly-missing-attribute]
-    assert repos.assets.manifest("v1") is not None
+    assert picture["src"] == "assets/v2.png"
+    repos = await app.state.container.repositories.for_project(project)
+    assert (await repos.assets.manifest("v2")).parent == "v1"  # ty: ignore[possibly-missing-attribute]
+    assert await repos.assets.manifest("v1") is not None
 
 
 async def test_a_picture_that_nothing_uses_is_removed(
     client: AsyncClient, app: FastAPI, project: str, install: Callable[[list], None], tmp_path: Path
 ) -> None:
     """Test that a made picture that the deck and the plan do not use is removed."""
-    repos = app.state.container.repositories.for_project(project)
-    repos.assets.save(
+    repos = await app.state.container.repositories.for_project(project)
+    await repos.assets.save(
         VisualManifest(id="v7", kind="diagram", alt="old", theme="green", parent="v1"), SVG, b"p"
     )
     install([[function_call("save_image", {"svg": SVG, "alt": "x"}, call_id="a")]])
 
     await ai_edit(client, project, "im1")
 
-    assert repos.assets.manifest("v7") is None
-    assert repos.assets.manifest("v1") is not None
+    assert await repos.assets.manifest("v7") is None
+    assert await repos.assets.manifest("v1") is not None
+
+
+async def test_slide_html_inlines_an_asset(client: AsyncClient, app: FastAPI, project: str) -> None:
+    """The slide page holds the picture bytes, read from the storage by its key."""
+    repos = await app.state.container.repositories.for_project(project)
+    deck = await repos.deck.load()
+    slide = deck.slides[0].updated("im1", {"src": "assets/v1.png"})
+    await repos.deck.save(deck.with_slide(0, slide))
+
+    page = await client.get(f"{URL.format(project)}/slides/0/html")
+
+    assert "data:image/png;base64,cA==" in page.text

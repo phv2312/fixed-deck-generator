@@ -1,10 +1,11 @@
 from http import HTTPStatus
 from typing import ClassVar
 
-from decks.agents.exceptions import ProjectNotFoundError, TurnInProgressError
+from decks.agents.exceptions import TurnInProgressError
 from decks.api.chat.exceptions import ToolCallNotFoundError, ToolFieldNotFoundError
 from decks.api.chat.openapi.examples import ChatExamples
 from decks.api.openapi import ErrorResponse, ExampleResponse, Responses, StreamExample
+from decks.repos.exceptions import ProjectNotFoundError
 
 
 class ChatResponses:

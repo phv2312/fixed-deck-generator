@@ -20,10 +20,10 @@ async def create(client: AsyncClient, name: str = "Q3 review") -> dict[str, obje
     return response.json()
 
 
-def save_deck(app: FastAPI, project_id: str, deck: Deck) -> None:
+async def save_deck(app: FastAPI, project_id: str, deck: Deck) -> None:
     """Write a deck into the project folder."""
     container: Container = app.state.container
-    container.repositories.for_project(project_id).deck.save(deck)
+    await (await container.repositories.for_project(project_id)).deck.save(deck)
 
 
 async def test_create_returns_a_draft_project(client: AsyncClient) -> None:
@@ -73,8 +73,8 @@ async def test_list_sorts_by_last_change(client: AsyncClient, app: FastAPI) -> N
     first = await create(client, "First")
     second = await create(client, "Second")
     container: Container = app.state.container
-    repos = container.repositories.for_project(str(first["id"]))
-    repos.project.save_state(BuildState(phase="interviewing"))
+    repos = await container.repositories.for_project(str(first["id"]))
+    await repos.project.save_state(BuildState(phase="interviewing"))
     ids = [item["id"] for item in (await client.get("/api/v1/projects")).json()["items"]]
     assert ids == [first["id"], second["id"]]
 
@@ -95,23 +95,12 @@ async def test_delete_removes_the_project(client: AsyncClient) -> None:
     assert after.status_code == 404
 
 
-async def test_delete_is_blocked_while_a_turn_runs(client: AsyncClient, app: FastAPI) -> None:
-    """Test that a running chat turn gives ``TurnInProgressError``."""
-    created = await create(client)
-    container: Container = app.state.container
-    repos = container.repositories.for_project(str(created["id"]))
-    async with repos.turn_lock:
-        response = await client.delete(f"/api/v1/projects/{created['id']}")
-    assert response.status_code == 409
-    assert response.json()["code"] == "TurnInProgressError"
-
-
 async def test_thumbnail_points_to_a_working_slide_page(
     client: AsyncClient, app: FastAPI, deck: Deck
 ) -> None:
     """Test that a project with a deck has a thumbnail URL that serves HTML."""
     created = await create(client)
-    save_deck(app, str(created["id"]), deck)
+    await save_deck(app, str(created["id"]), deck)
     body = (await client.get(f"/api/v1/projects/{created['id']}")).json()
     assert body["slide_count"] == 2
     assert body["thumbnail_url"] == SLIDE_HTML_URL.format(project_id=created["id"], index=0)
@@ -145,6 +134,6 @@ async def test_unnamed_project_takes_the_title_of_its_first_plan_slide(
     plan = Plan(
         slides=[SlideDraft(id="s1", purpose="Open", title="Rate Limit là gì?", kind="title")]
     )
-    container.repositories.for_project(created["id"]).plan.save(plan)
+    await (await container.repositories.for_project(created["id"])).plan.save(plan)
     body = (await client.get(f"/api/v1/projects/{created['id']}")).json()
     assert body["name"] == "Rate Limit là gì?"
