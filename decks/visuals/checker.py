@@ -1,5 +1,3 @@
-"""Checks that decide whether an SVG is displayable. v1 does not check the content."""
-
 import re
 import xml.etree.ElementTree as ET
 
@@ -29,10 +27,7 @@ def _local(tag: str) -> str:
 
 
 class SvgChecker:
-    """Check an SVG as text, then check its rendered measurements."""
-
     def static(self, svg: str, size: tuple[int, int]) -> list[VisualIssue]:
-        """Check the SVG source. It needs no Chrome."""
         if re.search(r"<!(doctype|entity)", svg, re.IGNORECASE):
             return [self._error("unsafe_xml", "The SVG has a DOCTYPE or ENTITY.", "Remove it.")]
         try:
@@ -49,7 +44,6 @@ class SvgChecker:
         return issues
 
     def geometry(self, measurement: Measurement, size: tuple[int, int]) -> list[VisualIssue]:
-        """Check text boxes for clipping and overlap, and the picture for blankness."""
         issues: list[VisualIssue] = []
         if measurement.painted == 0:
             issues.append(

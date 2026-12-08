@@ -4,8 +4,6 @@ from decks.api.openapi import RouteDoc
 
 
 class DeckDocs:
-    """Swagger text of the deck endpoints."""
-
     READ: ClassVar[RouteDoc] = RouteDoc(
         "Read the deck",
         "Return every slide with its elements: id, type, box in canvas units, render order, "

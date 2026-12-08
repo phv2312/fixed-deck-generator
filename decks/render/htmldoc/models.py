@@ -3,8 +3,6 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class HtmlPageStyle:
-    """Look values of the HTML output. The templates read them as ``page``."""
-
     title: str = "Deck"
     backdrop: str = "#2b2f36"
     gap: int = 24

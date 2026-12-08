@@ -41,7 +41,6 @@ ElementPath = ELEMENTS + "/{element_id}"
     responses=DeckResponses.READ,
 )
 async def read_deck(project_id: ProjectId, decks: DeckServiceDep) -> DeckResponse:
-    """Return the deck."""
     return DeckResponse.from_info(await decks.get(project_id))
 
 
@@ -58,7 +57,6 @@ async def read_slide_html(
     decks: DeckServiceDep,
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
-    """Return one slide as an HTML page, or 304 when the client has this revision."""
     page = await decks.slide_html(project_id, index, ETags.revision_of(if_none_match))
     headers = {"ETag": ETags.header_of(page.revision), "Cache-Control": CACHE_CONTROL}
     if page.html is None:
@@ -78,7 +76,6 @@ async def read_slide_html(
 async def add_slide(
     project_id: ProjectId, body: SlideCreate, decks: DeckServiceDep
 ) -> SlideCreatedResponse:
-    """Add a slide from a template."""
     result = await decks.add_slide(project_id, body.to_new_slide(), body.base_revision)
     return SlideCreatedResponse.from_result(result)
 
@@ -99,7 +96,6 @@ async def delete_slide(
         int | None, Query(description="The deck revision that the client saw.")
     ] = None,
 ) -> SlidesResponse:
-    """Delete one slide."""
     return SlidesResponse.from_result(await decks.remove_slide(project_id, slide_id, base_revision))
 
 
@@ -115,7 +111,6 @@ async def delete_slide(
 async def add_element(
     project_id: ProjectId, index: SlideIndex, body: ElementCreate, decks: DeckServiceDep
 ) -> EditResponse:
-    """Add one element."""
     result = await decks.add_element(project_id, index, body.kind, body.props, body.base_revision)
     return EditResponse.from_result(result)
 
@@ -135,7 +130,6 @@ async def update_element(
     body: ElementUpdate,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Change one element."""
     result = await decks.update_element(
         project_id, index, element_id, body.changes, body.base_revision
     )
@@ -159,7 +153,6 @@ async def delete_element(
         int | None, Query(description="The deck revision that the client saw.")
     ] = None,
 ) -> EditResponse:
-    """Delete one element."""
     result = await decks.delete_element(project_id, index, element_id, base_revision)
     return EditResponse.from_result(result)
 
@@ -180,7 +173,6 @@ async def duplicate_element(
     body: ElementDuplicate,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Duplicate one element."""
     result = await decks.duplicate_element(project_id, index, element_id, body.base_revision)
     return EditResponse.from_result(result)
 
@@ -200,7 +192,6 @@ async def reorder_element(
     body: ElementOrder,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Change the stacking order of one element."""
     result = await decks.reorder_element(
         project_id, index, element_id, body.move, body.base_revision
     )
@@ -222,7 +213,6 @@ async def ai_edit_element(
     body: ElementAiEdit,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Change the content of one element with an instruction."""
     result = await decks.ai_edit(
         project_id, index, element_id, body.instruction, body.base_revision
     )

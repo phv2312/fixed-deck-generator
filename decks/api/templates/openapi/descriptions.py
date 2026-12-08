@@ -4,8 +4,6 @@ from decks.api.openapi import RouteDoc
 
 
 class TemplateDocs:
-    """Swagger text of the template endpoints."""
-
     LIST: ClassVar[RouteDoc] = RouteDoc(
         summary="List slide templates",
         description="Return the sample slides, sorted by family and then by id.",

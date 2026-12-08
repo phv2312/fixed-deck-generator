@@ -58,7 +58,6 @@ class ElementResponse(BaseModel):
 
     @classmethod
     def from_info(cls, info: ElementInfo) -> Self:
-        """Build the response from a domain element."""
         x, y, w, h = info.box
         return cls(
             id=info.id,
@@ -91,7 +90,6 @@ class SlideResponse(BaseModel):
 
     @classmethod
     def from_info(cls, info: SlideInfo) -> Self:
-        """Build the response from a domain slide."""
         return cls(
             index=info.index,
             id=info.id,
@@ -113,7 +111,6 @@ class DeckResponse(BaseModel):
 
     @classmethod
     def from_info(cls, info: DeckInfo) -> Self:
-        """Build the response from a domain deck."""
         return cls(
             revision=info.revision,
             theme=info.theme,
@@ -134,7 +131,6 @@ class IssueResponse(BaseModel):
 
     @classmethod
     def from_issue(cls, issue: LayoutIssue) -> Self:
-        """Build the response from a domain issue."""
         return cls(
             code=issue.code,
             severity=issue.severity,
@@ -155,7 +151,6 @@ class EditResponse(BaseModel):
 
     @classmethod
     def from_result(cls, result: EditResult) -> Self:
-        """Build the response from a domain result."""
         return cls(
             revision=result.revision,
             element=ElementResponse.from_info(result.element) if result.element else None,
@@ -240,7 +235,6 @@ class SlideCreate(BaseModel):
     )
 
     def to_new_slide(self) -> NewSlide:
-        """Return the domain request."""
         return NewSlide(template_id=self.template_id, after_id=self.after_id)
 
 
@@ -252,7 +246,6 @@ class SlideRef(BaseModel):
 
     @classmethod
     def list_of(cls, slide_ids: list[str]) -> list[Self]:
-        """Return the references of slides given in their order."""
         return [cls(id=slide_id, index=i) for i, slide_id in enumerate(slide_ids)]
 
 
@@ -265,7 +258,6 @@ class SlidesResponse(BaseModel):
 
     @classmethod
     def from_result(cls, result: OpsResult) -> Self:
-        """Build the response from a domain result."""
         return cls(
             revision=result.revision,
             slides=SlideRef.list_of(result.slide_ids),
@@ -280,7 +272,6 @@ class SlideCreatedResponse(SlidesResponse):
 
     @classmethod
     def from_result(cls, result: OpsResult) -> Self:
-        """Build the response from a domain result."""
         return cls(
             revision=result.revision,
             slide_id=result.slide_id,

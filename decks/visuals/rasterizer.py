@@ -1,5 +1,3 @@
-"""Chrome headless: measure an SVG and render it to a PNG."""
-
 import asyncio
 import html
 import json
@@ -55,8 +53,6 @@ document.body.appendChild(out);
 
 
 class Rasterizer:
-    """Run Chrome headless on an SVG. One semaphore limits parallel Chrome processes."""
-
     def __init__(
         self,
         chrome: str | None = None,
@@ -74,7 +70,6 @@ class Rasterizer:
 
     @staticmethod
     def find_chrome() -> str | None:
-        """Return the path of a Chrome or Chromium executable, or ``None``."""
         override = os.environ.get(CHROME_ENV)
         if override and Path(override).is_file():
             return override
@@ -86,16 +81,13 @@ class Rasterizer:
 
     @property
     def available(self) -> bool:
-        """Whether Chrome is installed."""
         return self._chrome is not None
 
     async def measure(self, svg: str, size: tuple[int, int], theme: ThemeName) -> Measurement:
-        """Load the SVG in Chrome and return the text boxes and the painted count."""
         async with self._gate:
             return await asyncio.to_thread(self._measure, svg, size, theme)
 
     async def render(self, svg: str, size: tuple[int, int], theme: ThemeName) -> bytes:
-        """Render the SVG to PNG bytes at ``SCALE`` times its size."""
         async with self._gate:
             return await asyncio.to_thread(self._render, svg, size, theme)
 

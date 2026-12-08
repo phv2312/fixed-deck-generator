@@ -1,5 +1,3 @@
-"""Discussion slides: a question with prompts and a timebox."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import bullets, mid_text, title_el
 from decks.design import BODY_TOP, CONTENT_W, MARGIN, RADIUS, TYPE, W
@@ -8,8 +6,6 @@ from decks.models.programme import DiscussionSlide
 
 
 class DiscussionBuilder(BaseBuilder[DiscussionSlide]):
-    """Render a discussion question with optional prompts and timebox."""
-
     TYPE = "discussion"
     DESCRIPTION = (
         "Use this slide to focus a workshop or meeting discussion on one question. You can add "

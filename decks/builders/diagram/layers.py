@@ -1,5 +1,3 @@
-"""Layer slides: stacked layers with an element row."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import BODY_TOP, MARGIN, RADIUS, RULE, SPACE, TYPE, W
@@ -11,8 +9,6 @@ GAP = SPACE["s"]
 
 
 class LayersBuilder(BaseBuilder[LayersSlide]):
-    """Render stacked layers, each with its own set of elements."""
-
     TYPE = "layers"
     DESCRIPTION = (
         "Use this slide to show a stack of layers. Each layer has a name and contains one or more "

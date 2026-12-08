@@ -1,5 +1,3 @@
-"""Fishbone slides: causes grouped around an effect."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -10,8 +8,6 @@ from decks.models.elements import Element, Line, Shape
 
 
 class FishboneBuilder(BaseBuilder[FishboneSlide]):
-    """Render a fishbone diagram of causes leading to an effect."""
-
     TYPE = "fishbone"
     DESCRIPTION = (
         "Use this slide for root-cause analysis. The slide shows an effect at the head and cause "

@@ -8,20 +8,12 @@ OVERFLOW_TOLERANCE = 1.02  # the height estimate is a heuristic: allow a little 
 
 @dataclass(frozen=True)
 class Fit:
-    """A font size and the number of lines the text takes at that size."""
-
     size: float
     lines: int
 
 
 class TextMetrics:
-    """Estimate how much room a text needs. It is a heuristic, not a browser layout."""
-
     def lines(self, text: str, font_size: float, width: float, *, bold: bool = False) -> int:
-        """Return a conservative count of the lines ``text`` takes when wrapped at word breaks.
-
-        A word that is longer than a line is split across lines. Each ``\\n`` starts a new line.
-        """
         glyph = BOLD_CHAR_WIDTH if bold else CHAR_WIDTH
         per_line = max(1, int(width / (font_size * glyph)))
         total = 0
@@ -43,7 +35,6 @@ class TextMetrics:
         return total
 
     def height(self, text: str, font_size: float, width: float, *, bold: bool = False) -> float:
-        """Return the estimated height of ``text`` wrapped into ``width``."""
         return self.lines(text, font_size, width, bold=bold) * font_size * LINE_HEIGHT
 
     def fit_font_size(
@@ -74,7 +65,6 @@ class TextMetrics:
 
     @staticmethod
     def _candidates(font_size: float, lo: float, *, snap: bool, step: float | None) -> list[float]:
-        """Return the sizes to try, largest first."""
         if step is not None:
             return [font_size - i * step for i in range(int((font_size - lo) / step) + 1)]
         scale = sorted((float(s) for s in TYPE.values() if lo <= s <= font_size), reverse=True)

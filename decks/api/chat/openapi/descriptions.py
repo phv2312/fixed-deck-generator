@@ -4,8 +4,6 @@ from decks.api.openapi import RouteDoc
 
 
 class ChatDocs:
-    """Swagger text of the chat endpoints."""
-
     SEND: ClassVar[RouteDoc] = RouteDoc(
         "Send a chat message",
         "Send one user message and stream the answer as server-sent events. Each event has "

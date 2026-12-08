@@ -3,11 +3,8 @@ CACHE_CONTROL = "private, max-age=0, must-revalidate"
 
 
 class ETags:
-    """Turn a page revision into an ``ETag`` header and read it back from ``If-None-Match``."""
-
     @staticmethod
     def header_of(revision: str) -> str:
-        """Return the quoted ``ETag`` value of ``revision``."""
         return f'"{revision}"'
 
     @staticmethod

@@ -1,5 +1,3 @@
-"""Shared building blocks for slide parameter models."""
-
 from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, Field, field_validator

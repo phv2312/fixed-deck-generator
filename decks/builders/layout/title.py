@@ -1,5 +1,3 @@
-"""Title slides: opening slide with optional image, subtitle and meta."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import background, deco_blocks
 from decks.builders.pictures.image import pic
@@ -10,8 +8,6 @@ from decks.text_metrics import TextMetrics
 
 
 class TitleBuilder(BaseBuilder[TitleSlide]):
-    """Render a title slide with optional side image and meta line."""
-
     TYPE = "title"
     DESCRIPTION = (
         "Use this slide to open a deck with its title. You can add a subtitle, metadata and a side "

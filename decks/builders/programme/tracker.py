@@ -1,5 +1,3 @@
-"""Tracker slides: streams with status, progress and next milestone."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import colour, mid_text, title_el
 from decks.design import CONTENT_TOP, MARGIN, RADIUS, RULE, TYPE, W
@@ -8,8 +6,6 @@ from decks.models.programme import TrackerSlide
 
 
 class TrackerBuilder(BaseBuilder[TrackerSlide]):
-    """Render a programme tracker table with status and progress."""
-
     TYPE = "tracker"
     DESCRIPTION = (
         "Use this slide to track workstreams. Each row shows the owner, a traffic-light status, "

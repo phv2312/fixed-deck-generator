@@ -1,5 +1,3 @@
-"""Stage-0 input: per-slide-type parameters, and stage-1 output: the Deck."""
-
 from collections.abc import Callable, Iterator
 from typing import Annotated, Literal
 
@@ -130,12 +128,10 @@ class Slide(BaseModel):
 
     @property
     def flat(self) -> list[Element]:
-        """Every element in reading order, with group children expanded."""
         return self._flatten(self.elements)
 
     @property
     def visual_ids(self) -> set[str]:
-        """The ids of the visual assets that the pictures of this slide use."""
         found = (self._visual_id(e) for e in self.flat if isinstance(e, Image))
         return {v for v in found if v is not None}
 
@@ -145,12 +141,10 @@ class Slide(BaseModel):
         return source.id if source is not None and source.kind == "visual" else None
 
     def numbered(self, index: int) -> "Slide":
-        """Return a copy whose elements have ids ``s{index}e{n}``."""
         counter = iter(range(1, 100_000))
         return self.model_copy(update={"elements": self._numbered(self.elements, index, counter)})
 
     def updated(self, element_id: str, changes: dict[str, object]) -> "Slide":
-        """Return a copy where element ``element_id`` has ``changes`` applied."""
         return self.model_copy(
             update={"elements": self._updated(self.elements, element_id, changes)}
         )
@@ -190,16 +184,9 @@ class Slide(BaseModel):
         return out
 
     def element(self, element_id: str) -> Element | None:
-        """Return the element with ``element_id``, or ``None``."""
         return next((e for e in self.flat if e.id == element_id), None)
 
     def patched(self, element_id: str, changes: dict[str, object]) -> "Slide":
-        """Return a copy where element ``element_id`` has ``changes`` applied and validated.
-
-        Raises:
-            KeyError: If the slide has no such element.
-            pydantic.ValidationError: If the changed element is not valid.
-        """
         element = self.element(element_id)
         if element is None:
             raise KeyError(element_id)
@@ -207,19 +194,12 @@ class Slide(BaseModel):
         return self._replaced(element_id, lambda _: changed)
 
     def appended(self, element: Element) -> "Slide":
-        """Return a copy with ``element`` on top of the others."""
         return self.model_copy(update={"elements": [*self.elements, element]})
 
     def without(self, element_id: str) -> "Slide":
-        """Return a copy without element ``element_id``, also when it sits in a group."""
         return self.model_copy(update={"elements": self._without(self.elements, element_id)})
 
     def reordered(self, element_id: str, move: ZMove) -> "Slide":
-        """Return a copy where the top-level element moves in the stacking order.
-
-        Raises:
-            KeyError: If ``element_id`` is not a top-level element.
-        """
         elements = list(self.elements)
         at = next((i for i, e in enumerate(elements) if e.id == element_id), None)
         if at is None:
@@ -234,11 +214,6 @@ class Slide(BaseModel):
         return self.model_copy(update={"elements": elements})
 
     def duplicated(self, element_id: str, new_id: str, offset: float = 16) -> "Slide":
-        """Return a copy with a shifted copy of a top-level element above the original.
-
-        Raises:
-            KeyError: If ``element_id`` is not a top-level element.
-        """
         elements = list(self.elements)
         at = next((i for i, e in enumerate(elements) if e.id == element_id), None)
         if at is None:
@@ -307,17 +282,14 @@ class Deck(BaseModel):
     slides: list[Slide]
 
     def with_slide(self, index: int, slide: Slide) -> "Deck":
-        """Return a copy where slide ``index`` is replaced by ``slide``."""
         slides = list(self.slides)
         slides[index] = slide
         return self.model_copy(update={"slides": slides})
 
     def with_slides(self, slides: list[Slide]) -> "Deck":
-        """Return a copy with ``slides``, whose element ids follow their new positions."""
         numbered = [slide.numbered(i) for i, slide in enumerate(slides, 1)]
         return self.model_copy(update={"slides": numbered})
 
     @property
     def visual_ids(self) -> set[str]:
-        """The ids of the visual assets that the pictures of the deck use."""
         return {v for slide in self.slides for v in slide.visual_ids}

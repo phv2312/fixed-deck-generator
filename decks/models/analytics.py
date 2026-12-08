@@ -1,5 +1,3 @@
-"""family=analytics: parameters of chart and data slides."""
-
 from typing import Literal, Self
 
 from pydantic import (

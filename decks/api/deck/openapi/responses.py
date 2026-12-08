@@ -29,8 +29,6 @@ EDIT_CONFLICT = ErrorResponse(StaleDeckRevisionError, TurnInProgressError).to_op
 
 
 class DeckResponses:
-    """OpenAPI responses of the deck endpoints."""
-
     READ: ClassVar[Responses] = {
         HTTPStatus.OK: ExampleResponse(DeckExamples.DECK).to_openapi(),
         HTTPStatus.NOT_FOUND: ErrorResponse(ProjectNotFoundError, DeckMissingError).to_openapi(),

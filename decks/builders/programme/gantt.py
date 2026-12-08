@@ -1,5 +1,3 @@
-"""Gantt slides: a plan over time."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import CONTENT_TOP, MARGIN, RADIUS, RULE, TYPE, W
@@ -8,8 +6,6 @@ from decks.models.programme import GanttRow, GanttSlide
 
 
 class GanttBuilder(BaseBuilder[GanttSlide]):
-    """Render a Gantt chart with groups, progress and milestones."""
-
     TYPE = "gantt"
     DESCRIPTION = (
         "Use this slide for a project plan over time with grouped rows and bars that span periods. "

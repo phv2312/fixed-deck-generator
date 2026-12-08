@@ -12,19 +12,15 @@ from decks.repos import ProjectRepositories
 
 
 class ChatHistoryService:
-    """Read the chat of a project: its messages and the full value of a tool field."""
-
     def __init__(self, repositories: ProjectRepositories) -> None:
         self._repositories = repositories
 
     async def transcript(self, project_id: str) -> ChatTranscript:
-        """Return the transcript of the chat. Raise ``ProjectNotFoundError`` for an unknown id."""
         repos = await self._repositories.for_project(project_id)
         items = await repos.chat.get_items()
         return ChatTranscript(items)
 
     async def field(self, project_id: str, call_id: str, key: str) -> FieldValue:
-        """Return the full value of one input or output of a tool call."""
         values = (await self.transcript(project_id)).values_of(call_id)
         if values is None:
             raise ToolCallNotFoundError(project_id, call_id)
@@ -34,8 +30,6 @@ class ChatHistoryService:
 
 
 class ChatTurnService:
-    """Start one chat turn of a project and give its events."""
-
     def __init__(
         self,
         repositories: ProjectRepositories,

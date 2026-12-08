@@ -25,29 +25,24 @@ class FieldValue(BaseModel):
 
     @classmethod
     def of(cls, value: object) -> Self:
-        """Describe ``value``. A string stays as it is; any other value becomes JSON."""
         if isinstance(value, str):
             return cls(content=value, mime=cls._mime_of_text(value))
         return cls(content=json.dumps(value, ensure_ascii=False), mime="application/json")
 
     @property
     def size(self) -> int:
-        """Size of the text in bytes (UTF-8)."""
         return len(self.content.encode())
 
     @property
     def preview(self) -> str:
-        """The first characters of the text."""
         return self.content[:PREVIEW_CHARS]
 
     @property
     def extension(self) -> str:
-        """File extension for a download of this value."""
         return {"image/svg+xml": "svg", "application/json": "json"}.get(self.mime, "txt")
 
     @staticmethod
     def _mime_of_text(text: str) -> str:
-        """Return ``image/svg+xml``, ``application/json`` or ``text/plain`` for ``text``."""
         head = text.lstrip()
         if head.startswith(("<svg", "<?xml")) and "<svg" in head[:SNIFF_CHARS]:
             return "image/svg+xml"
@@ -94,8 +89,6 @@ class ChatMessage(BaseModel):
 
 @dataclass
 class _RawCall:
-    """A tool call as chat.json stores it: its arguments and, once it ran, its output."""
-
     id: str
     name: str
     arguments: dict[str, object]
@@ -103,7 +96,6 @@ class _RawCall:
 
     @property
     def values(self) -> dict[str, FieldValue]:
-        """Every input (``input.<name>``) and the output (``output``) as full values."""
         values = {f"input.{key}": FieldValue.of(value) for key, value in self.arguments.items()}
         if self.output is not None:
             values["output"] = FieldValue.of(self.output)
@@ -111,7 +103,6 @@ class _RawCall:
 
     @property
     def summary(self) -> str:
-        """One short line: the question for a question call, else the start of the output."""
         question = self.question
         text = question.question if question is not None else (self.output or "")
         line = " ".join(text.split())[:SUMMARY_CHARS]
@@ -119,7 +110,6 @@ class _RawCall:
 
     @property
     def question(self) -> Question | None:
-        """The question that this call asks, or ``None`` for any other tool."""
         if self.name != QUESTION_TOOL or "question" not in self.arguments:
             return None
         try:
@@ -128,7 +118,6 @@ class _RawCall:
             return None
 
     def to_tool_call(self, *, running: bool) -> ToolCall:
-        """Describe the call. A call without output is running, or interrupted when no turn runs."""
         if self.output is not None:
             status: ToolStatus = "done"
         else:
@@ -144,8 +133,6 @@ class _RawCall:
 
 @dataclass
 class _Turn:
-    """The items of one message: a user text, or the calls and the text of one assistant turn."""
-
     id: str
     role: Role
     texts: list[str] = field(default_factory=list)
@@ -153,12 +140,10 @@ class _Turn:
 
     @property
     def question(self) -> Question | None:
-        """The last question that a call of this turn asks."""
         asked = [q for call in self.calls if (q := call.question) is not None]
         return asked[-1] if asked else None
 
     def to_message(self, *, running: bool) -> ChatMessage:
-        """Build the message of this turn."""
         return ChatMessage(
             id=self.id,
             role=self.role,
@@ -181,12 +166,10 @@ class ChatTranscript:
 
     @property
     def running(self) -> bool:
-        """Whether a chat turn runs now."""
         return self._running
 
     @property
     def messages(self) -> list[ChatMessage]:
-        """The messages, oldest first. A message id is ``m<index of its first item>``."""
         last = len(self._turns) - 1
         return [
             turn.to_message(running=self._running and i == last)
@@ -195,13 +178,11 @@ class ChatTranscript:
 
     @property
     def pending_question(self) -> Question | None:
-        """The question that waits: the last message asks it and no user message follows."""
         if not self._turns or self._turns[-1].role != "assistant":
             return None
         return self._turns[-1].question
 
     def values_of(self, call_id: str) -> dict[str, FieldValue] | None:
-        """Return the full values of tool call ``call_id`` by key, or ``None`` for an unknown id."""
         for turn in self._turns:
             for call in turn.calls:
                 if call.id == call_id:
@@ -210,7 +191,6 @@ class ChatTranscript:
 
     @classmethod
     def _parse(cls, items: Sequence[Item]) -> list[_Turn]:
-        """Group the items into turns."""
         turns: list[_Turn] = []
         calls: dict[str, _RawCall] = {}
         current: _Turn | None = None
@@ -243,7 +223,6 @@ class ChatTranscript:
 
     @staticmethod
     def _text_of(content: object) -> str:
-        """Return the text of a message content: a string, or a list of text parts."""
         if isinstance(content, str):
             return content
         if not isinstance(content, list):
@@ -253,7 +232,6 @@ class ChatTranscript:
 
     @staticmethod
     def _arguments_of(arguments: object) -> dict[str, object]:
-        """Return the arguments of a call as a dict. A bad value gives an empty dict."""
         if not isinstance(arguments, str):
             return {}
         try:

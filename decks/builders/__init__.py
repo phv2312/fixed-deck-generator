@@ -20,7 +20,6 @@ REGISTRY = Registry(FAMILIES)
 
 
 def build_deck(spec: DeckSpec) -> Deck:
-    """Render every slide in ``spec`` into a complete deck."""
     slides = []
     for slide_spec in spec.slides:
         registered = REGISTRY[slide_spec.type]

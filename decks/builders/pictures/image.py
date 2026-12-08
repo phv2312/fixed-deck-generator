@@ -1,5 +1,3 @@
-"""Image placement with a placeholder for missing files."""
-
 import os
 from typing import Literal
 
@@ -22,7 +20,6 @@ def can_show(src: str) -> bool:
 def pic(
     src: str, x: float, y: float, w: float, h: float, fit: Literal["cover", "contain"] = "cover"
 ) -> list[Element]:
-    """Return the picture, or a labelled placeholder when the file does not exist."""
     if can_show(src):
         return [Image(src=src, x=x, y=y, w=w, h=h, fit=fit, source=ImageSource.of_path(src))]
     return [

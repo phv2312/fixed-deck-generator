@@ -46,13 +46,10 @@ ROWS = TypeAdapter(list[list[str]])
 
 
 def new_element_id() -> str:
-    """Return a new element id."""
     return f"e{uuid4().hex[:8]}"
 
 
 class DeckService:
-    """Read the built deck and edit its elements. Each edit is saved at once."""
-
     def __init__(
         self,
         repositories: ProjectRepositories,
@@ -71,32 +68,24 @@ class DeckService:
         self._tables = table_layout or TableLayout()
 
     async def get(self, project_id: str) -> DeckInfo:
-        """Return the deck with the box and the fields of every element."""
         repos = await self._repositories.for_project(project_id)
         return await self._info(repos)
 
     async def slide_html(
         self, project_id: str, index: int, known_revision: str | None
     ) -> SlideHtml:
-        """Return the HTML page of slide ``index`` (counted from 0).
-
-        The page is left out when ``known_revision`` is the revision of the slide, because the
-        client already has that page.
-        """
         repos = await self._repositories.for_project(project_id)
         return await self._slide_html(repos, index, known_revision)
 
     async def add_slide(
         self, project_id: str, new: NewSlide, base_revision: int | None
     ) -> OpsResult:
-        """Add a slide from a template to the built deck."""
         repos = await self._repositories.for_project(project_id)
         return await self._add_slide(repos, new, base_revision)
 
     async def remove_slide(
         self, project_id: str, slide_id: str, base_revision: int | None
     ) -> OpsResult:
-        """Remove a slide from the built deck."""
         repos = await self._repositories.for_project(project_id)
         return await self._remove_slide(repos, slide_id, base_revision)
 
@@ -108,7 +97,6 @@ class DeckService:
         changes: dict[str, object],
         base_revision: int | None,
     ) -> EditResult:
-        """Apply ``changes`` to one element."""
         return await self._edit(
             project_id,
             index,
@@ -124,7 +112,6 @@ class DeckService:
         props: dict[str, object],
         base_revision: int | None,
     ) -> EditResult:
-        """Add an element of ``kind`` on top of the slide."""
         element_id = self._new_id()
         return await self._edit(
             project_id,
@@ -136,8 +123,6 @@ class DeckService:
     async def delete_element(
         self, project_id: str, index: int, element_id: str, base_revision: int | None
     ) -> EditResult:
-        """Remove one element."""
-
         def change(slide: Slide) -> tuple[Slide, str | None]:
             self._require(slide, index, element_id)
             return slide.without(element_id), None
@@ -147,7 +132,6 @@ class DeckService:
     async def duplicate_element(
         self, project_id: str, index: int, element_id: str, base_revision: int | None
     ) -> EditResult:
-        """Copy a top-level element, shifted a little, above the original."""
         copy_id = self._new_id()
 
         def change(slide: Slide) -> tuple[Slide, str | None]:
@@ -163,8 +147,6 @@ class DeckService:
     async def reorder_element(
         self, project_id: str, index: int, element_id: str, move: ZMove, base_revision: int | None
     ) -> EditResult:
-        """Move a top-level element in the stacking order."""
-
         def change(slide: Slide) -> tuple[Slide, str | None]:
             self._require(slide, index, element_id)
             try:
@@ -183,10 +165,6 @@ class DeckService:
         instruction: str,
         base_revision: int | None,
     ) -> EditResult:
-        """Change the content of one element with an agent.
-
-        The deck is as before when the run fails or changes nothing.
-        """
         repos = await self._repositories.for_project(project_id)
         return await self._ai_edit(repos, index, element_id, instruction, base_revision)
 
@@ -267,7 +245,6 @@ class DeckService:
         return await self._result(repos, deck.revision, deck.slides[index], element_id)
 
     async def _prune_pictures(self, repos: Repos, deck: Deck) -> None:
-        """Delete the pictures that an AI edit made and that neither the deck nor the plan uses."""
         plan = await repos.plan.load()
         planned = {
             s.id
@@ -283,7 +260,6 @@ class DeckService:
         slide: Slide,
         element_id: str | None = None,
     ) -> EditResult:
-        """Return the answer to an edit of ``slide``."""
         return EditResult(
             revision=revision,
             element=self._element(slide, element_id),
@@ -291,7 +267,6 @@ class DeckService:
         )
 
     async def _current(self, revisions: DeckRevisions, base_revision: int | None) -> Deck:
-        """Return the deck. Raise when the client edits an older revision than the saved one."""
         deck = await revisions.load()
         if base_revision is not None and base_revision != deck.revision:
             raise StaleDeckRevisionError(base_revision, deck.revision)
@@ -331,10 +306,6 @@ class DeckService:
         return SlideHtml(revision=revision, html=html)
 
     async def _pictures(self, repos: Repos, slide: Slide) -> dict[str, str]:
-        """Return a data URI for each project asset that ``slide`` shows, by picture source.
-
-        A picture that is missing keeps its source.
-        """
         pictures: dict[str, str] = {}
         for element in slide.flat:
             if not isinstance(element, Image):
@@ -374,7 +345,6 @@ class DeckService:
             raise InvalidElementChangeError(element_id, self._reason(error)) from error
 
     def _relaid(self, element: Element, changes: dict[str, object]) -> dict[str, object]:
-        """Add the layout of a table to ``changes`` when the rows get another shape."""
         if not isinstance(element, Table) or "rows" not in changes:
             return changes
         try:

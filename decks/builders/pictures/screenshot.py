@@ -1,5 +1,3 @@
-"""Screenshot slides: a framed image with numbered callouts."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import AMBER, BODY_TOP, GREEN, MARGIN, RADIUS, RED, RULE, TYPE, W
@@ -10,8 +8,6 @@ from .image import pic
 
 
 class ScreenshotBuilder(BaseBuilder[ScreenshotSlide]):
-    """Render a browser-framed screenshot with numbered callouts."""
-
     TYPE = "screenshot"
     DESCRIPTION = (
         "Use this slide to present a screenshot in a browser frame. Numbered callouts explain each "

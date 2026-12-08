@@ -7,7 +7,6 @@ from decks.api.projects.services import ProjectService
 
 
 async def get_project_service(container: ContainerDep) -> ProjectService:
-    """Return the project service of this request."""
     return ProjectService(container.repositories)
 
 

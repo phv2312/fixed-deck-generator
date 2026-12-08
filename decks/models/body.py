@@ -1,5 +1,3 @@
-"""family=body: parameters of text, table and key-figure slides."""
-
 from typing import Literal, Self
 
 from pydantic import (

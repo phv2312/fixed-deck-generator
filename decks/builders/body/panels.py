@@ -1,5 +1,3 @@
-"""Panel slides: parallel panels of bullet points."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -22,8 +20,6 @@ TOP, BOTTOM = BODY_TOP, BANNER_Y
 
 
 class PanelsBuilder(BaseBuilder[PanelsSlide]):
-    """Render parallel panels, optionally highlighting one."""
-
     TYPE = "panels"
     DESCRIPTION = (
         "Use this slide for 2 to 4 parallel themes or workstreams. Each panel has a heading, a "
@@ -88,7 +84,6 @@ class PanelsBuilder(BaseBuilder[PanelsSlide]):
         return els
 
     def _icons(self, spec: PanelsSlide) -> list[Element]:
-        """Render a grid of icon, heading and text items."""
         n = len(spec.panels)
         rows = 1 if n <= 4 else 2
         per = math.ceil(n / rows)

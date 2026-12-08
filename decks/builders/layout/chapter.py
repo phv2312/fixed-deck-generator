@@ -1,5 +1,3 @@
-"""Chapter slides: a large section number and title."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import background, mid_text
 from decks.design import MARGIN_WIDE, RULE, W
@@ -9,8 +7,6 @@ from decks.text_metrics import TextMetrics
 
 
 class ChapterBuilder(BaseBuilder[ChapterSlide]):
-    """Render a full-bleed chapter divider with section number."""
-
     TYPE = "chapter"
     DESCRIPTION = (
         "Use this slide as a section divider. It shows a large chapter number and title on a "

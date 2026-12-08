@@ -1,5 +1,3 @@
-"""Theme tokens for SVG: the agent uses token names, the renderer injects the colours."""
-
 import re
 
 from decks.models.theme import FONT, THEMES, ThemeName
@@ -22,10 +20,7 @@ _SVG_OPEN = re.compile(r"<svg\b[^>]*>", re.IGNORECASE)
 
 
 class ThemeInjector:
-    """Add the theme colours, the font and the token classes to an SVG."""
-
     def style(self, theme: ThemeName) -> str:
-        """Return the ``<style>`` element for ``theme``."""
         palette = THEMES[theme]
         variables = ";".join(f"--{name}:{value}" for name, value in palette.items())
         classes = "".join(
@@ -36,19 +31,16 @@ class ThemeInjector:
         return f"<style>:root{{{variables}}}{base}{classes}</style>"
 
     def inject(self, svg: str, theme: ThemeName) -> str:
-        """Return ``svg`` with the theme style right after the opening ``<svg>`` tag."""
         match = _SVG_OPEN.search(svg)
         if match is None:
             return svg
         return svg[: match.end()] + self.style(theme) + svg[match.end() :]
 
     def background(self, theme: ThemeName) -> str:
-        """Return the background colour of ``theme``."""
         return THEMES[theme]["bg"]
 
     @property
     def prompt(self) -> str:
-        """Token list for the agent prompt."""
         lines = [
             f"- `{name}` ({role}): class `fill-{name}` or `stroke-{name}`"
             for name, role in TOKEN_ROLES.items()

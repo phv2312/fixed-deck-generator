@@ -1,5 +1,3 @@
-"""Bubble slides: items positioned on two axes with size."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -13,8 +11,6 @@ R_MAX = 42
 
 
 class BubbleBuilder(BaseBuilder[BubbleSlide]):
-    """Render a bubble chart with optional quadrant split."""
-
     TYPE = "bubble"
     DESCRIPTION = (
         "Use this slide to position items on two numeric axes. Bubble size adds a third measure. "

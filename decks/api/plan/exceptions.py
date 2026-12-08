@@ -6,13 +6,11 @@ from decks.exceptions import AppError
 
 @dataclass(eq=False)
 class PlanApiError(AppError):
-    """Base class of the errors of the plan endpoints."""
+    pass
 
 
 @dataclass(eq=False)
 class PlanLockedError(PlanApiError):
-    """Raised when the plan is approved or in use: only a plan under interview can be approved."""
-
     TEMPLATE = "the plan of project {project_id} cannot be approved in phase {phase}"
     STATUS_CODE = HTTPStatus.CONFLICT
     project_id: str

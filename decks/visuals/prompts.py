@@ -9,8 +9,6 @@ GUIDELINES = Path(__file__).parent / "guidelines"
 
 
 class VisualPromptBuilder:
-    """Build the system prompt and the input text of a visual agent."""
-
     def __init__(
         self, injector: ThemeInjector | None = None, templates: PromptTemplates | None = None
     ) -> None:
@@ -18,11 +16,9 @@ class VisualPromptBuilder:
         self._templates = templates or PromptTemplates(GUIDELINES)
 
     def system(self, kind: VisualKind) -> str:
-        """System prompt of ``kind``: intro, core rules with tokens, and the kind section."""
         return self._templates.render("system.j2", kind=kind, tokens=self._injector.prompt)
 
     def request(self, request: VisualRequest) -> str:
-        """Input text for the agent: frame, brief and data."""
         width, height = PICTURE_SIZE
         parts = [
             f'use viewBox="0 0 {width} {height}"',

@@ -25,7 +25,6 @@ router = APIRouter()
 async def list_templates(
     query: Annotated[TemplateQuery, Query()], templates: TemplateServiceDep
 ) -> PageResponse[TemplateResponse]:
-    """Return one page of templates."""
     items, total = templates.page(
         family=query.family, q=query.q, limit=query.limit, offset=query.offset
     )
@@ -45,7 +44,6 @@ async def read_template_html(
     theme: Annotated[ThemeName, Query(description="Theme of the preview.")] = DEFAULT_THEME,
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
-    """Return the preview page, or 304 when the client has it."""
     html = await templates.html(template_id, theme)
     revision = hashlib.sha256(html.encode()).hexdigest()[:16]
     headers = {"ETag": ETags.header_of(revision), "Cache-Control": CACHE_CONTROL}

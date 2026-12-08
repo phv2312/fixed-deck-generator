@@ -7,8 +7,6 @@ from decks.builders.exceptions import TemplateNotFoundError
 
 
 class TemplateResponses:
-    """Documented responses of the template endpoints."""
-
     LIST: Final[Responses] = {
         HTTPStatus.OK: ExampleResponse(TemplateExamples.LIST).to_openapi(),
     }

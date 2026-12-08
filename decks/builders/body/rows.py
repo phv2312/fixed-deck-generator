@@ -1,5 +1,3 @@
-"""Row slides: numbered rows of labelled content."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import banner, icon_badge, mid_text, title_el
 from decks.design import BODY_TOP, MARGIN, RADIUS, RULE, TYPE, W
@@ -11,8 +9,6 @@ TX = 540
 
 
 class RowsBuilder(BaseBuilder[RowsSlide]):
-    """Render numbered rows with optional icons and a conclusion banner."""
-
     TYPE = "rows"
     DESCRIPTION = (
         "Use this slide for a short numbered list of points. Each point has a label and an "

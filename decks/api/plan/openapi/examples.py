@@ -5,8 +5,6 @@ from decks.api.plan.payloads import PlanResponse, PlanSlideResponse
 
 
 class PlanExamples:
-    """Response examples of the plan endpoints. A wrong example fails at import."""
-
     READ: ClassVar[PlanResponse] = PlanResponse(
         phase="review",
         revision=4,

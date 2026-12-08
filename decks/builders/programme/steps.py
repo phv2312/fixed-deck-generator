@@ -1,5 +1,3 @@
-"""Steps slides: an action list with owner and date columns."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import banner, mid_text, title_el
 from decks.design import CONTENT_TOP, MARGIN, RADIUS, RULE, TYPE, W
@@ -10,8 +8,6 @@ OWN_X, DATE_X = 780, 1010
 
 
 class StepsBuilder(BaseBuilder[StepsSlide]):
-    """Render an action list with owners, dates and an optional ask."""
-
     TYPE = "steps"
     DESCRIPTION = (
         "Use this slide for a list of actions, next steps or a checklist with owner and date "

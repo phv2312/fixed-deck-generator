@@ -1,5 +1,3 @@
-"""Mekko slides: variable-width stacked columns."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import fmt, mid_text, on, title_el
 from decks.design import BODY_TOP, TYPE
@@ -13,8 +11,6 @@ COLORS = ["light", "primary", "accent", "tint"]
 
 
 class MekkoBuilder(BaseBuilder[MekkoSlide]):
-    """Render a mekko chart of parts within variable-width columns."""
-
     TYPE = "mekko"
     DESCRIPTION = (
         "Use this slide to show market share or composition. In this slide, the column width and "

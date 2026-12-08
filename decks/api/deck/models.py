@@ -50,7 +50,6 @@ class ElementInfo(BaseModel):
 
     @classmethod
     def of(cls, element: Element, z: int, parent_id: str | None = None) -> Self:
-        """Describe ``element``."""
         return cls(
             id=element.id,
             type=element.type,
@@ -91,7 +90,6 @@ class SlideInfo(BaseModel):
 
     @classmethod
     def of(cls, index: int, slide: Slide, title: str | None, revision: str) -> Self:
-        """Describe ``slide``. Group children come after their group."""
         return cls(
             index=index,
             id=slide.id,
@@ -103,7 +101,6 @@ class SlideInfo(BaseModel):
 
     @classmethod
     def elements_of(cls, slide: Slide) -> list[ElementInfo]:
-        """Return the elements of ``slide`` in render order, group children after their group."""
         elements: list[ElementInfo] = []
         cls._collect(slide.elements, None, elements)
         return elements
@@ -149,7 +146,6 @@ class SlideDigest:
         )
 
     def of(self, slide: Slide) -> str:
-        """Return the hash of ``slide``."""
         data = self._look + slide.model_dump_json()
         return hashlib.sha256(data.encode()).hexdigest()[: self.LENGTH]
 

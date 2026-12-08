@@ -1,5 +1,3 @@
-"""Decision slides: recommendation, reasons and figures."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import bullets, mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, RADIUS, RULE, TYPE, W, snap_down
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Shape, Text
 
 
 class DecisionBuilder(BaseBuilder[DecisionSlide]):
-    """Render a recommendation panel with reasons and supporting figures."""
-
     TYPE = "decision"
     DESCRIPTION = (
         "Use this slide to state a recommendation with its question and reasons. You can add "

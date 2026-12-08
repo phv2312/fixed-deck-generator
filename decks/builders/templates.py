@@ -1,5 +1,3 @@
-"""The library of sample slides. Each sample is a JSON file in ``samples/``."""
-
 import json
 from collections.abc import Mapping
 from functools import cached_property
@@ -28,30 +26,20 @@ class SlideTemplate(BaseModel):
 
 
 class TemplateLibrary:
-    """Read the sample slides and build them. The files are read once."""
-
     def all(self) -> list[SlideTemplate]:
-        """Return every template, sorted by family and then by id."""
         return sorted(self._templates.values(), key=lambda t: (t.family, t.id))
 
     def get(self, template_id: str) -> SlideTemplate:
-        """Return one template.
-
-        Raises:
-            TemplateNotFoundError: If no template has this id.
-        """
         template = self._templates.get(template_id)
         if template is None:
             raise TemplateNotFoundError(template_id)
         return template
 
     def slide(self, template_id: str, slide_id: str) -> Slide:
-        """Build the sample slide of a template."""
         slide = self.preview(template_id, DEFAULT_THEME).slides[0]
         return slide.model_copy(update={"id": slide_id})
 
     def preview(self, template_id: str, theme: ThemeName) -> Deck:
-        """Return a deck that holds only the sample slide, in ``theme``."""
         spec = self.get(template_id).spec
         deck = build_deck(DeckSpec.model_validate({"theme": theme, "slides": [spec]}))
         return deck.with_slides(deck.slides)

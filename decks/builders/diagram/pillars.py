@@ -1,5 +1,3 @@
-"""Pillar slides: supporting pillars under a roof."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import bullets, mid_text, title_el
 from decks.design import CONTENT_TOP, CONTENT_W, MARGIN, RULE, SPACE, TYPE, W
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Polygon, Shape, Text
 
 
 class PillarsBuilder(BaseBuilder[PillarsSlide]):
-    """Render a roof supported by pillars, with an optional foundation."""
-
     TYPE = "pillars"
     DESCRIPTION = (
         "Use this slide for a strategy house: an overarching roof on pillars. You can also add a "

@@ -1,5 +1,3 @@
-"""Timeline slides: milestones along a horizontal line."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import icon_badge, mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, RADIUS, TYPE
@@ -11,8 +9,6 @@ CARD_Y = 310
 
 
 class TimelineBuilder(BaseBuilder[TimelineSlide]):
-    """Render milestones on a timeline with a today marker."""
-
     TYPE = "timeline"
     DESCRIPTION = (
         "Use this slide for dated milestones in order. You can also mark the current milestone and "

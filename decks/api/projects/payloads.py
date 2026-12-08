@@ -49,7 +49,6 @@ class ProjectResponse(BaseModel):
 
     @classmethod
     def from_summary(cls, summary: ProjectSummary) -> Self:
-        """Build the response from a domain summary."""
         project_id = summary.info.id
         return cls(
             id=project_id,

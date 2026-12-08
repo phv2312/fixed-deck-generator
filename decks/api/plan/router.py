@@ -18,7 +18,6 @@ router = APIRouter()
     responses=PlanResponses.READ,
 )
 async def read_plan(project_id: ProjectId, plans: PlanServiceDep) -> PlanResponse:
-    """Return the plan of a project."""
     return PlanResponse.from_snapshot(await plans.get(project_id))
 
 
@@ -31,5 +30,4 @@ async def read_plan(project_id: ProjectId, plans: PlanServiceDep) -> PlanRespons
     dependencies=[ProjectLock],
 )
 async def approve_plan(project_id: ProjectId, plans: PlanServiceDep) -> PlanResponse:
-    """Approve the plan of a project."""
     return PlanResponse.from_snapshot(await plans.approve(project_id))

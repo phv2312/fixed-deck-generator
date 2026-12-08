@@ -1,5 +1,3 @@
-"""Venn slides: two or three overlapping circles."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -10,7 +8,6 @@ from decks.models.elements import Element, Polygon, Shape, Text
 
 
 def lens(c1: tuple[float, float], c2: tuple[float, float], r: float) -> list[tuple[float, float]]:
-    """Return the outline of the lens shared by two circles."""
     (x1, y1), (x2, y2) = c1, c2
     d = math.hypot(x2 - x1, y2 - y1)
     alpha = math.acos(min(1, d / (2 * r)))
@@ -26,8 +23,6 @@ def lens(c1: tuple[float, float], c2: tuple[float, float], r: float) -> list[tup
 
 
 class VennBuilder(BaseBuilder[VennSlide]):
-    """Render a two- or three-circle Venn diagram with an overlap label."""
-
     TYPE = "venn"
     DESCRIPTION = (
         "Use this slide to show the overlap between two or three sets. Each circle has an item "

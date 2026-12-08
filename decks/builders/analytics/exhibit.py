@@ -1,5 +1,3 @@
-"""Exhibit slides: a chart with an optional takeaway and note card."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.charts import ChartRenderer
 from decks.builders.common import bullets, mid_text, title_el
@@ -9,8 +7,6 @@ from decks.models.elements import Element, Line, Shape, Text
 
 
 class ExhibitBuilder(BaseBuilder[ExhibitSlide]):
-    """Render a chart exhibit with optional takeaway and so-what card."""
-
     TYPE = "exhibit"
     DESCRIPTION = (
         "Use this slide for a chart-led slide. It supports column, stacked, bar, hstacked, bar100, "

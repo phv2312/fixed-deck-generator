@@ -1,5 +1,3 @@
-"""Contact slides: people cards with contact details."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -24,8 +22,6 @@ from decks.text_metrics import TextMetrics
 
 
 class ContactBuilder(BaseBuilder[ContactSlide]):
-    """Render one to many contact cards."""
-
     TYPE = "contact"
     DESCRIPTION = (
         "Use this slide to close a deck with contact details. Each person has a role, an "
@@ -135,7 +131,6 @@ class ContactBuilder(BaseBuilder[ContactSlide]):
         return els
 
     def _team(self, spec: ContactSlide) -> list[Element]:
-        """Render a team grid with photos or initials."""
         n = len(spec.people)
         per = n if n <= 4 else math.ceil(n / 2)
         rows = math.ceil(n / per)

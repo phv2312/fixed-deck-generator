@@ -1,5 +1,3 @@
-"""Scorecard slides: KPI actuals, targets, trends and status."""
-
 from typing import Literal
 
 from decks.builders.base import BaseBuilder
@@ -10,8 +8,6 @@ from decks.models.elements import Element, Line, Shape
 
 
 class ScorecardBuilder(BaseBuilder[ScorecardSlide]):
-    """Render a KPI scorecard with trend glyphs and status colours."""
-
     TYPE = "scorecard"
     DESCRIPTION = (
         "Use this slide for a KPI scorecard. Each row shows the actual value, the target, the "

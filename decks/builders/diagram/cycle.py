@@ -1,5 +1,3 @@
-"""Cycle slides: stages arranged around a centre."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -12,8 +10,6 @@ CX, CY, R, NODE = 640, 405, 170, 36
 
 
 class CycleBuilder(BaseBuilder[CycleSlide]):
-    """Render a circular cycle of stages around a centre label."""
-
     TYPE = "cycle"
     DESCRIPTION = (
         "Use this slide for a repeating or circular process with 3 to 6 stages. You can highlight "

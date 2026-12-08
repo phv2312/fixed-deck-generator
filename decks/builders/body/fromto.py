@@ -1,5 +1,3 @@
-"""From/to slides: two aligned columns."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import icon_badge, mid_text, title_el
 from decks.design import CONTENT_TOP, MARGIN, RADIUS, RULE, TYPE
@@ -11,8 +9,6 @@ RX, RW = 700, 516
 
 
 class FromToBuilder(BaseBuilder[FromToSlide]):
-    """Render a before/after or from/to comparison in two columns."""
-
     TYPE = "fromto"
     DESCRIPTION = (
         "Use this slide to compare a current state with a future state side by side. Each row has "

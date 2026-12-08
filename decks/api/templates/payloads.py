@@ -38,7 +38,6 @@ class TemplateResponse(BaseModel):
 
     @classmethod
     def from_template(cls, template: SlideTemplate) -> Self:
-        """Build the response from a domain template."""
         return cls(
             id=template.id,
             kind=template.kind,

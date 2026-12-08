@@ -18,8 +18,6 @@ FIELD_URL: Final = "/api/v1/projects/4f1c9a2e/tool-calls/call_1/fields/{key}"
 
 
 class ChatExamples:
-    """Examples of the chat endpoints. A wrong example fails at import."""
-
     HISTORY: ClassVar[ChatHistoryResponse] = ChatHistoryResponse(
         messages=[
             ChatMessageResponse(

@@ -4,13 +4,10 @@ import structlog
 
 
 class LogSetup:
-    """Configure structlog and route the standard ``logging`` records through it."""
-
     def __init__(self, *, json_logs: bool) -> None:
         self._json_logs = json_logs
 
     def configure(self) -> None:
-        """Set up logging. Call it once, from the app factory."""
         shared = [
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,

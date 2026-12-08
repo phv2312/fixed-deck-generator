@@ -13,8 +13,6 @@ from decks.repos.exceptions import ProjectNotFoundError
 
 
 class PlanResponses:
-    """OpenAPI responses of the plan endpoints."""
-
     READ: ClassVar[Responses] = {
         HTTPStatus.OK: MultipleExamples(
             {"review": PlanExamples.READ, "asking": PlanExamples.ASKING},

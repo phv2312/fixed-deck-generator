@@ -7,7 +7,6 @@ from decks.api.plan.services import PlanService
 
 
 async def get_plan_service(container: ContainerDep) -> PlanService:
-    """Return the plan service of this request."""
     return PlanService(container.repositories, container.slide_catalog)
 
 

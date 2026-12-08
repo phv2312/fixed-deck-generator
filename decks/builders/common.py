@@ -29,15 +29,12 @@ mid_text = partial(Text, valign="middle")
 
 @dataclass(frozen=True)
 class TickRange:
-    """Round tick range of an axis: its two ends and the step between ticks."""
-
     lo: float
     hi: float
     step: float
 
 
 def nice_range(lo: float, hi: float, target_ticks: int = 5) -> TickRange:
-    """Return the round tick range that covers [lo, hi] with padding."""
     if hi == lo:  # single value: pad so the range is not degenerate
         pad = abs(lo) * 0.5 or 1
         lo, hi = lo - pad, hi + pad
@@ -58,7 +55,6 @@ DARK = {"primary", "ink", "accent"}
 
 
 def on(fill: str) -> str:
-    """Readable text color token for a given fill token."""
     return "bg" if fill in DARK else "text"
 
 
@@ -172,8 +168,6 @@ WORDS = {
 
 @dataclass(frozen=True)
 class StateMark:
-    """Colour and glyph that show a traffic-light state."""
-
     colour: str
     glyph: str
 

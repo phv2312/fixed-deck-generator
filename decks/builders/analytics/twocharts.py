@@ -1,5 +1,3 @@
-"""Two-chart slides: two charts side by side with headings."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.charts import ChartRenderer
 from decks.builders.common import mid_text, title_el
@@ -9,8 +7,6 @@ from decks.models.elements import Element, Line
 
 
 class TwoChartsBuilder(BaseBuilder[TwoChartsSlide]):
-    """Render two charts side by side, each with a heading and note."""
-
     TYPE = "twocharts"
     DESCRIPTION = (
         "Use this slide to place two charts side by side for comparison. Each chart has a heading "

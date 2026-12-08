@@ -9,7 +9,6 @@ MAX_KEY_BYTES: Final = 1024
 
 
 def check_key(key: str) -> str:
-    """Return ``key``. Raise ``InvalidObjectKeyError`` when it is not a valid key."""
     segments = key.split("/")
     if (
         len(key.encode()) > MAX_KEY_BYTES
@@ -21,7 +20,6 @@ def check_key(key: str) -> str:
 
 
 def check_prefix(prefix: str) -> str:
-    """Return ``prefix``. Raise ``InvalidObjectKeyError`` when it is not a valid prefix."""
     if prefix:
         check_key(prefix.removesuffix("/"))
     return prefix
@@ -52,7 +50,6 @@ class FileStorage(ABC):
         return await self._stat(check_key(key))
 
     async def exists(self, key: str) -> bool:
-        """Return ``True`` when ``key`` exists."""
         try:
             await self.stat(key)
         except ObjectNotFoundError:

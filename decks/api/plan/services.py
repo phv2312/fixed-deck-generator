@@ -10,23 +10,15 @@ from decks.repos import ProjectRepositories, Repos
 
 
 class PlanService:
-    """Read the plan of a project and approve it."""
-
     def __init__(self, repositories: ProjectRepositories, catalog: SlideCatalog) -> None:
         self._repositories = repositories
         self._catalog = catalog
 
     async def get(self, project_id: str) -> PlanSnapshot:
-        """Return the plan. A project without a plan gives an empty plan."""
         repos = await self._repositories.for_project(project_id)
         return await self._snapshot(repos)
 
     async def approve(self, project_id: str) -> PlanSnapshot:
-        """Approve the plan and return it.
-
-        Raise ``PlanLockedError`` after the interview, and ``PlanMissingError`` or
-        ``PlanIncompleteError`` for a plan that cannot be approved yet.
-        """
         repos = await self._repositories.for_project(project_id)
         phase = (await repos.project.load_state()).phase
         if phase not in INTERVIEW_PHASES:
@@ -35,7 +27,6 @@ class PlanService:
         return await self._snapshot(repos)
 
     async def _snapshot(self, repos: Repos) -> PlanSnapshot:
-        """Read the plan, the phase and the open question of a project."""
         plan, phase = await self._load(repos)
         interview = ProjectContext.create(repos, slide_catalog=self._catalog).interview
         transcript = ChatTranscript(await repos.chat.get_items())
@@ -48,5 +39,4 @@ class PlanService:
 
     @staticmethod
     async def _load(repos: Repos) -> tuple[Plan, Phase]:
-        """Read the plan and the phase from the files."""
         return (await repos.plan.load()) or Plan(), (await repos.project.load_state()).phase

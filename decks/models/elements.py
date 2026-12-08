@@ -67,7 +67,6 @@ class ImageSource(BaseModel):
 
     @classmethod
     def of_path(cls, path: str) -> "ImageSource | None":
-        """Return the visual source of ``path`` when it is the PNG of a project asset."""
         found = VISUAL_PATH.search(path)
         return cls(kind="visual", id=found.group(1)) if found else None
 
@@ -107,12 +106,10 @@ class Table(_Box):
 
     @property
     def columns(self) -> int:
-        """Return the number of columns, counted on the first row."""
         return len(self.rows[0]) if self.rows else 0
 
     @property
     def body_rows(self) -> int:
-        """Return the number of rows below the header."""
         return len(self.rows) - (1 if self.header and self.rows else 0)
 
     def with_row_inserted(self, index: int, cells: list[str]) -> "Table":
@@ -150,7 +147,6 @@ class Table(_Box):
         return self._revised(rows, highlight)
 
     def with_cell(self, row: int, col: int, text: str) -> "Table":
-        """Return a copy where the cell at ``row`` and ``col`` has ``text``."""
         if not 0 <= row < len(self.rows):
             raise TableRowIndexError(row, len(self.rows) - 1)
         if not 0 <= col < self.columns:
@@ -161,11 +157,9 @@ class Table(_Box):
 
     @property
     def _offset(self) -> int:
-        """Return the number of header rows above the body."""
         return 1 if self.header else 0
 
     def _revised(self, rows: list[list[str]], highlight_row: int | None) -> "Table":
-        """Return a validated copy with ``rows`` and ``highlight_row``."""
         data = {**self.model_dump(), "rows": rows, "highlight_row": highlight_row}
         return type(self).model_validate(data)
 

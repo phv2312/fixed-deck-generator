@@ -17,8 +17,6 @@ VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
 class RequestIdMiddleware:
-    """Read or create the request id, bind it for the logs, and return it in a header."""
-
     def __init__(self, app: ASGIApp) -> None:
         self._app = app
 
@@ -42,14 +40,11 @@ class RequestIdMiddleware:
 
     @staticmethod
     def _pick(scope: Scope) -> str:
-        """Return the id that the client sent when it is valid, else a new id."""
         sent = dict(scope["headers"]).get(REQUEST_ID_HEADER.lower().encode(), b"").decode("latin-1")
         return sent if VALID_REQUEST_ID.fullmatch(sent) else uuid4().hex
 
 
 class AccessLogMiddleware:
-    """Write one ``request_finished`` event for each request."""
-
     def __init__(self, app: ASGIApp) -> None:
         self._app = app
 
@@ -80,8 +75,6 @@ class AccessLogMiddleware:
 
 
 class Middlewares:
-    """Add the transport middlewares of the app."""
-
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
