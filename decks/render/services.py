@@ -6,7 +6,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateError
 from markupsafe import Markup
 
 from decks.builders import REGISTRY, build_deck
-from decks.models.slides import DeckSpec
+from decks.builders.deck_spec import DeckSpec
 from decks.models.theme import THEMES as PALETTES
 
 from .exceptions import GalleryTemplateError

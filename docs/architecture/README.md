@@ -39,7 +39,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 
 | Path | Role |
 |---|---|
-| `decks/models/` | Pydantic models. One file for each slide family, plus `elements.py`, `plan.py`, `build.py`, `theme.py`, `base.py` and `slides.py`. |
+| `decks/models/` | Shared Pydantic models: `elements.py`, `chart.py`, `plan.py`, `build.py`, `theme.py`, `base.py` and `slides.py`. The spec of each slide kind is in `decks/builders/<family>/<kind>/spec.py`. |
 | `decks/builders/` | One builder class for each slide kind, grouped by family. Also the registry. |
 | `decks/builders/charts/` | The shared chart renderer. |
 | `decks/render/` | HTML renderer and the review gallery. |

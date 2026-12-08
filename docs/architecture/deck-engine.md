@@ -4,7 +4,7 @@
 
 ## Models
 
-`decks/models/slides.py` defines `SlideSpec`. It is a union of all slide models. The `type` field is the discriminator. `DeckSpec` holds a theme and a list of `SlideSpec`.
+`decks/builders/deck_spec.py` defines `SlideSpec`. It is a union of all slide models. The `type` field is the discriminator. `DeckSpec` holds a theme and a list of `SlideSpec`.
 
 A builder turns a slide spec into a list of `Element` (`decks/models/elements.py`). An element is a `Text`, `Shape`, `Line`, `Polygon`, `Image`, `Table`, `Chart` or `Group`. Each element has fixed coordinates on a 1280 by 720 canvas. A `Chart` holds a box and a `ChartSpec` (`models/chart.py`), the same spec as the `exhibit` and `twocharts` slides use. A renderer draws it into its box with `ChartRenderer.draw` and renders the parts as one group with the id of the chart. The parts are not stored. A `bubble` chart is not an element: it is a slide kind. An `Image` made by the visual agent has `source = {kind: "visual", id}`. A `Slide` holds the elements. A `Deck` holds the slides and the theme.
 
@@ -34,7 +34,7 @@ A kind can have more than one look. A merged kind uses a field to choose the loo
 
 ## Template library
 
-`decks/builders/samples/` holds one sample slide for each kind, as `<kind>.json` or `<kind>.<variant>.json`. `TemplateLibrary` (`decks/builders/templates.py`) reads them, validates each spec with the `SPEC` of its builder, and builds the slide. It does not import the agent layer. See [../builder-authoring.md](../builder-authoring.md#sample-slide).
+The folder of each kind (`decks/builders/<family>/<kind>/`) holds its sample slide, as `sample.json` or `sample.<variant>.json`. The template id is `<kind>` or `<kind>.<variant>`. `TemplateLibrary` (`decks/builders/templates.py`) reads them, validates each spec with the `SPEC` of its builder, and builds the slide. It does not import the agent layer. See [../builder-authoring.md](../builder-authoring.md#sample-slide).
 
 ## Layout rules
 
@@ -72,4 +72,4 @@ To add a backend, for example PPTX, make a subclass of `DeckRenderer[T]` in its 
 
 ## Model errors
 
-Each model error is a dataclass in `decks/models/exceptions.py`. Each class has a `TEMPLATE` string and typed fields. `ModelError` derives from `ValueError`. Pydantic turns a `ValueError` raised in a validator into a `ValidationError`, so bad input still fails validation.
+Each model error is a dataclass. The errors of one slide family are in `decks/builders/<family>/exceptions.py`. The errors of the shared models are in `decks/models/exceptions.py`. Each class has a `TEMPLATE` string and typed fields. `ModelError` derives from `ValueError`. Pydantic turns a `ValueError` raised in a validator into a `ValidationError`, so bad input still fails validation.

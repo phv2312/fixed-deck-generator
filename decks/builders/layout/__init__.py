@@ -2,12 +2,12 @@
 
 from decks.builders.base import BaseBuilder
 
-from .agenda import AgendaBuilder
-from .chapter import ChapterBuilder
-from .contact import ContactBuilder
-from .content import ContentBuilder
-from .statement import StatementBuilder
-from .title import TitleBuilder
+from .agenda.builder import AgendaBuilder
+from .chapter.builder import ChapterBuilder
+from .contact.builder import ContactBuilder
+from .content.builder import ContentBuilder
+from .statement.builder import StatementBuilder
+from .title.builder import TitleBuilder
 
 FAMILY = "layout"
 BUILDERS: list[type[BaseBuilder]] = [

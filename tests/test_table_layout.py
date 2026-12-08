@@ -2,8 +2,8 @@ import pytest
 
 from decks.agents.deck.services.fitter import LayoutFitter
 from decks.agents.services.checker import DeckChecker
-from decks.builders.body.table import TableBuilder
-from decks.models.body import TableSlide
+from decks.builders.body.table.builder import TableBuilder
+from decks.builders.body.table.spec import TableSlide
 from decks.models.elements import Table, Text
 from decks.models.exceptions import TableHighlightRangeError, TableListLengthError
 from decks.models.slides import Slide

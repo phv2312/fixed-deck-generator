@@ -2,11 +2,11 @@
 
 from decks.builders.base import BaseBuilder
 
-from .discussion import DiscussionBuilder
-from .gantt import GanttBuilder
-from .steps import StepsBuilder
-from .timeline import TimelineBuilder
-from .tracker import TrackerBuilder
+from .discussion.builder import DiscussionBuilder
+from .gantt.builder import GanttBuilder
+from .steps.builder import StepsBuilder
+from .timeline.builder import TimelineBuilder
+from .tracker.builder import TrackerBuilder
 
 FAMILY = "programme"
 BUILDERS: list[type[BaseBuilder]] = [

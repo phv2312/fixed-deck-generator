@@ -57,7 +57,7 @@ A project id in a path matches `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`. This keeps an i
 
 ## Template library
 
-The library does not depend on a project. It reads the samples in `decks/builders/samples/` through `TemplateLibrary`.
+The library does not depend on a project. It reads the `sample*.json` files of the slide kinds in `decks/builders/` through `TemplateLibrary`.
 
 | Method and path | Result |
 |---|---|
