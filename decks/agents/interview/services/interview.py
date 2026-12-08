@@ -3,6 +3,7 @@ from typing import get_args
 from decks.agents.catalog import SlideCatalog
 from decks.agents.events import EventSink
 from decks.agents.exceptions import (
+    InvalidSlideCountError,
     InvalidThemeError,
     MetaLengthMismatchError,
     NoSlidesError,
@@ -16,7 +17,6 @@ from decks.agents.interview.models import CheckIssue, PlanCheck, PlanSlideChange
 from decks.agents.interview.services.variety import VarietyPolicy
 from decks.agents.models import PlanUpdated, VarietyViolation
 from decks.models.plan import (
-    REQUIRED_META,
     ContentBlock,
     Plan,
     SlideDraft,
@@ -62,7 +62,7 @@ class InterviewService:
         return PlanView.of(plan, self.variety(plan), self.next_action(plan))
 
     def next_action(self, plan: Plan) -> str:
-        gaps = [key for key in REQUIRED_META if not plan.meta.get(key)]
+        gaps = plan.meta_gaps
         if gaps:
             return (
                 f"Ask the user with ask_user_question, or pick a default, then call set_meta "
@@ -118,18 +118,26 @@ class InterviewService:
         return await self._commit(plan)
 
     def _with_meta(self, plan: Plan, key: str, value: str) -> Plan:
-        if key != "theme":
-            return plan.model_copy(update={"meta": {**plan.meta, key: value}})
-        allowed = list(get_args(ThemeName))
-        if value not in allowed:
-            raise InvalidThemeError(value, allowed)
-        return plan.model_copy(update={"theme": value})
+        if key == "theme":
+            allowed = list(get_args(ThemeName))
+            if value not in allowed:
+                raise InvalidThemeError(value, allowed)
+            return plan.model_copy(update={"theme": value})
+        if key == "slide_count" and not (value.isdecimal() and int(value) > 0):
+            raise InvalidSlideCountError(value)
+        return plan.model_copy(update={"meta": {**plan.meta, key: value}})
 
     async def remove_meta(self, key: str) -> Plan:
         plan = await self.read()
-        return await self._commit(
-            plan.model_copy(update={"meta": {k: v for k, v in plan.meta.items() if k != key}})
-        )
+
+        if key == "theme":
+            edit = plan.model_copy(update={"theme": None})
+        else:
+            edit = plan.model_copy(
+                update={"meta": {k: v for k, v in plan.meta.items() if k != key}}
+            )
+
+        return await self._commit(edit)
 
     async def add_slide(
         self,
@@ -147,7 +155,8 @@ class InterviewService:
         """
         plan = await self.read()
         self._check_kind(kind)
-        self._require_meta(plan)
+        if not keep_phase:  # a built deck can predate a required fact
+            self._require_meta(plan)
         draft = SlideDraft(
             id=plan.next_slide_id, kind=kind, purpose=purpose, title=title, content=content
         )
@@ -222,7 +231,7 @@ class InterviewService:
         return approved
 
     def _require_meta(self, plan: Plan) -> None:
-        gaps = [key for key in REQUIRED_META if not plan.meta.get(key)]
+        gaps = plan.meta_gaps
         if gaps:
             raise PlanMetaMissingError(gaps)
 

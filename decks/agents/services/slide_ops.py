@@ -85,7 +85,7 @@ class SlideOps:
         state = await self._repos.project.load_state()
         if state.phase != "generated":
             raise DeckNotReadyError(state.phase)
-        return await self._revisions.load()
+        return await self._repos.deck.get()
 
     @asynccontextmanager
     async def _restoring(self, deck: Deck) -> AsyncGenerator[None]:

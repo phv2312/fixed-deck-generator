@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from decks.models.build import Phase
 from decks.models.theme import DEFAULT_THEME, ThemeName
 
-REQUIRED_META = ("audience",)
+REQUIRED_META = ("audience", "slide_count", "theme")
 
 
 class ContentItem(BaseModel):
@@ -79,13 +79,23 @@ class Plan(BaseModel):
 
     revision: int = 0
     approved: bool = False
-    theme: ThemeName = DEFAULT_THEME
+    theme: ThemeName | None = None
     meta: dict[str, str] = Field(default_factory=dict)
     slides: list[SlideDraft] = Field(default_factory=list)
 
     @property
+    def effective_theme(self) -> ThemeName:
+        return self.theme or DEFAULT_THEME
+
+    @property
+    def meta_gaps(self) -> list[str]:
+        """Required facts that are not set. The theme is a field, not a ``meta`` entry."""
+        values = {**self.meta, "theme": self.theme}
+        return [key for key in REQUIRED_META if not values.get(key)]
+
+    @property
     def missing(self) -> list[str]:
-        gaps = [key for key in REQUIRED_META if not self.meta.get(key)]
+        gaps = self.meta_gaps
         if not self.slides:
             gaps.append("slides")
         return gaps

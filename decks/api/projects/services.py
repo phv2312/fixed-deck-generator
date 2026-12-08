@@ -41,7 +41,7 @@ class ProjectService:
         return await self._summary(await self._repositories.for_project(project_id))
 
     async def _summary(self, repos: Repos) -> ProjectSummary:
-        deck = await repos.deck.load()
+        deck = await repos.deck.find()
         info = await repos.project.load_info()
         if not info.name:
             plan = await repos.plan.load()

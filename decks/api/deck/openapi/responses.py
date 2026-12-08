@@ -2,7 +2,6 @@ from http import HTTPStatus
 from typing import ClassVar
 
 from decks.agents.exceptions import (
-    DeckMissingError,
     DeckNotReadyError,
     ElementEditFailedError,
     ElementNotEditableError,
@@ -19,7 +18,7 @@ from decks.api.deck.exceptions import (
 from decks.api.deck.openapi.examples import DeckExamples
 from decks.api.openapi import ErrorResponse, ExampleResponse, Responses
 from decks.builders.exceptions import TemplateNotFoundError
-from decks.repos.exceptions import ProjectNotFoundError
+from decks.repos.exceptions import DeckMissingError, ProjectNotFoundError
 
 NOT_FOUND = ErrorResponse(
     ProjectNotFoundError, DeckMissingError, SlideIndexNotFoundError, ElementIdNotFoundError

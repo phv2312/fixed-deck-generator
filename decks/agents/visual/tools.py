@@ -40,7 +40,7 @@ def make_save_tool(kind: VisualKind) -> FunctionTool:
         Pass a short `alt` text that says what the picture shows.
         """
         plan = await ctx.context.repos.plan.load()
-        theme = plan.theme if plan is not None else DEFAULT_THEME
+        theme = plan.effective_theme if plan is not None else DEFAULT_THEME
         return (await ctx.context.visuals.save(kind, alt, svg, theme)).model_dump_json()
 
     return save_visual

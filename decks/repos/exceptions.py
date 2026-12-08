@@ -20,3 +20,9 @@ class ProjectNotFoundError(RepositoryError):
 class ArtifactCorruptError(RepositoryError):
     TEMPLATE = "artifact {path} is not valid JSON for its model"
     path: str
+
+
+@dataclass(eq=False)
+class DeckMissingError(RepositoryError):
+    TEMPLATE = "the project has no deck yet"
+    STATUS_CODE = HTTPStatus.NOT_FOUND

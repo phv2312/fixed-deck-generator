@@ -22,7 +22,6 @@ class BuildState(BaseModel):
 
     phase: Phase = "draft"
     plan_revision: int = 0
-    deck_revision: int | None = None
     built: dict[str, BuiltSlide] = Field(default_factory=dict)
     repairs_remaining: int = MAX_REPAIRS
 

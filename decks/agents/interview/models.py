@@ -44,7 +44,7 @@ class PlanView(BaseModel):
     """Plan summary for the model: one line per meta key and per slide."""
 
     revision: int
-    theme: str
+    theme: str | None
     meta: list[str]
     slides: list[str]
     missing: list[str]
@@ -70,7 +70,7 @@ class PlanMetaView(BaseModel):
     """Meta keys of the plan after a meta change."""
 
     meta: list[str]
-    theme: str
+    theme: str | None
     missing: list[str]
     phase: Phase
     next_action: str

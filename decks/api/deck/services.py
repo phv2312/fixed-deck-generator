@@ -177,17 +177,16 @@ class DeckService:
     ) -> OpsResult:
         ops = await self._slide_ops(repos, base_revision)
         result = await ops.remove(slide_id)
-        await self._prune_pictures(repos, await DeckRevisions(repos).load())
+        await self._prune_pictures(repos, await repos.deck.get())
         return result
 
     async def _slide_ops(self, repos: Repos, base_revision: int | None) -> SlideOps:
-        revisions = DeckRevisions(repos)
         if base_revision is not None:
-            await self._current(revisions, base_revision)
+            await self._current(repos, base_revision)
         visuals = VisualService(repos.assets)
         variety = VarietyPolicy(self._catalog, visuals_available=visuals.available)
         interview = InterviewService(repos, EventSink(), self._catalog, variety=variety)
-        return SlideOps(repos, interview, revisions, self._templates)
+        return SlideOps(repos, interview, DeckRevisions(repos.deck, repos.project), self._templates)
 
     async def _edit(
         self,
@@ -206,10 +205,11 @@ class DeckService:
         base_revision: int | None,
         change: Callable[[Slide], tuple[Slide, str | None]],
     ) -> EditResult:
-        revisions = DeckRevisions(repos)
-        deck = await self._current(revisions, base_revision)
+        deck = await self._current(repos, base_revision)
         updated, element_id = change(self._slide(repos, deck, index))
-        revision = await revisions.commit(deck.with_slide(index, updated), edited=updated.id)
+        revision = await DeckRevisions(repos.deck, repos.project).commit(
+            deck.with_slide(index, updated), edited=updated.id
+        )
         return await self._result(repos, revision, updated, element_id)
 
     async def _ai_edit(
@@ -220,14 +220,14 @@ class DeckService:
         instruction: str,
         base_revision: int | None,
     ) -> EditResult:
-        revisions = DeckRevisions(repos)
-        deck = await self._current(revisions, base_revision)
+        deck = await self._current(repos, base_revision)
         slide = self._slide(repos, deck, index)
         self._require(slide, index, element_id)
+        revisions = DeckRevisions(repos.deck, repos.project)
         snapshot = await revisions.snapshot(deck)
         try:
             await self._element_ai.edit(repos, slide.id, element_id, instruction)
-            return await self._finish_ai_edit(repos, revisions, index, element_id)
+            return await self._finish_ai_edit(repos, index, element_id)
         except BaseException:
             await revisions.restore(snapshot)
             await self._prune_pictures(repos, deck)
@@ -236,11 +236,10 @@ class DeckService:
     async def _finish_ai_edit(
         self,
         repos: Repos,
-        revisions: DeckRevisions,
         index: int,
         element_id: str,
     ) -> EditResult:
-        deck = await revisions.load()
+        deck = await repos.deck.get()
         await self._prune_pictures(repos, deck)
         return await self._result(repos, deck.revision, deck.slides[index], element_id)
 
@@ -266,8 +265,8 @@ class DeckService:
             issues=await DeckEditor(repos, DeckChecker()).check_slide(slide),
         )
 
-    async def _current(self, revisions: DeckRevisions, base_revision: int | None) -> Deck:
-        deck = await revisions.load()
+    async def _current(self, repos: Repos, base_revision: int | None) -> Deck:
+        deck = await repos.deck.get()
         if base_revision is not None and base_revision != deck.revision:
             raise StaleDeckRevisionError(base_revision, deck.revision)
         return deck
@@ -278,8 +277,7 @@ class DeckService:
         return deck.slides[index]
 
     async def _info(self, repos: Repos) -> DeckInfo:
-        revisions = DeckRevisions(repos)
-        deck = await revisions.load()
+        deck = await repos.deck.get()
         plan = await repos.plan.load()
         digest = SlideDigest(deck)
         slides = []
@@ -296,7 +294,7 @@ class DeckService:
         )
 
     async def _slide_html(self, repos: Repos, index: int, known_revision: str | None) -> SlideHtml:
-        deck = await DeckRevisions(repos).load()
+        deck = await repos.deck.get()
         revision = SlideDigest(deck).of(self._slide(repos, deck, index))
         if revision == known_revision:
             return SlideHtml(revision=revision, html=None)

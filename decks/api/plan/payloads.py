@@ -56,7 +56,7 @@ class PlanResponse(BaseModel):
             revision=plan.revision,
             approved=plan.approved,
             can_approve=snapshot.can_approve,
-            theme=plan.theme,
+            theme=plan.effective_theme,
             meta=plan.meta,
             slides=[PlanSlideResponse.from_draft(d) for d in plan.slides],
             missing=plan.missing,

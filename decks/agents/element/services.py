@@ -188,6 +188,6 @@ class ElementAiEditor:
             visuals=self._visuals(repos),
             slide_id=slide_id,
             element_id=element.id,
-            theme=plan.theme if plan is not None else DEFAULT_THEME,
+            theme=plan.effective_theme if plan is not None else DEFAULT_THEME,
             parent_visual=source.id if source is not None else None,
         )
