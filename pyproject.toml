@@ -107,7 +107,6 @@ source_modules = [
     "decks.repos",
     "decks.api.projects.services",
     "decks.api.projects.models",
-    "decks.api.projects.exceptions",
     "decks.api.chat.services",
     "decks.api.chat.models",
     "decks.api.chat.exceptions",

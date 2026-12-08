@@ -18,4 +18,3 @@ WRONG_RATIO = GOOD.replace('viewBox="0 0 1152 440"', 'viewBox="0 0 100 100"')
 NO_VIEWBOX = GOOD.replace(' viewBox="0 0 1152 440"', "")
 NOT_XML = "<svg viewBox='0 0 1152 440'><rect></svg>"
 EMPTY = '<svg viewBox="0 0 1152 440" xmlns="http://www.w3.org/2000/svg"><defs/></svg>'
-CLIPPED = GOOD.replace('x="200" y="350"', 'x="1140" y="350"')
