@@ -8,8 +8,6 @@ from decks.repos.exceptions import ProjectNotFoundError
 
 
 class ProjectResponses:
-    """OpenAPI responses of the project endpoints."""
-
     LIST: ClassVar[Responses] = {
         HTTPStatus.OK: ExampleResponse(ProjectExamples.LIST).to_openapi(),
     }

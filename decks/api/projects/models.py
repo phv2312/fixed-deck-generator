@@ -15,5 +15,4 @@ class ProjectSummary(BaseModel):
 
     @property
     def has_deck(self) -> bool:
-        """Whether the project has a built deck with at least one slide."""
         return self.slide_count > 0

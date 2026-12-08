@@ -1,0 +1,22 @@
+{
+  "title": "Decision",
+  "description": "Ask for a decision with a recommendation and reasons.",
+  "spec": {
+    "type": "decision",
+    "title": "Decision requested",
+    "question": "Do we start the new platform this year?",
+    "recommendation": "Yes, approve the budget for phase 1",
+    "reasons": [
+      "The current system loses support",
+      "Costs fall within three years",
+      "The team is available"
+    ],
+    "figures": [
+      {
+        "figure": "-20 %",
+        "label": "running cost"
+      }
+    ],
+    "otherwise": "We keep running software without support"
+  }
+}

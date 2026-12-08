@@ -1,0 +1,49 @@
+{
+  "title": "Swimlanes",
+  "description": "Show a process across roles.",
+  "spec": {
+    "type": "swimlanes",
+    "title": "Request handling across roles",
+    "lanes": [
+      "Customer",
+      "Service",
+      "Finance"
+    ],
+    "steps": [
+      {
+        "lane": "Customer",
+        "label": "Send request",
+        "col": 0
+      },
+      {
+        "lane": "Service",
+        "label": "Check data",
+        "col": 1
+      },
+      {
+        "lane": "Finance",
+        "label": "Pay",
+        "col": 2
+      },
+      {
+        "lane": "Customer",
+        "label": "Confirm",
+        "col": 3
+      }
+    ],
+    "links": [
+      {
+        "from": 0,
+        "to": 1
+      },
+      {
+        "from": 1,
+        "to": 2
+      },
+      {
+        "from": 2,
+        "to": 3
+      }
+    ]
+  }
+}

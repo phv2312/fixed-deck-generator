@@ -1,5 +1,3 @@
-"""Swimlane slides: steps placed in lanes and columns with links."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import CONTENT_TOP, CONTENT_W, MARGIN, RADIUS, RULE, TYPE, W
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Shape
 
 
 class SwimlanesBuilder(BaseBuilder[SwimlanesSlide]):
-    """Render a swimlane diagram of steps and links."""
-
     TYPE = "swimlanes"
     DESCRIPTION = (
         "Use this slide for cross-functional processes with lanes and numbered columns. The slide "

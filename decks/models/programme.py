@@ -1,5 +1,3 @@
-"""family=programme: plans, timelines and project status."""
-
 from typing import Literal, Self
 
 from pydantic import (

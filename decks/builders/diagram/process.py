@@ -1,5 +1,3 @@
-"""Process slides: a process in a few steps."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import bullets, icon_badge, mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, TYPE
@@ -10,8 +8,6 @@ TIP = 34
 
 
 class ProcessBuilder(BaseBuilder[ProcessSlide]):
-    """Render a chevron-style process with steps and bullet details."""
-
     TYPE = "process"
     DESCRIPTION = (
         "Use this slide for a sequence of 3 to 6 process steps or project phases. Each step has a "

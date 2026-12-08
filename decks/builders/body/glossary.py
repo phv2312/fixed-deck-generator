@@ -1,5 +1,3 @@
-"""Glossary slides: term and definition pairs in two columns."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import BODY_TOP, CONTENT_W, MARGIN, RULE, TYPE
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Text
 
 
 class GlossaryBuilder(BaseBuilder[GlossarySlide]):
-    """Render a two-column glossary of terms and definitions."""
-
     TYPE = "glossary"
     DESCRIPTION = (
         "Use this slide to define terms or acronyms. The slide shows two columns of term and "

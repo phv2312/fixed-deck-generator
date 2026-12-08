@@ -1,0 +1,32 @@
+{
+  "title": "Panels",
+  "description": "Compare a few topics in columns.",
+  "spec": {
+    "type": "panels",
+    "title": "Three levers improve the result",
+    "panels": [
+      {
+        "head": "Process",
+        "items": [
+          "Fewer steps",
+          "Clear rules"
+        ]
+      },
+      {
+        "head": "Technology",
+        "items": [
+          "One platform",
+          "Automation"
+        ]
+      },
+      {
+        "head": "People",
+        "items": [
+          "Training",
+          "New roles"
+        ]
+      }
+    ],
+    "highlight": 0
+  }
+}

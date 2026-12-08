@@ -20,7 +20,6 @@ class PlanSlideResponse(BaseModel):
 
     @classmethod
     def from_draft(cls, draft: SlideDraft) -> Self:
-        """Build the response from a slide draft."""
         return cls(
             id=draft.id,
             kind=draft.kind,
@@ -51,7 +50,6 @@ class PlanResponse(BaseModel):
 
     @classmethod
     def from_snapshot(cls, snapshot: PlanSnapshot) -> Self:
-        """Build the response from a plan snapshot."""
         plan, question = snapshot.plan, snapshot.pending_question
         return cls(
             phase=snapshot.phase,

@@ -14,12 +14,10 @@ WriteChat = Callable[[str, list[dict[str, object]]], Awaitable[None]]
 
 
 async def create(client: AsyncClient) -> str:
-    """Create a project through the API and return its id."""
     return (await client.post("/api/v1/projects", json={"name": "Demo"})).json()["id"]
 
 
 async def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase) -> None:
-    """Write a plan and a phase into the project folder."""
     repos = await app.state.container.repositories.for_project(project_id)
     await repos.plan.save(plan)
     await repos.project.save_state(
@@ -28,7 +26,6 @@ async def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase) -> 
 
 
 def complete_plan() -> Plan:
-    """A plan with the audience and one slide."""
     slide = SlideDraft(
         id="p1",
         kind="title",
@@ -40,7 +37,6 @@ def complete_plan() -> Plan:
 
 
 async def test_plan_of_a_new_project_is_empty(client: AsyncClient) -> None:
-    """Test that a project without a plan gives an empty plan that lacks audience and slides."""
     project = await create(client)
     body = (await client.get(f"/api/v1/projects/{project}/plan")).json()
     assert body["phase"] == "draft"
@@ -50,7 +46,6 @@ async def test_plan_of_a_new_project_is_empty(client: AsyncClient) -> None:
 
 
 async def test_plan_has_meta_and_slides_with_key_info(client: AsyncClient, app: FastAPI) -> None:
-    """Test that the plan shows the meta and each slide with kind, title, summary and points."""
     project = await create(client)
     await save_plan(app, project, complete_plan(), "review")
     body = (await client.get(f"/api/v1/projects/{project}/plan")).json()
@@ -73,7 +68,6 @@ async def test_plan_has_meta_and_slides_with_key_info(client: AsyncClient, app: 
 async def test_plan_shows_the_pending_question(
     client: AsyncClient, app: FastAPI, write_chat: WriteChat
 ) -> None:
-    """Test that an unanswered question shows while the interview runs, and not after it."""
     project = await create(client)
     await write_chat(
         project,
@@ -91,7 +85,6 @@ async def test_plan_shows_the_pending_question(
 
 
 async def test_approve_moves_the_project_to_approved(client: AsyncClient, app: FastAPI) -> None:
-    """Test that approving a complete plan approves it and sets the phase."""
     project = await create(client)
     await save_plan(app, project, complete_plan(), "review")
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
@@ -102,14 +95,12 @@ async def test_approve_moves_the_project_to_approved(client: AsyncClient, app: F
 
 
 async def test_approve_without_a_plan_is_409(client: AsyncClient) -> None:
-    """Test that a project without a plan cannot be approved."""
     project = await create(client)
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
     assert (response.status_code, response.json()["code"]) == (409, "PlanMissingError")
 
 
 async def test_approve_an_incomplete_plan_is_409(client: AsyncClient, app: FastAPI) -> None:
-    """Test that a plan without slides cannot be approved."""
     project = await create(client)
     await save_plan(app, project, Plan(meta={"audience": "Sales"}), "interviewing")
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
@@ -117,7 +108,6 @@ async def test_approve_an_incomplete_plan_is_409(client: AsyncClient, app: FastA
 
 
 async def test_approve_after_the_interview_is_409(client: AsyncClient, app: FastAPI) -> None:
-    """Test that a plan in use cannot be approved again, so the phase is not reset."""
     project = await create(client)
     await save_plan(app, project, complete_plan(), "generated")
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
@@ -126,7 +116,6 @@ async def test_approve_after_the_interview_is_409(client: AsyncClient, app: Fast
 
 
 async def test_unknown_project_is_404(client: AsyncClient) -> None:
-    """Test that both plan endpoints give ``ProjectNotFoundError``."""
     assert (await client.get("/api/v1/projects/missing/plan")).json()[
         "code"
     ] == "ProjectNotFoundError"
@@ -135,7 +124,6 @@ async def test_unknown_project_is_404(client: AsyncClient) -> None:
 
 
 def test_every_route_is_documented() -> None:
-    """Test that each plan route has a summary, its own description, and responses."""
     for route in plan_router.router.routes:
         assert isinstance(route, APIRoute)
         docstring = inspect.cleandoc(route.endpoint.__doc__ or "")

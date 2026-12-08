@@ -1,5 +1,3 @@
-"""family=diagram: parameters of process and concept diagram slides."""
-
 from typing import Literal, Self
 
 from pydantic import (

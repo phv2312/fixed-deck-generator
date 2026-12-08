@@ -65,18 +65,24 @@ frontend commands.
 
 ## The workspace
 
-- **Decks.** The start page lists your decks. **New deck** creates a deck at once. You do not
-  type a name. A deck without a name takes the title of the first slide of its plan.
-- **Project page.** The chat sits in a side column. The column shows the way back, the deck name,
-  and the state. Fold the column into a narrow rail to give the slides more room. **Ask AI** in
-  the bottom bar opens it again.
-- **Deck editor.** Click an element on a slide to edit it. A short dark toolbar floats over the
-  element. It has the text size (a named list), bold, italic, underline, align, color, and a
-  **More** menu for order, duplicate, and delete. Drag the handles to move or resize. Double-click
-  text to change the words. For a table, **Edit cells** opens a dialog. It changes the cell text,
-  inserts or removes a row or a column at any place, and edits the note under the table.
-- **Bottom bar.** Add text, an image, a table, a shape, or a chart. Every edit
-  saves at once. The assistant locks the editor while it works on the deck.
+| Area | Element or action | Description |
+|---|---|---|
+| **Decks** | Start page | Lists your decks. |
+| | **New deck** | Creates a deck at once. You do not type a name. |
+| | Deck name | A deck without a name takes the title of the first slide of its plan. |
+| **Project page** | Chat column | The chat sits in a side column. The column shows the way back, the deck name, and the state. |
+| | Fold the column | Folds it into a narrow rail to give the slides more room. |
+| | **Ask AI** | In the bottom bar. Opens the column again. |
+| **Deck editor** | Click an element | Edits the element on the slide. A short dark toolbar floats over it. |
+| | Floating toolbar | Text size (a named list), bold, italic, underline, align, color, and a **More** menu for order, duplicate, and delete. |
+| | Drag the handles | Moves or resizes the element. |
+| | Double-click text | Changes the words. |
+| | **Edit cells** | For a table. Opens a dialog that changes the cell text, inserts or removes a row or a column at any place, and edits the note under the table. |
+| **Add and delete slides** | **Add slide** | Under the slide list, on the line between two thumbnails, or as **Add slide after** in the **⋯** menu of a thumbnail. Opens the template library. The new slide has placeholder content. |
+| | **Delete slide** | In the same **⋯** menu. You cannot undo it. |
+| **Bottom bar** | Add content | Adds text, an image, a table, a shape, or a chart. |
+| | Saving | Every edit saves at once. |
+| | Assistant lock | The assistant locks the editor while it works on the deck. |
 
 ## Documentation
 

@@ -18,7 +18,6 @@ SAVE_TOOL = "save_visual"
 def stop_when_saved(
     _: RunContextWrapper[ProjectContext], results: list[FunctionToolResult]
 ) -> ToolsToFinalOutputResult:
-    """End the visual agent only when ``save_visual`` saved the picture. Issues keep it going."""
     for result in results:
         if result.tool.name != SAVE_TOOL:
             continue
@@ -29,8 +28,6 @@ def stop_when_saved(
 
 
 def make_save_tool(kind: VisualKind) -> FunctionTool:
-    """Create the ``save_visual`` tool of a visual agent of ``kind``."""
-
     # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
     @function_tool(name_override=SAVE_TOOL, failure_error_function=tool_error)
     async def save_visual(

@@ -1,5 +1,3 @@
-"""Tools of the agents that edit one element. The context names the element: no tool takes an id."""
-
 from agents import FunctionToolResult, RunContextWrapper, ToolsToFinalOutputResult, function_tool
 from pydantic import BaseModel, Field
 
@@ -114,7 +112,6 @@ async def save_image(ctx: RunContextWrapper[ElementContext], svg: str, alt: str)
 def stop_when_saved(
     _: RunContextWrapper[ElementContext], results: list[FunctionToolResult]
 ) -> ToolsToFinalOutputResult:
-    """End the run when the tool that saves the element saved it. A failed call goes on."""
     for result in results:
         if result.tool.name == SET_CHART:
             saved = parse_output(result.output, ElementChange) is not None

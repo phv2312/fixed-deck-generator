@@ -1,0 +1,36 @@
+{
+  "title": "Table",
+  "description": "Compare options across several attributes.",
+  "spec": {
+    "type": "table",
+    "title": "Option B balances cost and risk",
+    "header": [
+      "Option",
+      "Cost",
+      "Launch",
+      "Risk"
+    ],
+    "rows": [
+      [
+        "Option A",
+        "3.8 m",
+        "Never",
+        "High"
+      ],
+      [
+        "Option B",
+        "2.4 m",
+        "Q2",
+        "Medium"
+      ],
+      [
+        "Option C",
+        "4.1 m",
+        "Q4",
+        "High"
+      ]
+    ],
+    "highlight_row": 1,
+    "note": "All figures are examples"
+  }
+}

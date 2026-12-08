@@ -51,7 +51,6 @@ class ToolFieldResponse(BaseModel):
 
     @classmethod
     def from_field(cls, field: ToolField, *, project_id: str, call_id: str) -> Self:
-        """Build the response and the URL of the full value."""
         return cls(
             key=field.key,
             size=field.size,
@@ -78,7 +77,6 @@ class ToolCallResponse(BaseModel):
 
     @classmethod
     def from_call(cls, call: ToolCall, *, project_id: str) -> Self:
-        """Build the response from a tool call."""
         return cls(
             id=call.id,
             name=call.name,
@@ -105,7 +103,6 @@ class ChatMessageResponse(BaseModel):
 
     @classmethod
     def from_message(cls, message: ChatMessage, *, project_id: str) -> Self:
-        """Build the response from a chat message."""
         question = message.question
         return cls(
             id=message.id,
@@ -129,7 +126,6 @@ class ChatHistoryResponse(BaseModel):
 
     @classmethod
     def from_transcript(cls, transcript: ChatTranscript, *, project_id: str) -> Self:
-        """Build the response from a transcript."""
         pending = transcript.pending_question
         return cls(
             messages=[
@@ -144,11 +140,6 @@ class ChatHistoryResponse(BaseModel):
 
 
 class ServerSentEvents:
-    """Encode the stream events of one chat turn as ``text/event-stream`` text.
-
-    Each event is one frame: ``event: <type>`` and ``data: <JSON of the event>``.
-    """
-
     def __init__(self, events: AsyncIterator[StreamEvent]) -> None:
         self._events = events
 

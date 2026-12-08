@@ -1,0 +1,26 @@
+{
+  "title": "Organisation chart",
+  "description": "Show who leads and who is in the team.",
+  "spec": {
+    "type": "org",
+    "title": "The project team",
+    "head": {
+      "name": "Alex Morgan",
+      "role": "Sponsor"
+    },
+    "members": [
+      {
+        "name": "Sam Lee",
+        "role": "Project lead"
+      },
+      {
+        "name": "Kim Park",
+        "role": "Business"
+      },
+      {
+        "name": "Jo Silva",
+        "role": "Technology"
+      }
+    ]
+  }
+}

@@ -35,17 +35,13 @@ class ErrorBody(BaseModel):
 
 
 class ErrorHandlers:
-    """Turn each exception into the error body of the API contract."""
-
     def install(self, app: FastAPI) -> None:
-        """Register the handlers on ``app``."""
         app.add_exception_handler(AppError, self._app_error)
         app.add_exception_handler(RequestValidationError, self._validation_error)
         app.add_exception_handler(StarletteHTTPException, self._http_error)
         app.add_exception_handler(Exception, self._unhandled)
 
     def _app_error(self, request: Request, exc: Exception) -> JSONResponse:
-        """Answer an ``AppError`` with its status and its class name as the code."""
         if not isinstance(exc, AppError):
             raise TypeError(type(exc).__name__)
         status = exc.STATUS_CODE
@@ -55,7 +51,6 @@ class ErrorHandlers:
         return self._respond(status, type(exc).__name__, str(exc))
 
     def _validation_error(self, request: Request, exc: Exception) -> JSONResponse:
-        """Answer a failed validation with 422 and the ``loc`` and ``msg`` of each problem."""
         if not isinstance(exc, RequestValidationError):
             raise TypeError(type(exc).__name__)
         details = [
@@ -66,7 +61,6 @@ class ErrorHandlers:
         )
 
     def _http_error(self, request: Request, exc: Exception) -> JSONResponse:
-        """Answer a Starlette ``HTTPException``, for example an unknown path or a bad method."""
         if not isinstance(exc, StarletteHTTPException):
             raise TypeError(type(exc).__name__)
         status = HTTPStatus(exc.status_code)
@@ -75,7 +69,6 @@ class ErrorHandlers:
         return self._respond(status, code, message)
 
     def _unhandled(self, request: Request, exc: Exception) -> JSONResponse:
-        """Answer any other exception with 500 and a generic message."""
         logger.error("request_failed", code="InternalServerError", exc_info=exc)
         return self._respond(
             HTTPStatus.INTERNAL_SERVER_ERROR, "InternalServerError", GENERIC_MESSAGE
@@ -85,6 +78,5 @@ class ErrorHandlers:
     def _respond(
         status: HTTPStatus, code: str, message: str, details: list[ErrorDetail] | None = None
     ) -> JSONResponse:
-        """Build the JSON response of one error."""
         body = ErrorBody(code=code, message=message, details=details)
         return JSONResponse(status_code=status, content=jsonable_encoder(body))

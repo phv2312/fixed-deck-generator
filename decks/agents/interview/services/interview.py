@@ -145,7 +145,12 @@ class InterviewService:
         title: str,
         kind: str | None,
         content: ContentBlock,
+        keep_phase: bool = False,
     ) -> PlanSlideChange:
+        """Add one slide after ``after_id``, or at the end.
+
+        ``keep_phase`` leaves the phase and the approval as they are, for an edit of a built deck.
+        """
         plan = await self.read()
         self._check_kind(kind)
         self._require_meta(plan)
@@ -157,7 +162,8 @@ class InterviewService:
         if after_id is not None:
             position = self._index(plan, after_id) + 1
         slides.insert(position, draft)
-        saved = await self._commit(plan.model_copy(update={"slides": slides}))
+        updated = plan.model_copy(update={"slides": slides})
+        saved = await self._commit(updated, keep_phase=keep_phase)
         return PlanSlideChange(plan=saved, draft=draft)
 
     async def add_slides(self, slides: list[SlideInput], *, after_id: str | None) -> Plan:
@@ -202,11 +208,12 @@ class InterviewService:
         saved = await self._commit(plan.model_copy(update={"slides": slides}))
         return PlanSlideChange(plan=saved, draft=changed)
 
-    async def remove_slide(self, slide_id: str) -> Plan:
+    async def remove_slide(self, slide_id: str, *, keep_phase: bool = False) -> Plan:
         plan = await self.read()
         self._index(plan, slide_id)
         slides = [s for s in plan.slides if s.id != slide_id]
-        return await self._commit(plan.model_copy(update={"slides": slides}))
+        updated = plan.model_copy(update={"slides": slides})
+        return await self._commit(updated, keep_phase=keep_phase)
 
     async def approve(self) -> Plan:
         plan = await self._repos.plan.load()
@@ -235,15 +242,16 @@ class InterviewService:
             raise SlideNotFoundError(slide_id)
         return index
 
-    async def _commit(self, plan: Plan) -> Plan:
-        saved = plan.model_copy(update={"revision": plan.revision + 1, "approved": False})
+    async def _commit(self, plan: Plan, *, keep_phase: bool = False) -> Plan:
+        approved = plan.approved and keep_phase
+        saved = plan.model_copy(update={"revision": plan.revision + 1, "approved": approved})
         await self._repos.plan.save(saved)
         state = await self._repos.project.load_state()
         await self._repos.project.save_state(
             state.model_copy(
                 update={
                     "plan_revision": saved.revision,
-                    "phase": saved.phase_after_edit(state.phase),
+                    "phase": state.phase if keep_phase else saved.phase_after_edit(state.phase),
                 }
             )
         )

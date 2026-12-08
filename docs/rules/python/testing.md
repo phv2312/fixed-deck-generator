@@ -10,7 +10,7 @@ Put all tests in `tests/`. Mirror the source layout: `tests/<feature>/test_servi
 
 ## Annotations
 
-Annotate all test functions and fixtures, and give each one a docstring.
+Annotate all test functions and fixtures. For docstrings, obey [docstrings.md](./docstrings.md).
 
 ## Parametrize
 

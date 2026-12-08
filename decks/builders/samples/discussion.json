@@ -1,0 +1,14 @@
+{
+  "title": "Discussion",
+  "description": "Open a discussion with a question.",
+  "spec": {
+    "type": "discussion",
+    "title": "Discussion",
+    "question": "What would make you trust the new process?",
+    "prompts": [
+      "Which step worries you most?",
+      "What must the pilot show?"
+    ],
+    "timebox": "15 min"
+  }
+}

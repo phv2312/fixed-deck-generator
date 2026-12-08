@@ -1,0 +1,33 @@
+{
+  "title": "Scorecard",
+  "description": "Report KPIs against their targets.",
+  "spec": {
+    "type": "scorecard",
+    "title": "Quarterly scorecard",
+    "kpis": [
+      {
+        "name": "Cycle time",
+        "actual": "38",
+        "target": "35",
+        "unit": "days",
+        "trend": "down",
+        "state": "At risk"
+      },
+      {
+        "name": "Automation rate",
+        "actual": "45",
+        "target": "40",
+        "unit": "%",
+        "trend": "up",
+        "state": "On track"
+      },
+      {
+        "name": "Satisfaction",
+        "actual": "4.4",
+        "target": "4.5",
+        "trend": "flat",
+        "state": "On track"
+      }
+    ]
+  }
+}

@@ -14,7 +14,6 @@ def _plan(*kinds: str | None) -> Plan:
 
 @pytest.fixture
 def policy() -> VarietyPolicy:
-    """Policy over the real catalog."""
     return VarietyPolicy(SlideCatalog())
 
 
@@ -26,7 +25,6 @@ def policy() -> VarietyPolicy:
     ],
 )
 def test_three_in_a_row_from_one_family(policy: VarietyPolicy, kinds: tuple[str, ...]) -> None:
-    """Three slides of one family in a row break the rule; the last one is named."""
     found = policy.violations(_plan(*kinds), complete=False)
     assert [v.slide_id for v in found] == ["p4"]
 
@@ -41,7 +39,6 @@ def test_three_in_a_row_from_one_family(policy: VarietyPolicy, kinds: tuple[str,
 def test_same_kind_twice_in_a_row(
     policy: VarietyPolicy, kinds: tuple[str, ...], slide_ids: list[str]
 ) -> None:
-    """A slide with the same kind as the slide before it breaks the rule."""
     found = policy.violations(_plan(*kinds), complete=False)
     assert [v.slide_id for v in found if "share a kind" in v.message] == slide_ids
 
@@ -54,7 +51,6 @@ def test_same_kind_twice_in_a_row(
     ],
 )
 def test_no_violation(policy: VarietyPolicy, kinds: tuple[str | None, ...]) -> None:
-    """Two in a row, or a slide without a kind, break no rule."""
     assert policy.violations(_plan(*kinds), complete=True) == []
 
 
@@ -70,13 +66,11 @@ def test_no_violation(policy: VarietyPolicy, kinds: tuple[str | None, ...]) -> N
 def test_first_and_last_slide(
     policy: VarietyPolicy, kinds: tuple[str, ...], slide_ids: list[str]
 ) -> None:
-    """A complete deck opens with title and closes with contact or statement."""
     found = policy.violations(_plan(*kinds), complete=True)
     assert [v.slide_id for v in found] == slide_ids
 
 
 def test_ends_are_not_checked_while_the_plan_grows(policy: VarietyPolicy) -> None:
-    """Without ``complete`` the first and last slide rules stay silent."""
     assert policy.violations(_plan("content", "table"), complete=False) == []
 
 
@@ -85,7 +79,6 @@ def _visual_ids(found: list) -> list[str]:
 
 
 def test_long_deck_without_visual_gets_advice(policy: VarietyPolicy) -> None:
-    """A deck of 6 slides with no picture kind and no image gets advice on the last slide."""
     kinds = ("title", "content", "swot", "raci", "content", "contact")
     assert _visual_ids(policy.violations(_plan(*kinds), complete=True)) == ["p6"]
 
@@ -99,12 +92,10 @@ def test_long_deck_without_visual_gets_advice(policy: VarietyPolicy) -> None:
     ],
 )
 def test_visual_slide_or_short_deck_is_fine(policy: VarietyPolicy, kinds: tuple[str, ...]) -> None:
-    """A picture or diagram kind, or a deck of fewer than 6 slides, gives no advice."""
     assert _visual_ids(policy.violations(_plan(*kinds), complete=True)) == []
 
 
 def test_image_counts_as_visual(policy: VarietyPolicy) -> None:
-    """A slide with content.image is a visual slide, whatever its kind."""
     kinds = ("title", "content", "swot", "raci", "content", "contact")
     plan = _plan(*kinds)
     slide = plan.slides[1]
@@ -116,14 +107,12 @@ def test_image_counts_as_visual(policy: VarietyPolicy) -> None:
 
 
 def test_visual_rule_off_without_chrome() -> None:
-    """When the visual tools are unavailable, the rule is silent."""
     policy = VarietyPolicy(SlideCatalog(), visuals_available=False)
     kinds = ("title", "content", "swot", "raci", "content", "contact")
     assert _visual_ids(policy.violations(_plan(*kinds), complete=True)) == []
 
 
 def test_visual_rule_waits_for_complete_plan(policy: VarietyPolicy) -> None:
-    """The rule needs the whole deck: not while the plan grows, and not with an unchosen kind."""
     kinds = ("title", "content", "swot", "raci", "content", "contact")
     assert _visual_ids(policy.violations(_plan(*kinds), complete=False)) == []
     unset = ("title", "content", "swot", None, "content", "contact")
@@ -140,7 +129,6 @@ def _with_image(plan: Plan, index: int, image: str | None) -> Plan:
 
 
 def test_kind_that_needs_an_image_without_one(policy: VarietyPolicy) -> None:
-    """A figure slide with no content.image is flagged at once, even while the plan grows."""
     plan = _plan("title", "figure", "content")
     found = policy.violations(plan, complete=False)
     assert [v.slide_id for v in found] == ["p2"]
@@ -148,13 +136,11 @@ def test_kind_that_needs_an_image_without_one(policy: VarietyPolicy) -> None:
 
 
 def test_image_present_or_text_kind_is_fine(policy: VarietyPolicy) -> None:
-    """A figure with an image, and a kind that needs no image, give no advice."""
     plan = _with_image(_plan("title", "figure", "content"), 1, "assets/v1.png")
     assert policy.violations(plan, complete=False) == []
 
 
 def test_missing_image_advice_without_chrome() -> None:
-    """Without the visual tools the advice says to choose another kind."""
     policy = VarietyPolicy(SlideCatalog(), visuals_available=False)
     found = policy.violations(_plan("title", "figure"), complete=False)
     assert "create_" not in found[0].message

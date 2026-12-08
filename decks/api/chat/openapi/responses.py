@@ -9,8 +9,6 @@ from decks.repos.exceptions import ProjectNotFoundError
 
 
 class ChatResponses:
-    """OpenAPI responses of the chat endpoints."""
-
     SEND: ClassVar[Responses] = {
         HTTPStatus.OK: StreamExample(ChatExamples.STREAM, description="Event stream").to_openapi(),
         HTTPStatus.NOT_FOUND: ErrorResponse(ProjectNotFoundError).to_openapi(),

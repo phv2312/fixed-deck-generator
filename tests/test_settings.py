@@ -7,7 +7,6 @@ from decks.settings import AzureOpenAISettings
 
 
 def test_azure_settings_read_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Variables with the ``AZURE_OPENAI_`` prefix fill the fields; the key stays secret."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://x.openai.azure.com/")
     monkeypatch.setenv("AZURE_OPENAI_API_KEY", "secret")
@@ -20,7 +19,6 @@ def test_azure_settings_read_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path:
 
 
 def test_azure_settings_missing_values(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Without the variables or a ``.env`` file, loading fails with a validation error."""
     monkeypatch.chdir(tmp_path)
     for name in ("ENDPOINT", "API_KEY", "API_VERSION", "DEPLOYMENT"):
         monkeypatch.delenv(f"AZURE_OPENAI_{name}", raising=False)
@@ -39,7 +37,6 @@ def _set_required(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 def test_reasoning_effort_rejects_unknown_value(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A value outside the allowed list fails at load time."""
     _set_required(monkeypatch, tmp_path)
     monkeypatch.setenv("AZURE_OPENAI_REASONING_EFFORT", "loud")
     with pytest.raises(ValidationError):

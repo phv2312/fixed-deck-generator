@@ -1,5 +1,3 @@
-"""Evaluation slides: scored criteria against options."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -14,7 +12,6 @@ TOP = BODY_TOP
 
 
 def ball(cx: float, cy: float, d: float, score: int) -> list[Element]:
-    """Return a score ball or partial pie for one cell."""
     r = d / 2
     els: list[Element] = [
         Shape(
@@ -35,8 +32,6 @@ def ball(cx: float, cy: float, d: float, score: int) -> list[Element]:
 
 
 class EvaluationBuilder(BaseBuilder[EvaluationSlide]):
-    """Render a scored evaluation matrix."""
-
     TYPE = "evaluation"
     DESCRIPTION = (
         "Use this slide to score options against criteria with 0 to 4 score balls. You can also "

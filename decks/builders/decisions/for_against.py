@@ -1,5 +1,3 @@
-"""For/against slides: two opposing lists and a verdict."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import banner, mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, RULE, TYPE
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Shape
 
 
 class ForAgainstBuilder(BaseBuilder[ForAgainstSlide]):
-    """Render arguments for and against a position, with optional verdict."""
-
     TYPE = "forandagainst"
     DESCRIPTION = (
         "Use this slide to weigh arguments for and against a proposal. You can also add a verdict "

@@ -1,0 +1,38 @@
+{
+  "title": "Options",
+  "description": "Compare options with their pros and cons.",
+  "spec": {
+    "type": "options",
+    "title": "Only option B meets deadline and budget",
+    "options": [
+      {
+        "name": "A  Keep as is",
+        "pros": [
+          "No investment"
+        ],
+        "cons": [
+          "Rising costs"
+        ]
+      },
+      {
+        "name": "B  New platform",
+        "pros": [
+          "Lower running cost"
+        ],
+        "cons": [
+          "Migration effort"
+        ]
+      },
+      {
+        "name": "C  Build",
+        "pros": [
+          "Full control"
+        ],
+        "cons": [
+          "Long delivery"
+        ]
+      }
+    ],
+    "recommended": 1
+  }
+}

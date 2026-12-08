@@ -4,8 +4,10 @@ from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from decks.agents.models import LayoutIssue
+from decks.agents.services.slide_ops import NewSlide, OpsResult
 from decks.api.deck.models import DeckInfo, EditResult, ElementInfo, NewKind, SlideInfo
 from decks.models.slides import ZMove
+from decks.models.theme import ThemeName
 
 ElementId = Annotated[
     str,
@@ -13,6 +15,14 @@ ElementId = Annotated[
         pattern=r"^[A-Za-z0-9_-]{1,64}$",
         description="Element id, as the deck response gives it.",
         examples=["s3e2"],
+    ),
+]
+SlideId = Annotated[
+    str,
+    Path(
+        pattern=r"^[A-Za-z0-9_-]{1,64}$",
+        description="Slide id, as the deck response gives it. It stays when slides move.",
+        examples=["p3"],
     ),
 ]
 SlideIndex = Annotated[int, Path(ge=0, description="Slide position, counted from 0.")]
@@ -48,7 +58,6 @@ class ElementResponse(BaseModel):
 
     @classmethod
     def from_info(cls, info: ElementInfo) -> Self:
-        """Build the response from a domain element."""
         x, y, w, h = info.box
         return cls(
             id=info.id,
@@ -81,7 +90,6 @@ class SlideResponse(BaseModel):
 
     @classmethod
     def from_info(cls, info: SlideInfo) -> Self:
-        """Build the response from a domain slide."""
         return cls(
             index=info.index,
             id=info.id,
@@ -96,15 +104,16 @@ class DeckResponse(BaseModel):
     """The built deck for the editor."""
 
     revision: int = Field(description="Deck revision. It grows with each edit.")
+    theme: ThemeName = Field(description="Theme of the deck.")
     width: int = Field(description="Canvas width in canvas units.")
     height: int = Field(description="Canvas height in canvas units.")
     slides: list[SlideResponse] = Field(description="The slides, in order.")
 
     @classmethod
     def from_info(cls, info: DeckInfo) -> Self:
-        """Build the response from a domain deck."""
         return cls(
             revision=info.revision,
+            theme=info.theme,
             width=info.width,
             height=info.height,
             slides=[SlideResponse.from_info(s) for s in info.slides],
@@ -122,7 +131,6 @@ class IssueResponse(BaseModel):
 
     @classmethod
     def from_issue(cls, issue: LayoutIssue) -> Self:
-        """Build the response from a domain issue."""
         return cls(
             code=issue.code,
             severity=issue.severity,
@@ -143,7 +151,6 @@ class EditResponse(BaseModel):
 
     @classmethod
     def from_result(cls, result: EditResult) -> Self:
-        """Build the response from a domain result."""
         return cls(
             revision=result.revision,
             element=ElementResponse.from_info(result.element) if result.element else None,
@@ -209,3 +216,65 @@ class ElementOrder(BaseModel):
 
     base_revision: int | None = BaseRevision
     move: ZMove = Field(description="One step up or down, or to the top or the bottom.")
+
+
+class SlideCreate(BaseModel):
+    """Request body to add a slide from a template."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_revision: int | None = BaseRevision
+    template_id: str = Field(
+        min_length=1, max_length=64, description="Id from the template list.", examples=["table"]
+    )
+    after_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Id of the slide that the new slide follows. Null adds it at the end.",
+        examples=["p2"],
+    )
+
+    def to_new_slide(self) -> NewSlide:
+        return NewSlide(template_id=self.template_id, after_id=self.after_id)
+
+
+class SlideRef(BaseModel):
+    """The id and the position of one slide."""
+
+    id: str = Field(description="Slide id.")
+    index: int = Field(description="Position, counted from 0.")
+
+    @classmethod
+    def list_of(cls, slide_ids: list[str]) -> list[Self]:
+        return [cls(id=slide_id, index=i) for i, slide_id in enumerate(slide_ids)]
+
+
+class SlidesResponse(BaseModel):
+    """The slides of the deck after one was removed."""
+
+    revision: int = Field(description="The new deck revision.")
+    slides: list[SlideRef] = Field(description="Every slide of the deck, in order.")
+    variety: list[str] = Field(description="Advice on the mix of slide kinds. It blocks nothing.")
+
+    @classmethod
+    def from_result(cls, result: OpsResult) -> Self:
+        return cls(
+            revision=result.revision,
+            slides=SlideRef.list_of(result.slide_ids),
+            variety=result.variety,
+        )
+
+
+class SlideCreatedResponse(SlidesResponse):
+    """The slides of the deck after one was added."""
+
+    slide_id: str = Field(description="Id of the new slide.")
+
+    @classmethod
+    def from_result(cls, result: OpsResult) -> Self:
+        return cls(
+            revision=result.revision,
+            slide_id=result.slide_id,
+            slides=SlideRef.list_of(result.slide_ids),
+            variety=result.variety,
+        )

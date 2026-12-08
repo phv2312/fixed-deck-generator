@@ -1,8 +1,8 @@
 import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
 
-import { DeckEditor } from "@/features/deck-editor";
 import type { Phase } from "@/features/projects";
+import { BuiltDeck } from "@/pages/project/BuiltDeck";
 import { PAGE_TEXTS } from "@/pages/texts";
 
 interface DeckPaneProps {
@@ -17,7 +17,7 @@ interface DeckPaneProps {
 /** The deck editor once the deck is built; before that, the state of the build. */
 export function DeckPane({ projectId, phase, progress, locked, onAskAi }: DeckPaneProps): React.JSX.Element {
   const texts = PAGE_TEXTS.deck;
-  if (phase === "generated") return <DeckEditor projectId={projectId} locked={locked} onAskAi={onAskAi} />;
+  if (phase === "generated") return <BuiltDeck projectId={projectId} locked={locked} onAskAi={onAskAi} />;
   if (phase === "approved") {
     return (
       <div className="mx-auto flex max-w-xl flex-col gap-2 py-12 text-center">

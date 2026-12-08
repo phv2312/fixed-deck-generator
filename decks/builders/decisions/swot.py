@@ -1,5 +1,3 @@
-"""SWOT slides: strengths, weaknesses, opportunities, threats."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import bullets, mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, RADIUS, RULE, TYPE
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Shape, Text
 
 
 class SwotBuilder(BaseBuilder[SwotSlide]):
-    """Render a four-quadrant SWOT analysis."""
-
     TYPE = "swot"
     DESCRIPTION = (
         "Use this slide for a SWOT analysis with strengths, weaknesses, opportunities and threats. "

@@ -22,13 +22,11 @@ class HistoryTrimmer:
         self._max_output_chars = max_output_chars
 
     def __call__(self, data: CallModelData[Any]) -> ModelInputData:
-        """Return the model input with a clean start and short old tool outputs."""
         return ModelInputData(
             input=self.trim(data.model_data.input), instructions=data.model_data.instructions
         )
 
     def trim(self, items: list[TResponseInputItem]) -> list[TResponseInputItem]:
-        """Return ``items`` starting at a user message, with old tool outputs shortened."""
         first = self._first_user_index(items)
         last = self._last_user_index(items)
         kept = items[first:]

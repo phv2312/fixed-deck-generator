@@ -1,5 +1,3 @@
-"""SVG fixtures shared by the visual tests."""
-
 GOOD = """<svg viewBox="0 0 1152 440" xmlns="http://www.w3.org/2000/svg">
 <rect x="40" y="60" width="120" height="260" class="fill-accent"/>
 <rect x="200" y="140" width="120" height="180" class="fill-light"/>

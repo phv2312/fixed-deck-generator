@@ -1,5 +1,3 @@
-"""Table slides: a table with a header row."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import title_el
 from decks.design import BODY_TOP, CONTENT_W, MARGIN, TYPE
@@ -9,8 +7,6 @@ from decks.table_layout import TableLayout
 
 
 class TableBuilder(BaseBuilder[TableSlide]):
-    """Render one native table element with proportional column widths, highlights and a note."""
-
     TYPE = "table"
     DESCRIPTION = (
         "Use this slide for tabular data with a header row. You can highlight a column or a row, "

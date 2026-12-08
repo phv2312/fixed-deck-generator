@@ -1,0 +1,36 @@
+{
+  "title": "Fishbone",
+  "description": "Collect the causes of one problem.",
+  "spec": {
+    "type": "fishbone",
+    "title": "Why handling takes too long",
+    "effect": "Long cycle time",
+    "categories": [
+      {
+        "label": "People",
+        "causes": [
+          "Training gaps"
+        ]
+      },
+      {
+        "label": "Process",
+        "causes": [
+          "Manual steps"
+        ]
+      },
+      {
+        "label": "Technology",
+        "causes": [
+          "Old system",
+          "No automation"
+        ]
+      },
+      {
+        "label": "Data",
+        "causes": [
+          "Duplicates"
+        ]
+      }
+    ]
+  }
+}

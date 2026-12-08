@@ -1,5 +1,3 @@
-"""Edit one element with a small agent. Each kind of element has one handler."""
-
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import ClassVar
@@ -29,33 +27,25 @@ MAX_FIX_ROUNDS = 2  # extra runs that fix layout errors of the element
 
 
 class ElementHandler(ABC):
-    """Edit one kind of element: its agent, its checks and its request text."""
-
     KEY: ClassVar[str]
 
     def __init__(self, prompts: ElementPrompts) -> None:
         self._prompts = prompts
 
     @abstractmethod
-    def agent(self) -> Agent[ElementContext]:
-        """Return the agent that edits this kind of element."""
+    def agent(self) -> Agent[ElementContext]: ...
 
     async def check(self, element: Element, context: ElementContext) -> None:
-        """Raise ``ElementNotEditableError`` when the element cannot be edited now."""
         return None
 
     async def request(self, element: Element, instruction: str, context: ElementContext) -> str:
-        """Return the input text of the agent."""
         return f"Instruction: {instruction}"
 
 
 class TableHandler(ElementHandler):
-    """Edit the rows of a table."""
-
     KEY = "table"
 
     def agent(self) -> Agent[ElementContext]:
-        """Return the table agent. It ends when it replies."""
         return Agent[ElementContext](
             name="edit-table",
             instructions=self._prompts.element("table"),
@@ -64,12 +54,9 @@ class TableHandler(ElementHandler):
 
 
 class ChartHandler(ElementHandler):
-    """Edit the spec of a chart."""
-
     KEY = "chart"
 
     def agent(self) -> Agent[ElementContext]:
-        """Return the chart agent. It ends when ``set_chart`` saves."""
         return Agent[ElementContext](
             name="edit-chart",
             instructions=self._prompts.element("chart"),
@@ -79,8 +66,6 @@ class ChartHandler(ElementHandler):
 
 
 class VisualImageHandler(ElementHandler):
-    """Edit a picture that the visual agent drew, by drawing its SVG again."""
-
     KEY = "image.visual"
 
     def __init__(
@@ -93,7 +78,6 @@ class VisualImageHandler(ElementHandler):
         self._visual_prompts = visual_prompts or VisualPromptBuilder()
 
     def agent(self) -> Agent[ElementContext]:
-        """Return the picture agent. It ends when ``save_image`` saves."""
         return Agent[ElementContext](
             name="edit-image",
             instructions=self._prompts.element(
@@ -104,7 +88,6 @@ class VisualImageHandler(ElementHandler):
         )
 
     async def check(self, element: Element, context: ElementContext) -> None:
-        """Need Chrome, and the SVG of the picture."""
         if not context.visuals.available:
             raise ElementNotEditableError(element.id, element.type, "Chrome is not installed")
         if (
@@ -116,7 +99,6 @@ class VisualImageHandler(ElementHandler):
             )
 
     async def request(self, element: Element, instruction: str, context: ElementContext) -> str:
-        """Return the frame, the instruction and the current SVG."""
         width, height = PICTURE_SIZE
         svg = await context.repos.assets.svg(context.parent_visual or "")
         return (
@@ -125,12 +107,6 @@ class VisualImageHandler(ElementHandler):
 
 
 class ElementAiEditor:
-    """Run the agent of an element on one instruction.
-
-    It writes to the deck through the tools, one commit for each call. The caller takes the
-    deck back when the run fails. It raises when the element is left as it was.
-    """
-
     def __init__(
         self,
         run_config: RunConfig | None = None,
@@ -149,7 +125,6 @@ class ElementAiEditor:
         self._handlers = {h.KEY: h for h in handlers}
 
     async def edit(self, repos: Repos, slide_id: str, element_id: str, instruction: str) -> str:
-        """Change the element as ``instruction`` says. Return the reply of the agent."""
         editor = DeckEditor(repos, DeckChecker())
         element = await editor.element(slide_id, element_id)
         handler = self._handler(element)

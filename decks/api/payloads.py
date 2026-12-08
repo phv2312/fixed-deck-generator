@@ -35,7 +35,6 @@ class QuestionResponse(BaseModel):
 
     @classmethod
     def from_question(cls, question: Question) -> "QuestionResponse":
-        """Build the response from the question of the agent layer."""
         return cls(
             question=question.question,
             options=question.options,

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from decks.agents.models import LayoutIssue
 from decks.models.elements import Chart, Element, Group, Image, Line, Polygon, Shape, Table, Text
 from decks.models.slides import Deck, Slide
+from decks.models.theme import ThemeName
 
 type NewKind = Literal["text", "image", "table", "shape", "chart"]
 
@@ -49,7 +50,6 @@ class ElementInfo(BaseModel):
 
     @classmethod
     def of(cls, element: Element, z: int, parent_id: str | None = None) -> Self:
-        """Describe ``element``."""
         return cls(
             id=element.id,
             type=element.type,
@@ -90,7 +90,6 @@ class SlideInfo(BaseModel):
 
     @classmethod
     def of(cls, index: int, slide: Slide, title: str | None, revision: str) -> Self:
-        """Describe ``slide``. Group children come after their group."""
         return cls(
             index=index,
             id=slide.id,
@@ -102,7 +101,6 @@ class SlideInfo(BaseModel):
 
     @classmethod
     def elements_of(cls, slide: Slide) -> list[ElementInfo]:
-        """Return the elements of ``slide`` in render order, group children after their group."""
         elements: list[ElementInfo] = []
         cls._collect(slide.elements, None, elements)
         return elements
@@ -119,6 +117,7 @@ class DeckInfo(BaseModel):
     """The built deck as the editor needs it."""
 
     revision: int
+    theme: ThemeName
     width: int
     height: int
     slides: list[SlideInfo]
@@ -147,7 +146,6 @@ class SlideDigest:
         )
 
     def of(self, slide: Slide) -> str:
-        """Return the hash of ``slide``."""
         data = self._look + slide.model_dump_json()
         return hashlib.sha256(data.encode()).hexdigest()[: self.LENGTH]
 

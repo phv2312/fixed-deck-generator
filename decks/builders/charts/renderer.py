@@ -1,5 +1,3 @@
-"""Chart drawing service: turns a chart spec into positioned elements."""
-
 import math
 from dataclasses import dataclass
 from typing import ClassVar, Literal
@@ -12,15 +10,11 @@ from decks.models.elements import Element, Line, Polygon, Shape, Text
 
 @dataclass(frozen=True)
 class SeriesStyle:
-    """Fill token and opacity of one series in one category."""
-
     fill: str
     opacity: float
 
 
 class ChartRenderer:
-    """Render one chart at a fixed layout, optionally scaled into a box."""
-
     X0, X1 = MARGIN, 800
     Y_T, Y_B = 240, 570
     SERIES_COLORS: ClassVar[list[str]] = ["primary", "light", "accent", "tint", "ink"]
@@ -28,15 +22,12 @@ class ChartRenderer:
     STAGE_X0, STAGE_Y0, STAGE_X1, STAGE_Y1 = MARGIN, 185.0, 800.0, 600.0
 
     def __init__(self, chart: ChartSpec) -> None:
-        """Store the chart to render."""
         self._chart = chart
 
     def render(self) -> list[Element]:
-        """Render the chart at its standard layout coordinates."""
         return self._header() + self._body()
 
     def draw(self, x: float, y: float, w: float, h: float) -> list[Element]:
-        """Draw the chart into an arbitrary box by scaling the standard layout."""
         kx = w / (self.STAGE_X1 - self.STAGE_X0)
         ky = h / (self.STAGE_Y1 - self.STAGE_Y0)
 
@@ -105,7 +96,6 @@ class ChartRenderer:
         return 0.4 if highlight is not None and highlight != index else 1.0
 
     def _colour(self, series_index: int, series_count: int, category_index: int) -> SeriesStyle:
-        """Return the fill token and opacity of a series in a category."""
         chart = self._chart
         if series_count == 1:
             if chart.highlight is None:

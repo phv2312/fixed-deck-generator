@@ -1,9 +1,10 @@
-class ETags:
-    """Turn a slide revision into an ``ETag`` header and read it back from ``If-None-Match``."""
+# Keep the page, but ask the server each time: an unchanged page costs a 304.
+CACHE_CONTROL = "private, max-age=0, must-revalidate"
 
+
+class ETags:
     @staticmethod
     def header_of(revision: str) -> str:
-        """Return the quoted ``ETag`` value of ``revision``."""
         return f'"{revision}"'
 
     @staticmethod

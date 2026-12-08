@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "id": "table",
+      "kind": "table",
+      "family": "body",
+      "title": "Table",
+      "description": "Compare options across several attributes."
+    }
+  ],
+  "total": 1
+}

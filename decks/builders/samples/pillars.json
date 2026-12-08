@@ -1,0 +1,33 @@
+{
+  "title": "Pillars",
+  "description": "Show a goal that rests on pillars.",
+  "spec": {
+    "type": "pillars",
+    "title": "Our strategy rests on three pillars",
+    "roof": "Be the easiest company to deal with",
+    "pillars": [
+      {
+        "head": "Customer",
+        "items": [
+          "One contact",
+          "Fast answers"
+        ]
+      },
+      {
+        "head": "Technology",
+        "items": [
+          "One platform",
+          "Automation"
+        ]
+      },
+      {
+        "head": "People",
+        "items": [
+          "Skills",
+          "Culture"
+        ]
+      }
+    ],
+    "foundation": "Trust and financial strength"
+  }
+}

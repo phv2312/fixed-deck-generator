@@ -1,0 +1,21 @@
+{
+  "title": "Agenda",
+  "description": "List the topics of the meeting.",
+  "spec": {
+    "type": "agenda",
+    "items": [
+      {
+        "text": "Starting point"
+      },
+      {
+        "text": "Options"
+      },
+      {
+        "text": "Recommendation"
+      },
+      {
+        "text": "Next steps"
+      }
+    ]
+  }
+}

@@ -1,5 +1,3 @@
-"""Org slides: a hierarchy of people or groups."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import BODY_TOP, CONTENT_W, GUTTER, RADIUS, RULE, TYPE, W
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Shape
 
 
 class OrgBuilder(BaseBuilder[OrgSlide]):
-    """Render an organisation chart with a head and member groups."""
-
     TYPE = "org"
     DESCRIPTION = (
         "Use this slide for an organisation or team hierarchy. The slide shows one head, optional "

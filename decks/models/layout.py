@@ -1,5 +1,3 @@
-"""family=layout: structural slides (opening, dividers, agenda, plain text, closing)."""
-
 from collections.abc import Iterable
 from typing import Annotated, Literal, Self, cast
 

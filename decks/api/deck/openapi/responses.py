@@ -3,8 +3,11 @@ from typing import ClassVar
 
 from decks.agents.exceptions import (
     DeckMissingError,
+    DeckNotReadyError,
     ElementEditFailedError,
     ElementNotEditableError,
+    LastSlideError,
+    SlideNotFoundError,
     TurnInProgressError,
 )
 from decks.api.deck.exceptions import (
@@ -15,6 +18,7 @@ from decks.api.deck.exceptions import (
 )
 from decks.api.deck.openapi.examples import DeckExamples
 from decks.api.openapi import ErrorResponse, ExampleResponse, Responses
+from decks.builders.exceptions import TemplateNotFoundError
 from decks.repos.exceptions import ProjectNotFoundError
 
 NOT_FOUND = ErrorResponse(
@@ -25,8 +29,6 @@ EDIT_CONFLICT = ErrorResponse(StaleDeckRevisionError, TurnInProgressError).to_op
 
 
 class DeckResponses:
-    """OpenAPI responses of the deck endpoints."""
-
     READ: ClassVar[Responses] = {
         HTTPStatus.OK: ExampleResponse(DeckExamples.DECK).to_openapi(),
         HTTPStatus.NOT_FOUND: ErrorResponse(ProjectNotFoundError, DeckMissingError).to_openapi(),
@@ -43,6 +45,24 @@ class DeckResponses:
         HTTPStatus.CONFLICT: EDIT_CONFLICT,
         HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse(
             ElementNotEditableError, ElementEditFailedError
+        ).to_openapi(),
+    }
+    ADD_SLIDE: ClassVar[Responses] = {
+        HTTPStatus.CREATED: ExampleResponse(DeckExamples.SLIDE_CREATED).to_openapi(),
+        HTTPStatus.NOT_FOUND: ErrorResponse(
+            ProjectNotFoundError, DeckMissingError, SlideNotFoundError, TemplateNotFoundError
+        ).to_openapi(),
+        HTTPStatus.CONFLICT: ErrorResponse(
+            StaleDeckRevisionError, TurnInProgressError, DeckNotReadyError
+        ).to_openapi(),
+    }
+    REMOVE_SLIDE: ClassVar[Responses] = {
+        HTTPStatus.OK: ExampleResponse(DeckExamples.SLIDES).to_openapi(),
+        HTTPStatus.NOT_FOUND: ErrorResponse(
+            ProjectNotFoundError, DeckMissingError, SlideNotFoundError
+        ).to_openapi(),
+        HTTPStatus.CONFLICT: ErrorResponse(
+            StaleDeckRevisionError, TurnInProgressError, DeckNotReadyError, LastSlideError
         ).to_openapi(),
     }
     CREATE: ClassVar[Responses] = {

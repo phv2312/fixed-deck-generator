@@ -12,6 +12,7 @@ from decks.agents.context import ProjectContext
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
+from decks.builders.templates import TemplateLibrary
 from decks.repos import ProjectRepositories
 from decks.settings import Settings
 from decks.storages.local import LocalStorage
@@ -33,7 +34,6 @@ class Container:
 
     @cached_property
     def azure_client(self) -> AsyncAzureOpenAI:
-        """The Azure OpenAI client. The Container closes it."""
         azure = self._settings.azure
         client = AsyncAzureOpenAI(
             azure_endpoint=azure.endpoint,
@@ -45,7 +45,6 @@ class Container:
 
     @cached_property
     def openai_model(self) -> OpenAIResponsesModel | OpenAIChatCompletionsModel:
-        """The Azure model that every agent uses."""
         azure = self._settings.azure
         return (
             OpenAIResponsesModel(model=azure.deployment, openai_client=self.azure_client)
@@ -55,10 +54,6 @@ class Container:
 
     @cached_property
     def run_config(self) -> RunConfig:
-        """A ``RunConfig`` that sends every agent call to the Azure deployment.
-
-        It limits the chat history that a turn loads, and it trims the model input.
-        """
         azure = self._settings.azure
         model_settings = (
             ModelSettings(reasoning=Reasoning(effort=azure.reasoning_effort))
@@ -75,31 +70,30 @@ class Container:
 
     @cached_property
     def slide_catalog(self) -> SlideCatalog:
-        """The slide catalog. The agents and the contexts share it."""
         return SlideCatalog()
 
     @cached_property
+    def template_library(self) -> TemplateLibrary:
+        return TemplateLibrary()
+
+    @cached_property
     def interview_agent(self) -> Agent[ProjectContext]:
-        """The agent that interviews the user until the plan is approved."""
         from decks.agents.interview.factories import build_interview_agent
 
         return build_interview_agent(self.slide_catalog.prompt)
 
     @cached_property
     def deck_agent(self) -> Agent[ProjectContext]:
-        """The agent that builds and edits the deck."""
         from decks.agents.deck.factories import build_deck_agent
 
         return build_deck_agent()
 
     @cached_property
     def element_ai(self) -> ElementAiEditor:
-        """The editor that changes one element with an instruction."""
         return ElementAiEditor(self.run_config)
 
     @cached_property
     def repositories(self) -> ProjectRepositories:
-        """The project repositories under ``projects_root``."""
         root = self._settings.projects_root
         return ProjectRepositories(
             LocalStorage(root), lambda project_id: LocalStorage(root / project_id)
@@ -107,7 +101,6 @@ class Container:
 
     @cached_property
     def runner(self) -> ProjectRunner:
-        """The chat-turn runner."""
         return ProjectRunner(
             self.interview_agent,
             self.deck_agent,

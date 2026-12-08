@@ -1,0 +1,25 @@
+{
+  "title": "Next steps",
+  "description": "List actions with owners and dates.",
+  "spec": {
+    "type": "steps",
+    "title": "Three steps get us started",
+    "steps": [
+      {
+        "head": "Approve budget",
+        "owner": "Sponsor",
+        "date": "October"
+      },
+      {
+        "head": "Name the team",
+        "owner": "Lead",
+        "date": "November"
+      },
+      {
+        "head": "Start the pilot",
+        "owner": "Team",
+        "date": "January"
+      }
+    ]
+  }
+}

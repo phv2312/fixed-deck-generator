@@ -1,0 +1,8 @@
+{
+  "revision": 9,
+  "slides": [
+    {"id": "p1", "index": 0},
+    {"id": "p2", "index": 1}
+  ],
+  "variety": []
+}

@@ -1,5 +1,3 @@
-"""Matrix slides: items plotted in four quadrants."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import RULE, TYPE, W
@@ -11,8 +9,6 @@ LEG_X = 830
 
 
 class MatrixBuilder(BaseBuilder[MatrixSlide]):
-    """Render a 2x2 matrix with labelled items."""
-
     TYPE = "matrix"
     DESCRIPTION = (
         "Use this slide to position items in a 2x2 matrix with named axes. You can add quadrant "

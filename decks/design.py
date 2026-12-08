@@ -72,5 +72,4 @@ _SIZES = sorted(TYPE.values())
 
 
 def snap_down(size: float) -> int:
-    """Largest scale size that is <= size (smallest size if below the scale)."""
     return max([s for s in _SIZES if s <= size] or [_SIZES[0]])

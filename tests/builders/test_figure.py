@@ -4,7 +4,6 @@ from decks.models.pictures import FigureSlide
 
 
 def test_figure_picture_spans_the_content_width() -> None:
-    """The picture fills the width between the margins and stays whole (contain)."""
     spec = FigureSlide(title="T", image="http://x/y.png", caption="c")
 
     images = [e for e in FigureBuilder().build(spec) if isinstance(e, Image)]
@@ -14,7 +13,6 @@ def test_figure_picture_spans_the_content_width() -> None:
 
 
 def test_figure_has_a_caption_below_the_picture_and_no_side_text() -> None:
-    """Title, caption and optional source are the only texts; none sits beside the picture."""
     spec = FigureSlide(title="T", image="http://x/y.png", caption="cap", source="src")
 
     elements = FigureBuilder().build(spec)

@@ -21,7 +21,7 @@ Each repository reads and writes through a `FileStorage` that is opened for one 
 
 ## Packages
 
-`decks/agents/` has one package for each agent: `deck/`, `interview/`, `element/` and `visual/`. A package holds its factories, tools, prompts, templates and services. Code that more than one of them uses is at the root of `decks/agents/` and in `decks/agents/services/` (`checker.py`, `deck_editor.py`, `revisions.py`). The repositories and their errors are in `decks/repos/`. `decks/visuals/` processes SVG and does not use the Agents SDK.
+`decks/agents/` has one package for each agent: `deck/`, `interview/`, `element/` and `visual/`. A package holds its factories, tools, prompts, templates and services. Code that more than one of them uses is at the root of `decks/agents/` and in `decks/agents/services/` (`checker.py`, `deck_editor.py`, `revisions.py`, `slide_ops.py`). The repositories and their errors are in `decks/repos/`. `decks/visuals/` processes SVG and does not use the Agents SDK.
 
 ## Phases
 
@@ -69,6 +69,7 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 | `InterviewService` | Edits the plan. Keeps the phase. Runs `final_check`. |
 | `DeckGenerator` | Turns a plan into a deck. See [deck-generation.md](deck-generation.md). |
 | `DeckEditor` | Edits single elements of a built deck: style, text, table rows, a chart spec, an image source. |
+| `SlideOps` | Adds a slide from a template to a generated deck, and removes a slide. It changes the plan (`InterviewService` with `keep_phase`), the deck and the build state together, and restores all three when a step fails. The phase and the approval stay. No model runs. The HTTP `DeckService` uses it under the project lock. |
 | `DeckRevisions` | The only writer of `deck.json`. `commit` saves the next revision, keeps `deck_revision` of the build state equal to it, and marks an edited slide. It also takes and restores a snapshot for the rollback of an AI edit. The generator, `DeckEditor` and the HTTP `DeckService` use it. |
 | `ElementAiEditor` | Runs one small agent on one table, chart or visual picture, for the AI edit of the editor. |
 | `DeckChecker` | Checks slides: empty, bounds, text overflow, numbers. |

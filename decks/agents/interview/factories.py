@@ -9,11 +9,6 @@ from decks.agents.visual.factories import (
 
 
 def build_interview_agent(catalog_prompt: str) -> Agent[ProjectContext]:
-    """Create the interview agent. A question to the user ends its run.
-
-    The model comes from the ``RunConfig`` of the run.
-    """
-
     prompts = InterviewPrompts()
 
     async def instructions(ctx: RunContextWrapper[ProjectContext], _: Agent[ProjectContext]) -> str:

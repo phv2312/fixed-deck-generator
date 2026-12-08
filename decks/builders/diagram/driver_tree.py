@@ -1,5 +1,3 @@
-"""Driver tree slides: a root metric decomposed into drivers."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import BODY_TOP, CONTENT_W, MARGIN, RADIUS, TYPE
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Shape
 
 
 class DriverTreeBuilder(BaseBuilder[DriverTreeSlide]):
-    """Render a left-to-right driver tree with operator badges."""
-
     TYPE = "drivertree"
     DESCRIPTION = (
         "Use this slide to divide a root metric into sub-drivers and leaves. You can also show the "

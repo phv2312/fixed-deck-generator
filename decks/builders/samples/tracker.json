@@ -1,0 +1,31 @@
+{
+  "title": "Status tracker",
+  "description": "Report the state of each workstream.",
+  "spec": {
+    "type": "tracker",
+    "title": "Workstream tracker",
+    "rows": [
+      {
+        "stream": "Migration",
+        "state": "On track",
+        "owner": "Sam",
+        "percent": 80,
+        "next": "Load test"
+      },
+      {
+        "stream": "Interfaces",
+        "state": "At risk",
+        "owner": "Kim",
+        "percent": 45,
+        "next": "Vendor choice"
+      },
+      {
+        "stream": "Training",
+        "state": "Planned",
+        "owner": "Jo",
+        "percent": 0,
+        "next": "Material"
+      }
+    ]
+  }
+}

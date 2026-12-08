@@ -1,5 +1,3 @@
-"""Options slides: parallel options with pros and cons."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import bullets, icon_badge, mid_text, title_el
 from decks.design import CONTENT_W, GUTTER, MARGIN, RADIUS, RULE, TYPE
@@ -10,8 +8,6 @@ TOP, HEAD_H, BOTTOM = 160, 58, 610
 
 
 class OptionsBuilder(BaseBuilder[OptionsSlide]):
-    """Render competing options with pros, cons and a recommended one."""
-
     TYPE = "options"
     DESCRIPTION = (
         "Use this slide to compare 2 to 4 options directly. Each option has pros and cons. You can "

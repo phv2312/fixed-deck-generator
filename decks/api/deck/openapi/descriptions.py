@@ -4,8 +4,6 @@ from decks.api.openapi import RouteDoc
 
 
 class DeckDocs:
-    """Swagger text of the deck endpoints."""
-
     READ: ClassVar[RouteDoc] = RouteDoc(
         "Read the deck",
         "Return every slide with its elements: id, type, box in canvas units, render order, "
@@ -20,6 +18,18 @@ class DeckDocs:
         "`If-None-Match` and the server answers 304 without a body when the slide has not "
         "changed. The `rev` query parameter only keeps the URL of a changed slide new; the "
         "server does not read it.",
+    )
+    ADD_SLIDE: ClassVar[RouteDoc] = RouteDoc(
+        "Add a slide",
+        "Add the sample slide of a template to the built deck, after `after_id` or at the end. "
+        "The plan gets a slide with an empty content, and the project stays `generated`. No "
+        "model runs. A chat turn in progress blocks the change.",
+    )
+    REMOVE_SLIDE: ClassVar[RouteDoc] = RouteDoc(
+        "Delete a slide",
+        "Remove a slide from the built deck and the plan, also when it was edited by hand. It "
+        "cannot be undone. The only slide of a deck cannot be removed. The slide is named by "
+        "its id, not by its position.",
     )
     UPDATE: ClassVar[RouteDoc] = RouteDoc(
         "Change an element",

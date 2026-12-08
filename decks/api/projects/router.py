@@ -26,7 +26,6 @@ router = APIRouter()
 async def list_projects(
     page: Annotated[PageQuery, Query()], projects: ProjectServiceDep
 ) -> PageResponse[ProjectResponse]:
-    """Return one page of projects."""
     items, total = await projects.page(limit=page.limit, offset=page.offset)
     return PageResponse(items=[ProjectResponse.from_summary(item) for item in items], total=total)
 
@@ -40,7 +39,6 @@ async def list_projects(
     responses=ProjectResponses.CREATE,
 )
 async def create_project(body: ProjectCreate, projects: ProjectServiceDep) -> ProjectResponse:
-    """Create one project."""
     return ProjectResponse.from_summary(await projects.create(body.name))
 
 
@@ -52,7 +50,6 @@ async def create_project(body: ProjectCreate, projects: ProjectServiceDep) -> Pr
     responses=ProjectResponses.READ,
 )
 async def read_project(project_id: ProjectId, projects: ProjectServiceDep) -> ProjectResponse:
-    """Return one project."""
     return ProjectResponse.from_summary(await projects.get(project_id))
 
 
@@ -65,6 +62,5 @@ async def read_project(project_id: ProjectId, projects: ProjectServiceDep) -> Pr
     dependencies=[ProjectLock],
 )
 async def delete_project(project_id: ProjectId, projects: ProjectServiceDep) -> Response:
-    """Delete one project."""
     await projects.delete(project_id)
     return Response(status_code=204)

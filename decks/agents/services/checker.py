@@ -20,7 +20,6 @@ class DeckChecker:
     def check_slide(
         self, slide: Slide, draft: SlideDraft | None, *, width: int = 1280, height: int = 720
     ) -> list[LayoutIssue]:
-        """Return the issues of ``slide``. ``draft`` enables the number check."""
         sid = slide.id or slide.kind
         if not slide.flat:
             return [
@@ -39,7 +38,6 @@ class DeckChecker:
         ]
 
     def check_deck(self, deck: Deck, plan: Plan) -> list[LayoutIssue]:
-        """Return the issues of every slide of ``deck``."""
         issues: list[LayoutIssue] = []
         for slide in deck.slides:
             issues += self.check_slide(
@@ -68,7 +66,6 @@ class DeckChecker:
         return issues
 
     def _box(self, element: object) -> tuple[float, float, float, float] | None:
-        """Return ``(x0, y0, x1, y1)`` of an element that has a position, else ``None``."""
         if isinstance(element, Line):
             xs, ys = [element.x1, element.x2], [element.y1, element.y2]
         elif isinstance(element, Polygon):

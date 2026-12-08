@@ -1,5 +1,3 @@
-"""Statement slides: one large statement, optionally with a figure."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import background, mid_text
 from decks.builders.pictures.image import pic
@@ -10,8 +8,6 @@ from decks.text_metrics import TextMetrics
 
 
 class StatementBuilder(BaseBuilder[StatementSlide]):
-    """Render a large statement with optional figure, label and points."""
-
     TYPE = "statement"
     DESCRIPTION = (
         "Use this slide to emphasise one large statement, a big number or a quotation. You can add "

@@ -1,5 +1,3 @@
-"""Funnel slides: narrowing stages with conversion notes."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el, trapezoid
 from decks.design import BODY_TOP, RULE, TYPE, snap_down
@@ -12,7 +10,6 @@ TX = 640
 
 
 def num(value: str | None) -> float | None:
-    """Parse a numeric stage value, returning None when it is not numeric."""
     try:
         return float(str(value).replace(",", "").replace("'", ""))
     except (TypeError, ValueError):
@@ -20,8 +17,6 @@ def num(value: str | None) -> float | None:
 
 
 class FunnelBuilder(BaseBuilder[FunnelSlide]):
-    """Render a narrowing funnel with stage notes and conversion rates."""
-
     TYPE = "funnel"
     DESCRIPTION = (
         "Use this slide to show a progressive narrowing through 2 to 6 stages. Each stage can have "

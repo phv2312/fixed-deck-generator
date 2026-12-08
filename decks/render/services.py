@@ -1,5 +1,3 @@
-"""One self-contained gallery.html for reviewing every slide type, in both themes."""
-
 import json
 import re
 from pathlib import Path
@@ -36,7 +34,6 @@ class GalleryTemplates:
         )
 
     def render(self, page: GalleryPage) -> str:
-        """Return the gallery HTML for ``page``."""
         try:
             return self._env.get_template(TEMPLATE_NAME).render(page=page)
         except TemplateError as error:
@@ -44,7 +41,6 @@ class GalleryTemplates:
 
 
 def build_gallery(examples_dir: str = "examples", templates: GalleryTemplates | None = None) -> str:
-    """Return the self-contained gallery HTML for every example slide."""
     entries: list[GalleryCard] = []
     width = height = 0
     font = ""
@@ -71,7 +67,6 @@ def build_gallery(examples_dir: str = "examples", templates: GalleryTemplates | 
 
 
 def _card(spec: dict[str, object], index: int, per_theme: dict[str, list[str]]) -> GalleryCard:
-    """Return the card of slide ``index``. ``spec`` is the raw slide of the example file."""
     kind = str(spec["type"])
     chart = spec.get("chart")
     extra = str(chart.get("type", "")) if isinstance(chart, dict) else ""
@@ -90,7 +85,6 @@ def _card(spec: dict[str, object], index: int, per_theme: dict[str, list[str]]) 
 
 
 def _families(cards: list[GalleryCard]) -> tuple[GalleryFamily, ...]:
-    """Group the cards by family and then by type, in first-seen order."""
     counts: dict[str, dict[str, int]] = {}
     for card in cards:
         types = counts.setdefault(card.family, {})

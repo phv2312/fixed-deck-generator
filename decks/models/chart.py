@@ -1,6 +1,3 @@
-"""The data of one chart. A slide of kind ``exhibit`` or ``twocharts`` and a native chart element
-share it, so a chart has one definition."""
-
 from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator

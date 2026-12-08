@@ -15,7 +15,6 @@ def _content(title: str) -> list:
 
 
 async def _built(repos: Repos, plan: Plan) -> int:
-    """Generate a deck for ``plan`` and return its revision."""
     await repos.plan.save(plan)
     model = ScriptedModel([_content(s.title) for s in plan.slides])
     report = await make_context(repos, model).generator.generate()
@@ -23,7 +22,6 @@ async def _built(repos: Repos, plan: Plan) -> int:
 
 
 async def test_removed_slide_is_dropped(repos: Repos, approved_plan: Plan) -> None:
-    """Removing a plan slide rebuilds the deck without it, with no LLM call."""
     revision = await _built(repos, approved_plan)
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[1:]}))
     model = ScriptedModel([])
@@ -38,7 +36,6 @@ async def test_removed_slide_is_dropped(repos: Repos, approved_plan: Plan) -> No
 
 
 async def test_reordered_slides_follow_plan(repos: Repos, approved_plan: Plan) -> None:
-    """Reordering plan slides reorders the deck and renumbers element ids."""
     revision = await _built(repos, approved_plan)
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[::-1]}))
     model = ScriptedModel([])
@@ -53,7 +50,6 @@ async def test_reordered_slides_follow_plan(repos: Repos, approved_plan: Plan) -
 
 
 async def test_theme_change_updates_palette(repos: Repos, approved_plan: Plan) -> None:
-    """A theme change rebuilds the deck with the new palette and no refill."""
     revision = await _built(repos, approved_plan)
     await repos.plan.save(approved_plan.model_copy(update={"theme": "orange"}))
     model = ScriptedModel([])
@@ -67,7 +63,6 @@ async def test_theme_change_updates_palette(repos: Repos, approved_plan: Plan) -
 
 @pytest.mark.parametrize("runs", [1, 2])
 async def test_unchanged_plan_keeps_revision(repos: Repos, approved_plan: Plan, runs: int) -> None:
-    """With the plan unchanged, generate builds nothing and keeps the revision."""
     revision = await _built(repos, approved_plan)
     for _ in range(runs):
         model = ScriptedModel([])

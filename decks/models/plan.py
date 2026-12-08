@@ -49,12 +49,10 @@ class SlideDraft(BaseModel):
 
     @property
     def fingerprint(self) -> str:
-        """Stable JSON of the fields that decide how the slide is built."""
         return self.model_dump_json(include={"kind", "title", "content"})
 
     @property
     def content_hash(self) -> str:
-        """Short hash of ``fingerprint``. A change means the slide must be rebuilt."""
         return hashlib.sha256(self.fingerprint.encode()).hexdigest()[:16]
 
 
@@ -87,28 +85,23 @@ class Plan(BaseModel):
 
     @property
     def missing(self) -> list[str]:
-        """Required keys that the plan does not have yet."""
         gaps = [key for key in REQUIRED_META if not self.meta.get(key)]
         if not self.slides:
             gaps.append("slides")
         return gaps
 
     def slide(self, slide_id: str) -> SlideDraft | None:
-        """Return the slide draft with ``slide_id``, or ``None``."""
         return next((s for s in self.slides if s.id == slide_id), None)
 
     def index_of(self, slide_id: str) -> int | None:
-        """Return the position of ``slide_id``, or ``None``."""
         return next((i for i, s in enumerate(self.slides) if s.id == slide_id), None)
 
     @property
     def next_slide_id(self) -> str:
-        """Id for a new slide: ``p`` and one more than the highest number in use."""
         numbers = [int(s.id[1:]) for s in self.slides if s.id[1:].isdigit()]
         return f"p{max(numbers, default=0) + 1}"
 
     def phase_after_edit(self, current: Phase) -> Phase:
-        """Return the phase after a plan change. A running generation keeps its phase."""
         if current == "generating":
             return "generating"
         return "interviewing" if self.missing else "review"

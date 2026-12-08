@@ -1,5 +1,3 @@
-"""Figure slides: one picture across the slide, with a caption and a source."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, TYPE, H, W
@@ -13,8 +11,6 @@ IMAGE_H = 440
 
 
 class FigureBuilder(BaseBuilder[FigureSlide]):
-    """Render a full-width figure with a caption and an optional source."""
-
     TYPE = "figure"
     DESCRIPTION = (
         "Use this slide to present one picture across the full width, with a caption and a "
@@ -62,7 +58,6 @@ class FigureBuilder(BaseBuilder[FigureSlide]):
         return els
 
     def _bleed(self, spec: FigureSlide) -> list[Element]:
-        """Render a full-bleed picture with the title in a dark band."""
         els = pic(spec.image, 0, 0, W, H)
         els.append(Shape(x=0, y=H - 190, w=W, h=190, fill="ink", opacity=0.62))
         els.append(

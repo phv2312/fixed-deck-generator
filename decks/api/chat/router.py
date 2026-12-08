@@ -40,7 +40,6 @@ VALUE_HEADERS = {
 async def send_chat_message(
     project_id: ProjectId, body: ChatMessageCreate, turns: ChatTurnServiceDep
 ) -> StreamingResponse:
-    """Run one chat turn and stream its events."""
     events = await turns.start(project_id, body.message)
     return StreamingResponse(
         ServerSentEvents(events), media_type="text/event-stream", headers=STREAM_HEADERS
@@ -57,7 +56,6 @@ async def send_chat_message(
 async def read_chat_history(
     project_id: ProjectId, chat: ChatHistoryServiceDep
 ) -> ChatHistoryResponse:
-    """Return the chat of a project."""
     transcript = await chat.transcript(project_id)
     return ChatHistoryResponse.from_transcript(transcript, project_id=project_id)
 
@@ -77,7 +75,6 @@ async def read_tool_field(
     *,
     download: Annotated[bool, Query(description="Send the value as a file download.")] = False,
 ) -> Response:
-    """Return the full value of one tool field."""
     value = await chat.field(project_id, call_id, key)
     headers = dict(VALUE_HEADERS)
     if download:

@@ -4,8 +4,6 @@ from decks.api.openapi import RouteDoc
 
 
 class PlanDocs:
-    """Swagger text of the plan endpoints."""
-
     READ: ClassVar[RouteDoc] = RouteDoc(
         "Read the plan",
         "Return the plan of the project: the facts that the interview collected, the planned "

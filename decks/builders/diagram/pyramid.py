@@ -1,5 +1,3 @@
-"""Pyramid slides: ranked levels with notes."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import BODY_TOP, MARGIN, RULE, TYPE, W
@@ -12,8 +10,6 @@ COLORS = ["primary", "muted", "light", "tint", "tint", "tint"]
 
 
 class PyramidBuilder(BaseBuilder[PyramidSlide]):
-    """Render a pyramid of levels with side notes."""
-
     TYPE = "pyramid"
     DESCRIPTION = (
         "Use this slide for ranked or hierarchical levels, widest at the base. Each level has an "
@@ -86,7 +82,6 @@ class PyramidBuilder(BaseBuilder[PyramidSlide]):
         return els
 
     def _rings(self, spec: PyramidSlide) -> list[Element]:
-        """Render concentric rings with a legend, core first."""
         n = len(spec.levels)
         cx, cy, R = 360, 385, 235
         els: list[Element] = [title_el(spec.title)]

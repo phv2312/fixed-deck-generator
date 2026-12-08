@@ -31,7 +31,6 @@ def tool_error(ctx: RunContextWrapper[Any], error: Exception) -> str:
 
 
 def validation_text(error: ValidationError) -> str:
-    """Return the messages of ``error``, one for each field, with no input values."""
     parts = []
     for item in error.errors(include_input=False, include_url=False):
         location = ".".join(str(part) for part in item["loc"])

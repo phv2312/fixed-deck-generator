@@ -14,7 +14,6 @@ from decks.models.theme import FONT, THEMES
 
 @pytest.fixture
 def rich_deck() -> Deck:
-    """A deck with a text, a shape, and a group of two shapes on slide 0."""
     group = Group(
         id="g1",
         children=[
@@ -37,7 +36,6 @@ def rich_deck() -> Deck:
 
 @pytest.fixture
 async def project(client: AsyncClient, app: FastAPI, rich_deck: Deck) -> str:
-    """A project that has ``rich_deck``. Return its id."""
     created = (await client.post("/api/v1/projects", json={"name": "Deck"})).json()
     container: Container = app.state.container
     await (await container.repositories.for_project(created["id"])).deck.save(rich_deck)
@@ -45,14 +43,12 @@ async def project(client: AsyncClient, app: FastAPI, rich_deck: Deck) -> str:
 
 
 def url(project: str, tail: str = "") -> str:
-    """Return the deck URL of ``project``."""
     return f"/api/v1/projects/{project}/deck{tail}"
 
 
 async def test_read_lists_elements_with_boxes_and_editable_fields(
     client: AsyncClient, project: str
 ) -> None:
-    """Test that the deck response has the box, the order, and the editable fields."""
     body = (await client.get(url(project))).json()
     assert body["revision"] == 3
     assert (body["width"], body["height"]) == (1280, 720)
@@ -68,7 +64,6 @@ async def test_read_lists_elements_with_boxes_and_editable_fields(
 
 
 async def test_read_without_deck_is_404(client: AsyncClient) -> None:
-    """Test that a project without a deck gives ``DeckMissingError``."""
     created = (await client.post("/api/v1/projects", json={"name": "Empty"})).json()
     response = await client.get(url(created["id"]))
     assert response.status_code == 404
@@ -76,7 +71,6 @@ async def test_read_without_deck_is_404(client: AsyncClient) -> None:
 
 
 async def test_patch_moves_and_styles_then_html_shows_it(client: AsyncClient, project: str) -> None:
-    """Test that a patch is saved at once and the slide HTML renders the new state."""
     response = await client.patch(
         url(project, "/slides/0/elements/t1"),
         json={"base_revision": 3, "changes": {"x": 120, "text": "Moved", "bold": True}},
@@ -94,7 +88,6 @@ async def test_patch_moves_and_styles_then_html_shows_it(client: AsyncClient, pr
 
 
 async def test_patch_a_group_child(client: AsyncClient, project: str) -> None:
-    """Test that an element inside a group can be edited by its id."""
     response = await client.patch(
         url(project, "/slides/0/elements/c1"), json={"changes": {"fill": "accent"}}
     )
@@ -107,7 +100,6 @@ async def test_patch_a_group_child(client: AsyncClient, project: str) -> None:
     [{"nope": 1}, {"id": "x"}, {}, {"font_size": "big"}, {"align": "justify"}],
 )
 async def test_invalid_patch_is_422(client: AsyncClient, project: str, changes: dict) -> None:
-    """Test that unknown fields, read-only fields, and bad values are refused."""
     response = await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": changes})
     assert response.status_code == 422
     assert response.json()["code"] == "InvalidElementChangeError"
@@ -115,7 +107,6 @@ async def test_invalid_patch_is_422(client: AsyncClient, project: str, changes: 
 
 
 async def test_unknown_element_and_slide_are_404(client: AsyncClient, project: str) -> None:
-    """Test the two not-found errors."""
     body = {"changes": {"x": 1}}
     element = await client.patch(url(project, "/slides/0/elements/zzz"), json=body)
     slide = await client.patch(url(project, "/slides/5/elements/t1"), json=body)
@@ -124,7 +115,6 @@ async def test_unknown_element_and_slide_are_404(client: AsyncClient, project: s
 
 
 async def test_stale_revision_is_409(client: AsyncClient, project: str) -> None:
-    """Test that an edit on an older revision is refused and changes nothing."""
     response = await client.patch(
         url(project, "/slides/0/elements/t1"), json={"base_revision": 1, "changes": {"x": 5}}
     )
@@ -133,7 +123,6 @@ async def test_stale_revision_is_409(client: AsyncClient, project: str) -> None:
 
 
 async def test_overflow_is_reported_as_an_issue(client: AsyncClient, project: str) -> None:
-    """Test that the layout checker runs on the edited slide."""
     response = await client.patch(
         url(project, "/slides/0/elements/t1"), json={"changes": {"x": 1200, "w": 400}}
     )
@@ -154,7 +143,6 @@ async def test_overflow_is_reported_as_an_issue(client: AsyncClient, project: st
 async def test_add_element_of_each_kind(
     client: AsyncClient, project: str, kind: str, props: dict
 ) -> None:
-    """Test that each kind can be added with defaults and lands on top."""
     response = await client.post(
         url(project, "/slides/0/elements"), json={"kind": kind, "props": props}
     )
@@ -166,7 +154,6 @@ async def test_add_element_of_each_kind(
 
 @pytest.mark.parametrize("props", [{}, {"src": "/etc/passwd"}, {"src": "projects/x/assets/v1.png"}])
 async def test_image_needs_a_safe_source(client: AsyncClient, project: str, props: dict) -> None:
-    """Test that an image without a source, or with a server file path, is refused."""
     response = await client.post(
         url(project, "/slides/0/elements"), json={"kind": "image", "props": props}
     )
@@ -174,7 +161,6 @@ async def test_image_needs_a_safe_source(client: AsyncClient, project: str, prop
 
 
 async def test_delete_and_duplicate_and_order(client: AsyncClient, project: str) -> None:
-    """Test delete, duplicate, and the four stacking moves."""
     copy = await client.post(url(project, "/slides/0/elements/t1/duplicate"), json={})
     assert copy.status_code == 201
     assert copy.json()["element"]["x"] == 26
@@ -197,7 +183,6 @@ async def test_delete_and_duplicate_and_order(client: AsyncClient, project: str)
 async def test_edit_marks_the_slide_as_edited(
     client: AsyncClient, app: FastAPI, project: str
 ) -> None:
-    """Test that the build state records the new revision."""
     await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"x": 5}})
     container: Container = app.state.container
     state = await (await container.repositories.for_project(project)).project.load_state()
@@ -205,7 +190,6 @@ async def test_edit_marks_the_slide_as_edited(
 
 
 def test_every_route_is_documented() -> None:
-    """Test that each deck route has a summary, its own description, and responses."""
     for route in deck_router.router.routes:
         assert isinstance(route, APIRoute)
         docstring = inspect.cleandoc(route.endpoint.__doc__ or "")
@@ -216,7 +200,6 @@ def test_every_route_is_documented() -> None:
 
 
 async def test_each_slide_has_its_own_revision(client: AsyncClient, project: str) -> None:
-    """Test that the deck response gives each slide a short revision that is stable."""
     first = (await client.get(url(project))).json()["slides"][0]["revision"]
     again = (await client.get(url(project))).json()["slides"][0]["revision"]
     assert first == again
@@ -226,7 +209,6 @@ async def test_each_slide_has_its_own_revision(client: AsyncClient, project: str
 async def test_an_edit_changes_only_the_revision_of_its_slide(
     client: AsyncClient, app: FastAPI, deck: Deck
 ) -> None:
-    """Test that an edit on slide 0 leaves the revision of slide 1 alone."""
     created = (await client.post("/api/v1/projects", json={"name": "Two"})).json()["id"]
     await (await app.state.container.repositories.for_project(created)).deck.save(deck)
 
@@ -241,7 +223,6 @@ async def test_an_edit_changes_only_the_revision_of_its_slide(
 
 
 async def test_slide_html_has_an_etag_and_answers_304(client: AsyncClient, project: str) -> None:
-    """Test that the slide page carries its revision as ETag and an unchanged slide gives 304."""
     revision = (await client.get(url(project))).json()["slides"][0]["revision"]
     page = await client.get(url(project, "/slides/0/html"))
     assert page.status_code == 200
@@ -256,7 +237,6 @@ async def test_slide_html_has_an_etag_and_answers_304(client: AsyncClient, proje
 
 
 async def test_slide_html_is_new_after_an_edit(client: AsyncClient, project: str) -> None:
-    """Test that a changed slide ignores the old ETag and returns a page with a new one."""
     old = (await client.get(url(project, "/slides/0/html"))).headers["etag"]
     await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"text": "New"}})
     page = await client.get(url(project, "/slides/0/html"), headers={"If-None-Match": old})
@@ -266,7 +246,6 @@ async def test_slide_html_is_new_after_an_edit(client: AsyncClient, project: str
 
 
 async def test_slide_html_without_deck_is_404(client: AsyncClient) -> None:
-    """Test that a project without a deck gives ``DeckMissingError``."""
     created = (await client.post("/api/v1/projects", json={"name": "Empty"})).json()
     response = await client.get(url(created["id"], "/slides/0/html"))
     assert response.status_code == 404
@@ -274,7 +253,6 @@ async def test_slide_html_without_deck_is_404(client: AsyncClient) -> None:
 
 
 async def test_slide_html_out_of_range_is_404(client: AsyncClient, project: str) -> None:
-    """Test that an index past the last slide gives ``SlideIndexNotFoundError``."""
     response = await client.get(url(project, "/slides/5/html"))
     assert response.status_code == 404
     assert response.json()["code"] == "SlideIndexNotFoundError"

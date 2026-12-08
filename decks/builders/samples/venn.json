@@ -1,0 +1,25 @@
+{
+  "title": "Venn diagram",
+  "description": "Show what two or three groups share.",
+  "spec": {
+    "type": "venn",
+    "title": "The product joins both needs",
+    "circles": [
+      {
+        "label": "Customer",
+        "items": [
+          "Orders online",
+          "Sees the status"
+        ]
+      },
+      {
+        "label": "Business",
+        "items": [
+          "Clear rules",
+          "Full control"
+        ]
+      }
+    ],
+    "overlap": "One shared record"
+  }
+}

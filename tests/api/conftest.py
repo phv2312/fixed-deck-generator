@@ -16,7 +16,6 @@ from decks.settings import Settings
 
 @pytest.fixture
 def settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Settings:
-    """Settings with fake Azure variables and a temporary project root."""
     monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://x.openai.azure.com/")
     monkeypatch.setenv("AZURE_OPENAI_API_KEY", "secret")
     monkeypatch.setenv("AZURE_OPENAI_API_VERSION", "v1")
@@ -27,7 +26,6 @@ def settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Settings:
 
 @pytest.fixture
 async def app(settings: Settings) -> AsyncGenerator[FastAPI]:
-    """Return an app with an open test Container."""
     app = create_app(settings=settings)
     async with Container(settings) as container:
         app.state.container = container
@@ -36,14 +34,12 @@ async def app(settings: Settings) -> AsyncGenerator[FastAPI]:
 
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncGenerator[AsyncClient]:
-    """Return an HTTP client for ``app``."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http:
         yield http
 
 
 @pytest.fixture
 def deck() -> Deck:
-    """A deck with two slides, each with one text."""
     slides = [
         Slide(
             id=f"s{i}",
@@ -58,7 +54,6 @@ def deck() -> Deck:
 
 @pytest.fixture
 def write_chat(app: FastAPI) -> Callable[[str, list[dict[str, object]]], Awaitable[None]]:
-    """Return a function that appends items to the chat of a project."""
     container: Container = app.state.container
 
     async def write(project_id: str, items: list[dict[str, object]]) -> None:

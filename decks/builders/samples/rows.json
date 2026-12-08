@@ -1,0 +1,23 @@
+{
+  "title": "Rows",
+  "description": "List a few points, each with a short explanation.",
+  "spec": {
+    "type": "rows",
+    "title": "The change creates capacity",
+    "rows": [
+      {
+        "label": "Automate",
+        "text": "Routine cases run without manual work"
+      },
+      {
+        "label": "Simplify",
+        "text": "One way to handle each request"
+      },
+      {
+        "label": "Reinvest",
+        "text": "The team spends the time with customers"
+      }
+    ],
+    "highlight": 2
+  }
+}

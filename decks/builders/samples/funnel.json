@@ -1,0 +1,26 @@
+{
+  "title": "Funnel",
+  "description": "Show how a number shrinks stage by stage.",
+  "spec": {
+    "type": "funnel",
+    "title": "120 enquiries lead to 18 deals",
+    "stages": [
+      {
+        "label": "Enquiries",
+        "value": "120"
+      },
+      {
+        "label": "Offers",
+        "value": "64"
+      },
+      {
+        "label": "Negotiation",
+        "value": "31"
+      },
+      {
+        "label": "Deals",
+        "value": "18"
+      }
+    ]
+  }
+}

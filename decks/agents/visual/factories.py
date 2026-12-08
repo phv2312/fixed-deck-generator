@@ -20,7 +20,6 @@ DESCRIPTIONS = {
 
 
 def build_visual_agent(kind: VisualKind, prompts: VisualPromptBuilder) -> Agent[ProjectContext]:
-    """Create the visual agent of ``kind``. It ends when its picture is saved."""
     return Agent[ProjectContext](
         name=f"visual-{kind}",
         instructions=prompts.system(kind),
@@ -30,7 +29,6 @@ def build_visual_agent(kind: VisualKind, prompts: VisualPromptBuilder) -> Agent[
 
 
 def visual_enabled(ctx: RunContextWrapper[ProjectContext], _: object) -> bool:
-    """The visual tools exist only when Chrome is installed."""
     return ctx.context.visuals.available
 
 
@@ -40,7 +38,6 @@ def visual_tool(
     *,
     max_turns: int = VISUAL_MAX_TURNS,
 ) -> FunctionTool:
-    """Wrap the visual agent of ``kind`` as a tool: ``create_<kind>``."""
     agent = build_visual_agent(kind, prompts)
 
     def build_input(options: StructuredToolInputBuilderOptions) -> str:
@@ -62,6 +59,5 @@ def visual_tool(
 
 
 def visual_tools() -> list[Tool]:
-    """Return the two visual tools: diagram and mockup. A chart is a slide kind, not a picture."""
     prompts = VisualPromptBuilder()
     return [visual_tool(kind, prompts) for kind in ("diagram", "mockup")]

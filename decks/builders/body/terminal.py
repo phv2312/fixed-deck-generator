@@ -1,5 +1,3 @@
-"""Terminal slides: a mocked terminal with commands and output."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import AMBER, CONTENT_TOP, CONTENT_W, GREEN, GREY, MARGIN, RADIUS, RED, TYPE
@@ -8,8 +6,6 @@ from decks.models.elements import Element, Line, Shape
 
 
 class TerminalBuilder(BaseBuilder[TerminalSlide]):
-    """Render a terminal window with commands, comments and output."""
-
     TYPE = "terminal"
     DESCRIPTION = (
         "Use this slide to show commands, comments and output in a terminal window. An example is "

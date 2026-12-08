@@ -1,5 +1,3 @@
-"""Key figure slides: tiles with a number, its label and a caption."""
-
 import math
 
 from decks.builders.base import BaseBuilder
@@ -10,8 +8,6 @@ from decks.models.elements import Element, Line, Shape, Text
 
 
 class KeyFiguresBuilder(BaseBuilder[KeyFiguresSlide]):
-    """Render a grid of key-figure tiles."""
-
     TYPE = "keyfigures"
     DESCRIPTION = (
         "Use this slide for hero numbers: a grid of tiles with a figure and a label. Each tile can "

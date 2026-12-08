@@ -1,0 +1,43 @@
+{
+  "title": "RACI",
+  "description": "Say who is responsible for each activity.",
+  "spec": {
+    "type": "raci",
+    "title": "Who does what",
+    "roles": [
+      "Sponsor",
+      "Lead",
+      "Business",
+      "IT"
+    ],
+    "activities": [
+      {
+        "name": "Approve budget",
+        "assignments": [
+          "A",
+          "R",
+          "C",
+          "I"
+        ]
+      },
+      {
+        "name": "Define requirements",
+        "assignments": [
+          "I",
+          "A",
+          "R",
+          "C"
+        ]
+      },
+      {
+        "name": "Build and test",
+        "assignments": [
+          "I",
+          "A",
+          "C",
+          "R"
+        ]
+      }
+    ]
+  }
+}

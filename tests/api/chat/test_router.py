@@ -14,7 +14,6 @@ WriteChat = Callable[[str, list[dict[str, object]]], Awaitable[None]]
 
 
 def parse_sse(text: str) -> list[tuple[str, str]]:
-    """Split an event stream into ``(event, data)`` pairs."""
     pairs = []
     for frame in filter(None, text.split("\n\n")):
         event_line, data_line = frame.split("\n")
@@ -25,7 +24,6 @@ def parse_sse(text: str) -> list[tuple[str, str]]:
 async def test_send_streams_one_sse_frame_per_event(
     client: AsyncClient, project: str, runner: ScriptedRunner
 ) -> None:
-    """Test that the answer is an event stream that ends with ``done``."""
     runner.events = [
         RunStarted(agent="interview", phase="draft"),
         Token(text="Hello"),
@@ -45,20 +43,17 @@ async def test_send_streams_one_sse_frame_per_event(
 
 
 async def test_send_to_unknown_project_is_404(client: AsyncClient, runner: ScriptedRunner) -> None:
-    """Test that an unknown project gives ``ProjectNotFoundError``, not a stream."""
     response = await client.post("/api/v1/projects/missing/chat", json={"message": "hi"})
     assert response.status_code == 404
     assert response.json()["code"] == "ProjectNotFoundError"
 
 
 async def test_send_rejects_an_empty_message(client: AsyncClient, project: str) -> None:
-    """Test that a blank message is a validation error."""
     response = await client.post(f"/api/v1/projects/{project}/chat", json={"message": "   "})
     assert response.status_code == 422
 
 
 async def test_history_of_a_new_project_is_empty(client: AsyncClient, project: str) -> None:
-    """Test that a project without a chat has no messages and no question."""
     response = await client.get(f"/api/v1/projects/{project}/chat")
     assert response.json() == {"messages": [], "running": False, "pending_question": None}
 
@@ -66,7 +61,6 @@ async def test_history_of_a_new_project_is_empty(client: AsyncClient, project: s
 async def test_history_lists_messages_tool_calls_and_the_pending_question(
     client: AsyncClient, project: str, write_chat: WriteChat
 ) -> None:
-    """Test the shape of the history: messages, calls with field urls, and the open question."""
     await write_chat(
         project,
         [
@@ -101,7 +95,6 @@ async def test_history_lists_messages_tool_calls_and_the_pending_question(
 async def test_history_clears_the_question_after_the_answer(
     client: AsyncClient, project: str, write_chat: WriteChat
 ) -> None:
-    """Test that an answer becomes the next user message and the question is no longer pending."""
     await write_chat(
         project,
         [
@@ -120,7 +113,6 @@ async def test_history_clears_the_question_after_the_answer(
 async def test_field_returns_the_full_value_with_its_own_type(
     client: AsyncClient, project: str, write_chat: WriteChat
 ) -> None:
-    """Test that a field is not cut, has its media type, and cannot run a script."""
     await write_chat(
         project,
         [{"role": "user", "content": "go"}, call("c1", "pic", {"svg": SVG}), output("c1", "ok")],
@@ -140,7 +132,6 @@ async def test_field_returns_the_full_value_with_its_own_type(
 async def test_field_download_sets_a_file_name(
     client: AsyncClient, project: str, write_chat: WriteChat
 ) -> None:
-    """Test that ``download=true`` adds an attachment header with the right extension."""
     await write_chat(project, [{"role": "user", "content": "go"}, call("c1", "pic", {"svg": SVG})])
     response = await client.get(
         f"/api/v1/projects/{project}/tool-calls/c1/fields/input.svg", params={"download": "true"}
@@ -149,7 +140,6 @@ async def test_field_download_sets_a_file_name(
 
 
 async def test_field_errors(client: AsyncClient, project: str, write_chat: WriteChat) -> None:
-    """Test the 404 and 422 answers of the field endpoint."""
     await write_chat(project, [{"role": "user", "content": "go"}, call("c1", "pic", {"a": 1})])
     base = f"/api/v1/projects/{project}/tool-calls"
     missing_call = await client.get(f"{base}/nope/fields/output")
@@ -165,7 +155,6 @@ async def test_field_errors(client: AsyncClient, project: str, write_chat: Write
 
 
 def test_every_route_is_documented() -> None:
-    """Test that each chat route has a summary, its own description, and responses."""
     for route in chat.router.routes:
         assert isinstance(route, APIRoute)
         docstring = inspect.cleandoc(route.endpoint.__doc__ or "")
@@ -178,7 +167,6 @@ def test_every_route_is_documented() -> None:
 async def test_lock_is_held_until_the_stream_ends(
     client: AsyncClient, app: FastAPI, project: str
 ) -> None:
-    """Test that the project stays locked while events are sent, and is free afterwards."""
     codes: list[int] = []
 
     class DeletingRunner(ScriptedRunner):

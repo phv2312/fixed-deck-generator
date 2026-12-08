@@ -3,12 +3,10 @@ from tests.api.chat.conftest import QUESTION_ARGS, SVG, assistant, call, output
 
 
 def user(text: str) -> dict[str, object]:
-    """Return a user item."""
     return {"role": "user", "content": text}
 
 
 def test_groups_items_into_messages() -> None:
-    """Test that user items and assistant items become alternating messages."""
     transcript = ChatTranscript(
         [
             user("hi"),
@@ -29,7 +27,6 @@ def test_groups_items_into_messages() -> None:
 
 
 def test_tool_call_has_summary_status_and_field_refs() -> None:
-    """Test that a finished call has a short summary and fields with size, mime and preview."""
     transcript = ChatTranscript(
         [user("go"), call("c1", "make_picture", {"svg": SVG}), output("c1", "ok\nsecond line")]
     )
@@ -43,14 +40,12 @@ def test_tool_call_has_summary_status_and_field_refs() -> None:
 
 
 def test_call_without_output_is_running_or_error() -> None:
-    """Test that an unfinished call is running during a turn and an error after it stopped."""
     items = [user("go"), call("c1", "slow", {})]
     assert ChatTranscript(items, running=True).messages[1].tool_calls[0].status == "running"
     assert ChatTranscript(items, running=False).messages[1].tool_calls[0].status == "error"
 
 
 def test_question_is_pending_until_the_user_answers() -> None:
-    """Test that an unanswered question is pending and an answer clears it."""
     asked = [user("go"), call("c1", "ask_user_question", QUESTION_ARGS), output("c1", "question=")]
     transcript = ChatTranscript(asked)
     question = transcript.messages[1].question
@@ -62,14 +57,12 @@ def test_question_is_pending_until_the_user_answers() -> None:
 
 
 def test_bad_arguments_do_not_break_the_transcript() -> None:
-    """Test that a call with arguments that are not JSON still shows, without fields."""
     broken = {"type": "function_call", "call_id": "c1", "name": "x", "arguments": "{oops"}
     (tool,) = ChatTranscript([user("go"), broken]).messages[1].tool_calls
     assert tool.fields == []
 
 
 def test_values_of_gives_full_values() -> None:
-    """Test that the full value of a field is not cut."""
     transcript = ChatTranscript([user("go"), call("c1", "pic", {"svg": SVG, "n": 3})])
     values = transcript.values_of("c1")
     assert values is not None

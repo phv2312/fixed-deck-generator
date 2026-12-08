@@ -1,0 +1,8 @@
+{
+  "title": "Statement",
+  "description": "One strong message on its own.",
+  "spec": {
+    "type": "statement",
+    "title": "We recommend option B"
+  }
+}

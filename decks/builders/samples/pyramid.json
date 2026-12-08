@@ -1,0 +1,22 @@
+{
+  "title": "Pyramid",
+  "description": "Show levels that build on each other.",
+  "spec": {
+    "type": "pyramid",
+    "title": "Good decisions build on good data",
+    "levels": [
+      {
+        "label": "Decisions",
+        "text": "What we do"
+      },
+      {
+        "label": "Insight",
+        "text": "What we learn"
+      },
+      {
+        "label": "Data",
+        "text": "What we record"
+      }
+    ]
+  }
+}

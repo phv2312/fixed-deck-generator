@@ -1,5 +1,3 @@
-"""Save each revision of the built deck: the deck and its build state."""
-
 from dataclasses import dataclass
 
 from decks.agents.exceptions import DeckMissingError

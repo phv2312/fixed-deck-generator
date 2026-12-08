@@ -4,8 +4,6 @@ from decks.api.openapi import RouteDoc
 
 
 class ProjectDocs:
-    """Swagger text of the project endpoints."""
-
     LIST: ClassVar[RouteDoc] = RouteDoc(
         "List projects",
         "Return one page of projects. The project that changed last comes first.",

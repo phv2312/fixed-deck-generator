@@ -1,5 +1,3 @@
-"""RACI slides: responsibility assignments per activity."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import CONTENT_TOP, CONTENT_W, MARGIN, RULE, TYPE, W
@@ -15,8 +13,6 @@ RACI_STYLE = {
 
 
 class RaciBuilder(BaseBuilder[RaciSlide]):
-    """Render a RACI matrix with a legend."""
-
     TYPE = "raci"
     DESCRIPTION = (
         "Use this slide to assign Responsible, Accountable, Consulted and Informed roles to "

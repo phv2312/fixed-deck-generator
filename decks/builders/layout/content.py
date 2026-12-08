@@ -1,5 +1,3 @@
-"""Content slides: title, lead, body and optional callout box."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, RADIUS, RULE, TYPE, W
@@ -9,7 +7,6 @@ from decks.text_metrics import TextMetrics
 
 
 def lead_text(lead: list[str], y: float = 112) -> list[Element]:
-    """Return the optional lead paragraph element below a title."""
     if not lead:
         return []
     return [
@@ -26,8 +23,6 @@ def lead_text(lead: list[str], y: float = 112) -> list[Element]:
 
 
 class ContentBuilder(BaseBuilder[ContentSlide]):
-    """Render a standard content slide with bullets or a single statement."""
-
     TYPE = "content"
     DESCRIPTION = (
         "Use this slide for general text. It has body lines or bullets. You can add a lead "

@@ -63,6 +63,8 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
   const [issues, setIssues] = useState<LayoutIssue[]>([]);
 
   const deck = query.data;
+  // A deleted slide can leave the index past the end of the deck.
+  if (deck && deck.slides.length > 0 && slideIndex >= deck.slides.length) setSlideIndex(deck.slides.length - 1);
   const slide = deck?.slides[slideIndex];
   const selected = locked ? undefined : slide?.elements.find((el) => el.id === selectedId);
 

@@ -1,5 +1,3 @@
-"""Data of the visual pipeline: requests, issues, results and the asset manifest."""
-
 from typing import Literal
 
 from pydantic import BaseModel, Field

@@ -1,0 +1,32 @@
+{
+  "title": "Evaluation matrix",
+  "description": "Rate options against criteria.",
+  "spec": {
+    "type": "evaluation",
+    "title": "Option B meets most criteria",
+    "criteria": [
+      "Technology",
+      "Cost",
+      "Risk"
+    ],
+    "options": [
+      "Option A",
+      "Option B"
+    ],
+    "scores": [
+      [
+        1,
+        4
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        1,
+        3
+      ]
+    ],
+    "recommended": 1
+  }
+}

@@ -4,7 +4,6 @@ from fastapi import APIRouter, Header, Query, Response
 from fastapi.responses import HTMLResponse
 
 from decks.api.deck.deps import DeckServiceDep
-from decks.api.deck.etags import ETags
 from decks.api.deck.openapi.descriptions import DeckDocs
 from decks.api.deck.openapi.responses import DeckResponses
 from decks.api.deck.payloads import (
@@ -16,15 +15,18 @@ from decks.api.deck.payloads import (
     ElementId,
     ElementOrder,
     ElementUpdate,
+    SlideCreate,
+    SlideCreatedResponse,
+    SlideId,
     SlideIndex,
+    SlidesResponse,
 )
 from decks.api.deps import ProjectLock
+from decks.api.etags import CACHE_CONTROL, ETags
 from decks.api.projects.payloads import ProjectId
 
 router = APIRouter()
 
-# Keep the page, but ask the server each time: an unchanged slide costs a 304, not a render.
-CACHE_CONTROL = "private, max-age=0, must-revalidate"
 
 DECK = "/{project_id}/deck"
 ELEMENTS = DECK + "/slides/{index}/elements"
@@ -39,7 +41,6 @@ ElementPath = ELEMENTS + "/{element_id}"
     responses=DeckResponses.READ,
 )
 async def read_deck(project_id: ProjectId, decks: DeckServiceDep) -> DeckResponse:
-    """Return the deck."""
     return DeckResponse.from_info(await decks.get(project_id))
 
 
@@ -56,12 +57,46 @@ async def read_slide_html(
     decks: DeckServiceDep,
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
-    """Return one slide as an HTML page, or 304 when the client has this revision."""
     page = await decks.slide_html(project_id, index, ETags.revision_of(if_none_match))
     headers = {"ETag": ETags.header_of(page.revision), "Cache-Control": CACHE_CONTROL}
     if page.html is None:
         return Response(status_code=304, headers=headers)
     return HTMLResponse(page.html, headers=headers)
+
+
+@router.post(
+    DECK + "/slides",
+    status_code=201,
+    summary=DeckDocs.ADD_SLIDE.summary,
+    description=DeckDocs.ADD_SLIDE.description,
+    response_model=SlideCreatedResponse,
+    responses=DeckResponses.ADD_SLIDE,
+    dependencies=[ProjectLock],
+)
+async def add_slide(
+    project_id: ProjectId, body: SlideCreate, decks: DeckServiceDep
+) -> SlideCreatedResponse:
+    result = await decks.add_slide(project_id, body.to_new_slide(), body.base_revision)
+    return SlideCreatedResponse.from_result(result)
+
+
+@router.delete(
+    DECK + "/slides/{slide_id}",
+    summary=DeckDocs.REMOVE_SLIDE.summary,
+    description=DeckDocs.REMOVE_SLIDE.description,
+    response_model=SlidesResponse,
+    responses=DeckResponses.REMOVE_SLIDE,
+    dependencies=[ProjectLock],
+)
+async def delete_slide(
+    project_id: ProjectId,
+    slide_id: SlideId,
+    decks: DeckServiceDep,
+    base_revision: Annotated[
+        int | None, Query(description="The deck revision that the client saw.")
+    ] = None,
+) -> SlidesResponse:
+    return SlidesResponse.from_result(await decks.remove_slide(project_id, slide_id, base_revision))
 
 
 @router.post(
@@ -76,7 +111,6 @@ async def read_slide_html(
 async def add_element(
     project_id: ProjectId, index: SlideIndex, body: ElementCreate, decks: DeckServiceDep
 ) -> EditResponse:
-    """Add one element."""
     result = await decks.add_element(project_id, index, body.kind, body.props, body.base_revision)
     return EditResponse.from_result(result)
 
@@ -96,7 +130,6 @@ async def update_element(
     body: ElementUpdate,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Change one element."""
     result = await decks.update_element(
         project_id, index, element_id, body.changes, body.base_revision
     )
@@ -120,7 +153,6 @@ async def delete_element(
         int | None, Query(description="The deck revision that the client saw.")
     ] = None,
 ) -> EditResponse:
-    """Delete one element."""
     result = await decks.delete_element(project_id, index, element_id, base_revision)
     return EditResponse.from_result(result)
 
@@ -141,7 +173,6 @@ async def duplicate_element(
     body: ElementDuplicate,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Duplicate one element."""
     result = await decks.duplicate_element(project_id, index, element_id, body.base_revision)
     return EditResponse.from_result(result)
 
@@ -161,7 +192,6 @@ async def reorder_element(
     body: ElementOrder,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Change the stacking order of one element."""
     result = await decks.reorder_element(
         project_id, index, element_id, body.move, body.base_revision
     )
@@ -183,7 +213,6 @@ async def ai_edit_element(
     body: ElementAiEdit,
     decks: DeckServiceDep,
 ) -> EditResponse:
-    """Change the content of one element with an instruction."""
     result = await decks.ai_edit(
         project_id, index, element_id, body.instruction, body.base_revision
     )

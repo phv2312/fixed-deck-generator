@@ -1,0 +1,41 @@
+{
+  "title": "Gantt chart",
+  "description": "Plan workstreams over periods.",
+  "spec": {
+    "type": "gantt",
+    "title": "Programme plan",
+    "periods": [
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4"
+    ],
+    "rows": [
+      {
+        "name": "Concept",
+        "start": 0,
+        "end": 0,
+        "progress": 100
+      },
+      {
+        "name": "Build",
+        "start": 1,
+        "end": 2,
+        "progress": 40
+      },
+      {
+        "name": "Roll-out",
+        "start": 3,
+        "end": 3,
+        "progress": 0
+      }
+    ],
+    "milestones": [
+      {
+        "label": "Go-live",
+        "at": 3
+      }
+    ],
+    "today": 1.5
+  }
+}

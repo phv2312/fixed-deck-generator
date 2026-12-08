@@ -45,15 +45,11 @@ URL = "/api/v1/projects/{}/deck"
 
 
 class FakeVisuals(VisualService):
-    """A visual service without Chrome: it stores the new picture as ``v2``."""
-
     @property
     def available(self) -> bool:
-        """Say that Chrome is there."""
         return True
 
     async def save(self, kind, alt, svg, theme, parent=None) -> VisualResult:  # noqa: ANN001
-        """Store ``svg`` as ``v2`` and return its result."""
         manifest = VisualManifest(id="v2", kind=kind, alt=alt, theme=theme, parent=parent)
         await self._assets.save(manifest, svg, b"png")
         return VisualResult(ok=True, id="v2", path="assets/v2.png", alt=alt)
@@ -61,7 +57,6 @@ class FakeVisuals(VisualService):
 
 @pytest.fixture
 def install(app: FastAPI) -> Callable[[list], None]:
-    """Return a function that makes the container edit with a scripted model."""
     container: Container = app.state.container
 
     def use(script: list) -> None:
@@ -77,7 +72,6 @@ def install(app: FastAPI) -> Callable[[list], None]:
 
 @pytest.fixture
 async def project(client: AsyncClient, app: FastAPI) -> str:
-    """A project whose slide has a text, a table, a chart and a picture of visual ``v1``."""
     created = (await client.post("/api/v1/projects", json={"name": "Deck"})).json()
     picture = Image(
         id="im1",
@@ -102,24 +96,20 @@ async def project(client: AsyncClient, app: FastAPI) -> str:
 
 
 async def ai_edit(client: AsyncClient, project: str, element: str, text: str = "do it") -> dict:
-    """POST an AI edit and return the status and the JSON body."""
     url = f"{URL.format(project)}/slides/0/elements/{element}/ai-edit"
     response = await client.post(url, json={"instruction": text})
     return {"status": response.status_code, **response.json()}
 
 
 async def read(client: AsyncClient, project: str) -> dict:
-    """Return the deck response."""
     return (await client.get(URL.format(project))).json()
 
 
 def props(deck: dict, element_id: str) -> dict:
-    """Return the props of one element of the first slide."""
     return next(e for e in deck["slides"][0]["elements"] if e["id"] == element_id)["props"]
 
 
 def insert(index: int, cells: list[str]) -> list:
-    """The steps of a table agent that inserts one row."""
     return [
         [function_call("read_table", {}, call_id="a")],
         [function_call("insert_row", {"index": index, "cells": cells}, call_id="b")],
@@ -130,7 +120,6 @@ def insert(index: int, cells: list[str]) -> list:
 async def test_one_ai_edit_saves_every_tool_change(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that the changes of two tool calls are both in the saved table."""
     script = insert(2, ["A", "1"])
     script.insert(
         2, [function_call("update_cell", {"row": 1, "col": 0, "text": "CTC2"}, call_id="c")]
@@ -148,7 +137,6 @@ async def test_one_ai_edit_saves_every_tool_change(
 async def test_the_box_of_the_element_does_not_change(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that an AI edit leaves x, y and w as they were."""
     install(insert(1, ["A", "1"]))
 
     await ai_edit(client, project, "tb1")
@@ -160,7 +148,6 @@ async def test_the_box_of_the_element_does_not_change(
 async def test_an_edit_that_changes_nothing_is_refused_and_leaves_no_step(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that a reply without a change gives 422 with the reply, and keeps the deck."""
     install([[assistant_message("I cannot sort by magic")]])
 
     body = await ai_edit(client, project, "tb1")
@@ -174,7 +161,6 @@ async def test_an_edit_that_changes_nothing_is_refused_and_leaves_no_step(
 async def test_a_run_that_breaks_after_a_save_restores_the_deck(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that a failure after the first save brings back the table."""
     install(insert(1, ["A", "1"])[:2])  # the script ends before the reply
 
     body = await ai_edit(client, project, "tb1")
@@ -189,7 +175,6 @@ async def test_a_run_that_breaks_after_a_save_restores_the_deck(
 async def test_other_kinds_of_element_are_refused(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that text and a picture of unknown source give 422."""
     install([])
 
     text = await ai_edit(client, project, "t1")
@@ -203,7 +188,6 @@ async def test_other_kinds_of_element_are_refused(
 async def test_missing_element_and_slide_give_404(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that a bad element id and a bad slide index are not found."""
     install([])
 
     missing = await ai_edit(client, project, "nope")
@@ -217,7 +201,6 @@ async def test_missing_element_and_slide_give_404(
 async def test_a_stale_revision_gives_409(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that an old base revision is refused."""
     install([])
     url = f"{URL.format(project)}/slides/0/elements/tb1/ai-edit"
 
@@ -229,7 +212,6 @@ async def test_a_stale_revision_gives_409(
 async def test_the_chart_agent_keeps_one_series_for_a_doughnut(
     client: AsyncClient, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that a doughnut with two series is refused to the agent, and the next call saves."""
     two = {
         "type": "doughnut",
         "categories": ["Q1", "Q2"],
@@ -256,7 +238,6 @@ async def test_the_chart_agent_keeps_one_series_for_a_doughnut(
 async def test_the_picture_is_drawn_again_and_the_source_moves(
     client: AsyncClient, app: FastAPI, project: str, install: Callable[[list], None]
 ) -> None:
-    """Test that the new picture is saved as v2 from v1 and the image points at it."""
     install(
         [
             [function_call("save_image", {"svg": SVG, "alt": "bigger"}, call_id="a")],
@@ -277,7 +258,6 @@ async def test_the_picture_is_drawn_again_and_the_source_moves(
 async def test_a_picture_that_nothing_uses_is_removed(
     client: AsyncClient, app: FastAPI, project: str, install: Callable[[list], None], tmp_path: Path
 ) -> None:
-    """Test that a made picture that the deck and the plan do not use is removed."""
     repos = await app.state.container.repositories.for_project(project)
     await repos.assets.save(
         VisualManifest(id="v7", kind="diagram", alt="old", theme="green", parent="v1"), SVG, b"p"
@@ -291,7 +271,6 @@ async def test_a_picture_that_nothing_uses_is_removed(
 
 
 async def test_slide_html_inlines_an_asset(client: AsyncClient, app: FastAPI, project: str) -> None:
-    """The slide page holds the picture bytes, read from the storage by its key."""
     repos = await app.state.container.repositories.for_project(project)
     deck = await repos.deck.load()
     slide = deck.slides[0].updated("im1", {"src": "assets/v1.png"})

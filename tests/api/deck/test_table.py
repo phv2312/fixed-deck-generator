@@ -26,7 +26,6 @@ TABLE = Table(
 
 @pytest.fixture
 async def project(client: AsyncClient, app: FastAPI) -> str:
-    """A project with one slide that holds ``TABLE``. Return its id."""
     created = (await client.post("/api/v1/projects", json={"name": "Deck"})).json()
     slide = Slide(id="p1", family="body", kind="table", elements=[TABLE])
     deck = Deck(revision=1, theme="green", palette=THEMES["green"], font=FONT, slides=[slide])
@@ -36,19 +35,16 @@ async def project(client: AsyncClient, app: FastAPI) -> str:
 
 
 async def patch(client: AsyncClient, project: str, changes: dict) -> dict:
-    """PATCH the table and return the JSON body."""
     url = f"/api/v1/projects/{project}/deck/slides/0/elements/tb1"
     response = await client.patch(url, json={"changes": changes})
     return {"status": response.status_code, **response.json()}
 
 
 def rows(count: int, columns: int = 2) -> list[list[str]]:
-    """Return ``count`` rows of ``columns`` cells."""
     return [[f"r{i}c{j}" for j in range(columns)] for i in range(count)]
 
 
 async def test_text_edit_keeps_the_layout(client: AsyncClient, project: str) -> None:
-    """Test that a change of cell text alone leaves the height and the font as they are."""
     body = await patch(
         client, project, {"rows": [["Head", "Score"], ["CTC", "99"], ["RNN-T", "14"]]}
     )
@@ -60,7 +56,6 @@ async def test_text_edit_keeps_the_layout(client: AsyncClient, project: str) -> 
 
 
 async def test_added_row_grows_the_table(client: AsyncClient, project: str) -> None:
-    """Test that one more row makes the table one row height taller."""
     body = await patch(client, project, {"rows": rows(4)})
 
     props = body["element"]["props"]
@@ -69,7 +64,6 @@ async def test_added_row_grows_the_table(client: AsyncClient, project: str) -> N
 
 
 async def test_many_rows_shrink_the_rows_and_the_font(client: AsyncClient, project: str) -> None:
-    """Test that 13 rows share the table height and take a smaller font, as the builder does."""
     props = (await patch(client, project, {"rows": rows(14)}))["element"]["props"]
 
     assert props["row_height"] == pytest.approx(450 / 14)
@@ -80,7 +74,6 @@ async def test_many_rows_shrink_the_rows_and_the_font(client: AsyncClient, proje
 async def test_added_column_gets_a_width_and_an_alignment(
     client: AsyncClient, project: str
 ) -> None:
-    """Test that a third column makes new widths that sum to 1 and a 3 entry alignment."""
     props = (await patch(client, project, {"rows": rows(3, columns=3)}))["element"]["props"]
 
     assert len(props["col_widths"]) == 3
@@ -90,7 +83,6 @@ async def test_added_column_gets_a_width_and_an_alignment(
 
 
 async def test_removed_row_and_column_drop_the_highlight(client: AsyncClient, project: str) -> None:
-    """Test that a highlight that leaves the table becomes null instead of an error."""
     props = (await patch(client, project, {"rows": [["Head"], ["CTC"]]}))["element"]["props"]
 
     assert props["highlight_row"] is None  # only the body row 0 is left
@@ -112,7 +104,6 @@ async def test_removed_row_and_column_drop_the_highlight(client: AsyncClient, pr
 async def test_invalid_table_change_is_refused(
     client: AsyncClient, project: str, changes: dict
 ) -> None:
-    """Test that a ragged table, bad rows, or a list of the wrong size gives 422."""
     body = await patch(client, project, changes)
 
     assert body["status"] == 422
@@ -120,7 +111,6 @@ async def test_invalid_table_change_is_refused(
 
 
 async def test_cell_overflow_is_reported(client: AsyncClient, project: str) -> None:
-    """Test that a very long cell shows as an issue on the table."""
     long = "word " * 200
     body = await patch(client, project, {"rows": [["Head", "Score"], [long, "1"], ["a", "2"]]})
 
@@ -130,7 +120,6 @@ async def test_cell_overflow_is_reported(client: AsyncClient, project: str) -> N
 async def test_client_values_win_over_the_computed_layout(
     client: AsyncClient, project: str
 ) -> None:
-    """Test that an explicit height in the same patch is kept when the rows change shape."""
     props = (await patch(client, project, {"rows": rows(4), "h": 300}))["element"]["props"]
 
     assert props["h"] == 300

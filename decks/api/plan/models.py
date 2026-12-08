@@ -15,5 +15,4 @@ class PlanSnapshot(BaseModel):
 
     @property
     def can_approve(self) -> bool:
-        """Whether the plan is complete and waits for approval."""
         return not self.plan.missing and not self.plan.approved

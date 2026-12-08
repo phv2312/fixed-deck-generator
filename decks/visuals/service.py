@@ -1,5 +1,3 @@
-"""The visual pipeline: check an SVG, render it, store it, and render it again on a new theme."""
-
 import asyncio
 
 from decks.models.theme import ThemeName
@@ -19,8 +17,6 @@ CONTENT_WARNING = "content_not_verified: numbers and labels are not checked; tre
 
 
 class VisualService:
-    """Save visuals of one project. It never trusts the agent that wrote the SVG."""
-
     def __init__(
         self,
         assets: AssetRepository,
@@ -34,11 +30,9 @@ class VisualService:
 
     @property
     def available(self) -> bool:
-        """Whether visuals can be made: Chrome is installed."""
         return self._rasterizer.available
 
     async def check(self, svg: str, theme: ThemeName) -> list[VisualIssue]:
-        """Run every check. A Chrome failure becomes an issue; it does not raise."""
         pixels = PICTURE_SIZE
         issues = self._checker.static(svg, pixels)
         if any(i.severity == "error" for i in issues):
@@ -60,10 +54,6 @@ class VisualService:
     async def save(
         self, kind: VisualKind, alt: str, svg: str, theme: ThemeName, parent: str | None = None
     ) -> VisualResult:
-        """Check ``svg``. When it passes, render it and store it as a new asset.
-
-        ``parent`` is the id of the picture that this one is an edit of.
-        """
         issues = await self.check(svg, theme)
         if any(i.severity == "error" for i in issues):
             return VisualResult(ok=False, issues=issues)
@@ -96,10 +86,6 @@ class VisualService:
         )
 
     async def sync(self, theme: ThemeName) -> list[str]:
-        """Render again every asset whose PNG has another theme. Return warnings.
-
-        It needs no LLM call: the SVG source uses tokens only.
-        """
         warnings: list[str] = []
         for manifest in await self._assets.manifests():
             if manifest.theme == theme:
@@ -127,5 +113,4 @@ class VisualService:
         return gone
 
     async def usable(self, path: str) -> bool:
-        """Return ``True`` when ``path`` is an asset path of a stored picture."""
         return await self._assets.exists(path)

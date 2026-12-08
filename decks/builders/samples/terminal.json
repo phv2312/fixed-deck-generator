@@ -1,0 +1,38 @@
+{
+  "title": "Terminal",
+  "description": "Show commands and their output.",
+  "spec": {
+    "type": "terminal",
+    "title": "Deploying takes three commands",
+    "lines": [
+      {
+        "text": "Install dependencies",
+        "kind": "comment"
+      },
+      {
+        "text": "make install",
+        "kind": "command"
+      },
+      {
+        "text": "Done",
+        "kind": "output"
+      },
+      {
+        "text": "make test",
+        "kind": "command"
+      },
+      {
+        "text": "42 passed",
+        "kind": "output"
+      },
+      {
+        "text": "make deploy",
+        "kind": "command"
+      },
+      {
+        "text": "Deployed to staging",
+        "kind": "output"
+      }
+    ]
+  }
+}

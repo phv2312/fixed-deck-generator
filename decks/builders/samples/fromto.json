@@ -1,0 +1,22 @@
+{
+  "title": "From and to",
+  "description": "Contrast the current state with the target state.",
+  "spec": {
+    "type": "fromto",
+    "title": "Reporting becomes automatic",
+    "left": {
+      "head": "Today",
+      "items": [
+        "Manual, weekly",
+        "Many spreadsheets"
+      ]
+    },
+    "right": {
+      "head": "Target",
+      "items": [
+        "Automatic, daily",
+        "One platform"
+      ]
+    }
+  }
+}

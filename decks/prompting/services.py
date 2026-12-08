@@ -24,7 +24,6 @@ class PromptTemplates:
         )
 
     def render(self, template: str, /, **context: object) -> str:
-        """Render ``template`` with ``context`` and return the prompt text."""
         try:
             return self._env.get_template(template).render(**context)
         except TemplateNotFound as error:

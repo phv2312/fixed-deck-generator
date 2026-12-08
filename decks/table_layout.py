@@ -28,34 +28,27 @@ type Align = Literal["left", "center", "right"]
 
 @dataclass(frozen=True)
 class CellOverflow:
-    """A cell whose text needs more height than its row has."""
-
     row: int
     col: int
     need: float
 
 
 class TableLayout:
-    """Compute and repair the layout of a ``Table``."""
-
     def __init__(self, metrics: TextMetrics | None = None) -> None:
         self._metrics = metrics or TextMetrics()
 
     @staticmethod
     def font_step(body_rows: int) -> float:
-        """Return the largest font size on the type scale that suits ``body_rows`` rows."""
         if body_rows <= 8:
             return float(TYPE["body_l"])
         return float(TYPE["body"] if body_rows <= 12 else TYPE["small"])
 
     @staticmethod
     def row_height(total_rows: int) -> float:
-        """Return the height of one row when ``total_rows`` rows share the table height."""
         return min(MAX_ROW_H, TABLE_H / max(1, total_rows))
 
     @staticmethod
     def col_widths(rows: list[list[str]]) -> list[float]:
-        """Return the width of each column as a fraction of the table, from the longest cell."""
         weights = [
             max(MIN_WEIGHT, min(MAX_WEIGHT, max(len(row[j]) for row in rows)))
             for j in range(len(rows[0]))
@@ -64,7 +57,6 @@ class TableLayout:
 
     @staticmethod
     def auto_align(body: list[list[str]], columns: int) -> list[Align]:
-        """Return ``right`` for a column of numbers and ``left`` for any other column."""
         return [
             "right" if all(NUM.match(row[j]) for row in body) else "left" for j in range(columns)
         ]
@@ -79,7 +71,6 @@ class TableLayout:
         return self.relaid(after)
 
     def layout_changes(self, before: Table, after: Table) -> dict[str, object]:
-        """Return the layout fields that ``after`` needs, or none when the shape is as before."""
         laid = self.adapted(before, after)
         return {} if laid is after else laid.model_dump(include=set(LAYOUT_FIELDS))
 
@@ -111,7 +102,6 @@ class TableLayout:
         )
 
     def overflow(self, table: Table) -> list[CellOverflow]:
-        """Return the cells that need more height than their row has."""
         if not table.rows:
             return []
         row_h, widths = self._row_height(table), self._widths(table)
@@ -125,7 +115,6 @@ class TableLayout:
         return found
 
     def fitted(self, table: Table) -> Table:
-        """Return ``table`` with the largest font size at which every cell fits its row."""
         if not table.rows:
             return table
         row_h, widths = self._row_height(table), self._widths(table)
@@ -150,7 +139,6 @@ class TableLayout:
 
     @staticmethod
     def _matching[T](values: list[T] | None, columns: int) -> list[T] | None:
-        """Return ``values`` when it has one entry for each column, else ``None``."""
         return values if values and len(values) == columns else None
 
     @staticmethod

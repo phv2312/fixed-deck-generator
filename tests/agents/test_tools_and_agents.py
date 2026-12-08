@@ -16,7 +16,6 @@ from tests.agents.conftest import make_context
 
 @pytest.mark.parametrize("tool", [*INTERVIEW_TOOLS, *DECK_TOOLS], ids=lambda t: t.name)
 def test_tool_schema_is_strict_and_dict_free(tool: FunctionTool) -> None:
-    """Every tool uses strict schema and has no free-form object parameter."""
     assert tool.strict_json_schema
     assert '"additionalProperties": true' not in json.dumps(tool.params_json_schema)
     assert "context" not in tool.params_json_schema.get("properties", {})
@@ -27,7 +26,6 @@ def _interviewer() -> Agent[ProjectContext]:
 
 
 async def test_interviewer_records_a_fact_and_replies(repos: Repos) -> None:
-    """The interviewer records a fact and ends the turn with its text reply."""
     ctx = make_context(repos, ScriptedModel([]))
     script = ScriptedModel(
         [
@@ -50,7 +48,6 @@ async def test_interviewer_records_a_fact_and_replies(repos: Repos) -> None:
 
 
 async def test_question_ends_the_turn_and_emits_event(repos: Repos) -> None:
-    """ask_user_question stops the interview agent and emits a question event."""
     ctx = make_context(repos, ScriptedModel([]))
     script = ScriptedModel(
         [
@@ -82,12 +79,10 @@ async def test_question_ends_the_turn_and_emits_event(repos: Repos) -> None:
 
 @pytest.mark.parametrize("tool", [*INTERVIEW_TOOLS, *DECK_TOOLS], ids=lambda t: t.name)
 def test_every_tool_reports_concrete_errors(tool: FunctionTool) -> None:
-    """No tool falls back to the SDK's generic error message."""
     assert tool._failure_error_function is tool_error
 
 
 async def test_tool_failure_names_the_cause(repos: Repos) -> None:
-    """A failing tool returns the error message to the model, not a generic text."""
     ctx = make_context(repos, ScriptedModel([]))
     script = ScriptedModel(
         [
@@ -106,7 +101,6 @@ async def test_tool_failure_names_the_cause(repos: Repos) -> None:
 
 
 async def test_interview_prompt_holds_the_current_plan(repos: Repos) -> None:
-    """The instructions of every turn carry the plan, so the agent needs no extra read."""
     ctx = make_context(repos, ScriptedModel([]))
     await ctx.interview.set_meta("audience", "board")
     agent = _interviewer()
@@ -117,7 +111,6 @@ async def test_interview_prompt_holds_the_current_plan(repos: Repos) -> None:
 
 
 async def test_tool_output_is_json(repos: Repos) -> None:
-    """A tool sends JSON text to the model, not the repr of a pydantic model."""
     ctx = make_context(repos, ScriptedModel([]))
     script = ScriptedModel(
         [

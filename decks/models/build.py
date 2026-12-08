@@ -27,10 +27,6 @@ class BuildState(BaseModel):
     repairs_remaining: int = MAX_REPAIRS
 
     def with_edited(self, slide_id: str) -> "BuildState":
-        """Return a copy where the build record of ``slide_id`` is marked as edited by hand.
-
-        A slide without a build record is left as it is.
-        """
         built = self.built.get(slide_id)
         if built is None:
             return self

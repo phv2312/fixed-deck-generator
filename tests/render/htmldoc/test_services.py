@@ -23,23 +23,19 @@ BOX = {"x": 1, "y": 2, "w": 30, "h": 40}
 
 
 def make_deck(*elements: Element) -> Deck:
-    """Build a one-slide deck that holds ``elements``."""
     slide = Slide(id="s1", family="body", kind="content", elements=list(elements))
     return Deck(revision=1, theme="green", palette=THEMES["green"], font=FONT, slides=[slide])
 
 
 def body(text: str) -> str:
-    """Return the escaped text body that ``HtmlRenderer`` makes for ``text``."""
     return HtmlRenderer(make_deck()).text_body(text)
 
 
 def test_text_without_bullets_is_only_escaped() -> None:
-    """Plain text keeps its old output, so wrapped prose is not indented."""
     assert body("a < b\nc") == "a &lt; b\nc"
 
 
 def test_bullet_lines_hang_their_wrapped_lines() -> None:
-    """A bullet line gets a fixed-width marker and a negative first-line indent."""
     html = body(f"{BULLET}one & two\n{BULLET}three")
 
     assert html.count("padding-left:1em;text-indent:-1em") == 2
@@ -49,7 +45,6 @@ def test_bullet_lines_hang_their_wrapped_lines() -> None:
 
 
 def test_non_bullet_line_beside_bullets_is_not_hung() -> None:
-    """A plain line in a mixed text keeps the normal left edge."""
     html = body(f"intro\n{BULLET}point")
 
     assert html.count("padding-left:1em") == 1
@@ -57,7 +52,6 @@ def test_non_bullet_line_beside_bullets_is_not_hung() -> None:
 
 
 def test_document_uses_the_bullet_markup() -> None:
-    """The full document carries the hanging markup for a bulleted Text element."""
     deck = make_deck(Text(text=f"{BULLET}hello", **BOX))
 
     assert "text-indent:-1em" in HtmlRenderer(deck).document()
@@ -84,14 +78,12 @@ def test_document_uses_the_bullet_markup() -> None:
     ],
 )
 def test_each_element_type_has_its_markup(element: Element, expected: str) -> None:
-    """Every element type renders its own markup inside the slide."""
     slides = HtmlRenderer(make_deck(element)).slides()
 
     assert expected in slides[0]
 
 
 def test_slides_return_one_section_per_slide() -> None:
-    """``slides`` returns one ``<section>`` string per slide."""
     slides = HtmlRenderer(make_deck(Shape(**BOX))).slides()
 
     assert len(slides) == 1
@@ -99,12 +91,10 @@ def test_slides_return_one_section_per_slide() -> None:
 
 
 def test_missing_color_renders_as_none() -> None:
-    """A shape with no fill gets the CSS value ``none``."""
     assert "background:none;" in HtmlRenderer(make_deck(Shape(**BOX))).document()
 
 
 def test_page_style_sets_title_and_backdrop() -> None:
-    """The viewer page takes its title and backdrop from ``HtmlPageStyle``."""
     style = HtmlPageStyle(title="A & B", backdrop="#123456")
 
     page = HtmlRenderer(make_deck(), style).document()
@@ -118,12 +108,10 @@ def test_page_style_sets_title_and_backdrop() -> None:
     ["http://x/a.png", "https://x/a.png", "data:image/png;base64,AAAA", "missing/file.png"],
 )
 def test_img_src_keeps_remote_data_and_missing_sources(src: str) -> None:
-    """Only an existing local file is inlined."""
     assert img_src(src) == src
 
 
 def test_img_src_inlines_a_local_file(tmp_path: Path) -> None:
-    """A local file becomes a data URI with its MIME type."""
     path = tmp_path / "a.png"
     path.write_bytes(b"png")
 
@@ -131,7 +119,6 @@ def test_img_src_inlines_a_local_file(tmp_path: Path) -> None:
 
 
 def test_slide_document_holds_only_the_chosen_slide() -> None:
-    """The page of one slide has its text and no other slide."""
     deck = make_deck(Text(**BOX, text="first"))
     second = deck.slides[0].model_copy(update={"elements": [Text(**BOX, text="second")]})
     deck.slides.append(second)
@@ -141,7 +128,6 @@ def test_slide_document_holds_only_the_chosen_slide() -> None:
 
 
 def test_every_element_carries_its_id_for_the_editor_overlay() -> None:
-    """Each rendered element has ``data-element-id`` with the id of the model element."""
     elements: list[Element] = [
         Text(id="a", text="x", **BOX),
         Shape(id="b", **BOX),
@@ -159,7 +145,6 @@ def test_every_element_carries_its_id_for_the_editor_overlay() -> None:
 
 
 def test_plain_table_keeps_the_grid_markup() -> None:
-    """A table with no layout field has no colgroup, no row height and no cell style."""
     html = HtmlRenderer(make_deck(Table(rows=[["h"], ["c"]], **BOX))).slides()[0]
 
     assert "<colgroup>" not in html
@@ -168,7 +153,6 @@ def test_plain_table_keeps_the_grid_markup() -> None:
 
 
 def test_laid_out_table_draws_widths_rules_and_highlights() -> None:
-    """Column widths, alignment, rules and highlights come out as CSS."""
     table = Table(
         rows=[["a", "b"], ["1", "2"], ["3", "4"]],
         col_widths=[0.25, 0.75],
@@ -192,7 +176,6 @@ def test_laid_out_table_draws_widths_rules_and_highlights() -> None:
 
 
 def test_table_caption_is_escaped_and_sits_below_the_table() -> None:
-    """The caption is a ``<caption>`` below the rows and its text is escaped."""
     table = Table(rows=[["h"], ["c"]], caption="a < b", **BOX)
     html = HtmlRenderer(make_deck(table)).slides()[0]
 

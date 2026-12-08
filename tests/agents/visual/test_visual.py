@@ -41,7 +41,6 @@ async def _run(repos: Repos, script: list) -> tuple[ScriptedModel, str]:
 
 
 def test_interview_agent_has_two_visual_tools_and_no_chart_tool() -> None:
-    """The interview agent gets create_diagram and create_mockup. A chart is a slide kind."""
     agent = build_interview_agent(SlideCatalog().prompt)
     names = {tool.name for tool in agent.tools}
     assert {"create_diagram", "create_mockup"} <= names
@@ -50,7 +49,6 @@ def test_interview_agent_has_two_visual_tools_and_no_chart_tool() -> None:
 
 @needs_chrome
 async def test_visual_tool_saves_and_returns_path(repos: Repos) -> None:
-    """The nested agent fixes an SVG with a hex colour, saves the second one and stops."""
     script = [
         [function_call("create_diagram", REQUEST, call_id="outer")],
         _save(svgs.HEX_COLOR, "n1"),
@@ -67,7 +65,6 @@ async def test_visual_tool_saves_and_returns_path(repos: Repos) -> None:
 
 @needs_chrome
 async def test_failed_visual_tells_the_agent_to_fall_back(repos: Repos) -> None:
-    """When the nested agent never saves, the outer agent gets the fallback message."""
     script = [
         [function_call("create_diagram", REQUEST, call_id="outer")],
         *[_save(svgs.HEX_COLOR, f"n{i}") for i in range(5)],

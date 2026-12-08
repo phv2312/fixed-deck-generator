@@ -1,0 +1,13 @@
+{
+  "title": "Title slide",
+  "description": "Open the deck.",
+  "spec": {
+    "type": "title",
+    "title": "Your presentation title",
+    "subtitle": "Decision paper",
+    "meta": [
+      "Date",
+      "Author"
+    ]
+  }
+}

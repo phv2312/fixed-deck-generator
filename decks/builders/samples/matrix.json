@@ -1,0 +1,36 @@
+{
+  "title": "2x2 matrix",
+  "description": "Place items on two dimensions.",
+  "spec": {
+    "type": "matrix",
+    "title": "Start where value is high and effort low",
+    "x_axis": {
+      "low": "Low",
+      "high": "High",
+      "name": "Effort"
+    },
+    "y_axis": {
+      "low": "Low",
+      "high": "High",
+      "name": "Value"
+    },
+    "items": [
+      {
+        "label": "Online form",
+        "x": 3,
+        "y": 8
+      },
+      {
+        "label": "New core system",
+        "x": 8,
+        "y": 7
+      },
+      {
+        "label": "Report cleanup",
+        "x": 2,
+        "y": 3
+      }
+    ],
+    "highlight": 0
+  }
+}

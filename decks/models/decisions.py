@@ -1,5 +1,3 @@
-"""family=decisions: options, assessments and decisions."""
-
 from typing import Annotated, Literal, Self
 
 from pydantic import (

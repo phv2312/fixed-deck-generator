@@ -1,5 +1,3 @@
-"""Agenda slides: numbered items with a current marker."""
-
 from decks.builders.base import BaseBuilder
 from decks.builders.common import mid_text, title_el
 from decks.design import CONTENT_W, MARGIN, RADIUS, RULE, TYPE, W, snap_down
@@ -8,8 +6,6 @@ from decks.models.layout import AgendaSlide
 
 
 class AgendaBuilder(BaseBuilder[AgendaSlide]):
-    """Render an agenda with a highlighted current item."""
-
     TYPE = "agenda"
     DESCRIPTION = (
         "Use this slide for an agenda or chapter list. The items are numbered or have icons. Give "
@@ -109,7 +105,6 @@ class AgendaBuilder(BaseBuilder[AgendaSlide]):
         return els
 
     def _table(self, spec: AgendaSlide) -> list[Element]:
-        """Render a timed agenda with time, topic and owner columns."""
         n = len(spec.items)
         els: list[Element] = [title_el(spec.title)]
         if spec.lead:

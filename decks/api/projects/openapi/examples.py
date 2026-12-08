@@ -8,8 +8,6 @@ EXAMPLES = Path(__file__).parent / "examples"
 
 
 class ProjectExamples:
-    """Response examples of the project endpoints. A wrong example fails at import."""
-
     READ: ClassVar[ProjectResponse] = ProjectResponse.model_validate_json(
         (EXAMPLES / "project.json").read_text()
     )

@@ -12,7 +12,6 @@ def _codes(svg: str) -> list[str]:
 
 
 def test_good_svg_has_no_issues() -> None:
-    """A clean SVG with token classes passes the static checks."""
     assert SvgChecker().static(svgs.GOOD, SIZE) == []
 
 
@@ -35,12 +34,10 @@ def test_good_svg_has_no_issues() -> None:
     ],
 )
 def test_static_issue_codes(svg: str, code: str) -> None:
-    """Each broken fixture reports its own issue code."""
     assert code in _codes(svg)
 
 
 def test_warning_for_too_many_texts() -> None:
-    """Too many text nodes is a warning, not an error."""
     texts = "".join(f'<text x="1" y="{i}" font-size="12">t</text>' for i in range(45))
     svg = f'<svg viewBox="0 0 1152 440">{texts}</svg>'
     issues = SvgChecker().static(svg, SIZE)
@@ -63,6 +60,5 @@ def _box(text: str, x: float, y: float, w: float = 40, h: float = 16) -> TextBox
     ],
 )
 def test_geometry_issue_codes(measurement: Measurement, codes: list[str]) -> None:
-    """Clipping, overlap and a blank render are found from the measurement."""
     issues = SvgChecker().geometry(measurement, SIZE)
     assert [i.code for i in issues] == codes
