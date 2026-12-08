@@ -7,11 +7,13 @@ from typing import Any
 from pydantic import BaseModel
 
 from decks.builders import REGISTRY, build_deck
+from decks.builders.deck_spec import DeckSpec
 from decks.builders.exceptions import TemplateNotFoundError
-from decks.models.slides import Deck, DeckSpec, Slide
+from decks.models.slides import Deck, Slide
 from decks.models.theme import DEFAULT_THEME, ThemeName
 
-SAMPLES_DIR = Path(__file__).parent / "samples"
+BUILDERS_DIR = Path(__file__).parent
+SAMPLE_GLOB = "*/*/sample*.json"
 
 
 class SlideTemplate(BaseModel):
@@ -46,9 +48,11 @@ class TemplateLibrary:
 
     @cached_property
     def _templates(self) -> Mapping[str, SlideTemplate]:
-        return {path.stem: self._read(path) for path in SAMPLES_DIR.glob("*.json")}
+        templates = (self._read(path) for path in BUILDERS_DIR.glob(SAMPLE_GLOB))
+        return {template.id: template for template in templates}
 
     def _read(self, path: Path) -> SlideTemplate:
-        kind = path.stem.split(".")[0]
+        kind = path.parent.name
+        template_id = kind + path.stem.removeprefix("sample")
         data = json.loads(path.read_text(encoding="utf-8"))
-        return SlideTemplate(id=path.stem, kind=kind, family=REGISTRY.family_of(kind), **data)
+        return SlideTemplate(id=template_id, kind=kind, family=REGISTRY.family_of(kind), **data)

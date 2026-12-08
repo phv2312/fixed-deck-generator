@@ -1,6 +1,6 @@
-from decks.builders.pictures.figure import FigureBuilder
+from decks.builders.pictures.figure.builder import FigureBuilder
+from decks.builders.pictures.figure.spec import FigureSlide
 from decks.models.elements import Image, Text
-from decks.models.pictures import FigureSlide
 
 
 def test_figure_picture_spans_the_content_width() -> None:

@@ -91,6 +91,12 @@ source_modules = [
 forbidden_modules = ["agents"]
 
 [[tool.importlinter.contracts]]
+name = "Models do not import the builders"
+type = "forbidden"
+source_modules = ["decks.models"]
+forbidden_modules = ["decks.builders"]
+
+[[tool.importlinter.contracts]]
 name = "Core code does not import the web layer"
 type = "forbidden"
 source_modules = [

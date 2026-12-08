@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
+from decks.builders.analytics.exhibit.spec import ExhibitSlide
 from decks.builders.pictures.image import pic
-from decks.models.analytics import ExhibitSlide
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Image, ImageSource
 

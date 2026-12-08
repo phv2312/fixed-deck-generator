@@ -2,13 +2,13 @@
 
 from decks.builders.base import BaseBuilder
 
-from .decision import DecisionBuilder
-from .evaluation import EvaluationBuilder
-from .for_against import ForAgainstBuilder
-from .options import OptionsBuilder
-from .raci import RaciBuilder
-from .scorecard import ScorecardBuilder
-from .swot import SwotBuilder
+from .decision.builder import DecisionBuilder
+from .evaluation.builder import EvaluationBuilder
+from .forandagainst.builder import ForAgainstBuilder
+from .options.builder import OptionsBuilder
+from .raci.builder import RaciBuilder
+from .scorecard.builder import ScorecardBuilder
+from .swot.builder import SwotBuilder
 
 FAMILY = "decisions"
 BUILDERS: list[type[BaseBuilder]] = [

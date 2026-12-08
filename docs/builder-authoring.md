@@ -6,8 +6,7 @@ One class renders each slide type. The class inherits `BaseBuilder` from `decks/
 
 ```python
 from decks.builders.base import BaseBuilder
-
-from decks.models.diagram import CycleSlide
+from decks.builders.diagram.cycle.spec import CycleSlide
 from decks.models.elements import Element
 
 
@@ -29,23 +28,42 @@ class CycleBuilder(BaseBuilder[CycleSlide]):
 - Use absolute imports (`from decks.builders.base import ...`) or one-dot imports (`from .base import ...`). Ruff `TID252` and the contract test ban parent-relative imports (`from ..` / `from ...`).
 - Add a `Field(description=...)` to each field of each spec model. Thus an LLM can generate correct parameters. The contract test examines nested schemas and fails on a field without a description.
 
+## Folder layout
+
+Each kind has one folder. The folder name is the `TYPE` of the builder.
+
+```text
+decks/builders/<family>/
+    __init__.py       # FAMILY and BUILDERS
+    exceptions.py     # validation errors of the specs in this family, if any
+    shared.py         # types that two or more specs of this family use, if any
+    <kind>/
+        __init__.py   # empty
+        spec.py       # the spec model and its nested models
+        builder.py    # the builder class
+        sample.json   # the sample slide
+```
+
+A spec error inherits `ModelError` from `decks/models/exceptions.py`. A type or an error that `decks/models/` also uses stays in `decks/models/`. `decks/models/` must not import `decks/builders/`. `lint-imports` checks this.
+
 ## Adding a builder
 
-1. Add the spec model in the file of its family in `decks/models/`, for example `decks/models/diagram.py`.
-2. Create one module for each builder in the correct `decks/builders/<family>/` package.
-3. Export the class from the family package:
+1. Create the folder `decks/builders/<family>/<kind>/` with an empty `__init__.py`.
+2. Add the spec model in `spec.py` and the builder class in `builder.py`.
+3. Add the spec model to the `SlideSpec` union in `decks/builders/deck_spec.py`.
+4. Export the class from the family package:
 
    ```python
    BUILDERS: list[type[BaseBuilder]] = [CycleBuilder, ...]
    ```
 
-   The root registry in `decks/builders/__init__.py` finds the classes through the `BUILDERS` list of each family. No other registration is necessary.
-4. Add the sample slide of the kind. See [Sample slide](#sample-slide).
-5. Run the verification commands below.
+   The root registry in `decks/builders/__init__.py` finds the classes through the `BUILDERS` list of each family.
+5. Add the sample slide of the kind. See [Sample slide](#sample-slide).
+6. Run the verification commands below.
 
 ## Sample slide
 
-Each kind needs at least one sample in `decks/builders/samples/<kind>.json`. A variant is `<kind>.<variant>.json`. The template library shows these samples, and a user adds them to a deck.
+Each kind needs at least one sample in `decks/builders/<family>/<kind>/sample.json`. A variant is `sample.<variant>.json` in the same folder. The template library shows these samples, and a user adds them to a deck.
 
 ```json
 {"title": "Table", "description": "Compare options across several attributes.", "spec": {"type": "table", "...": "..."}}
@@ -87,5 +105,6 @@ A number that belongs to one slide kind can stay in the builder. Examples are th
 uv run ruff check
 uv run ruff format --check
 uv run ty check
+uv run lint-imports
 uv run pytest
 ```
