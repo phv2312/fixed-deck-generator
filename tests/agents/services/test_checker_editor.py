@@ -46,7 +46,7 @@ async def test_editor_style_and_text(repos: Repos, approved_plan: Plan) -> None:
     assert result.suggested_font_size is not None
     state = await repos.project.load_state()
     assert state.built["p1"].edited
-    assert state.deck_revision == 3
+    assert (await repos.deck.get()).revision == 3
 
 
 async def test_editor_rejects_unsupported_style(repos: Repos, approved_plan: Plan) -> None:

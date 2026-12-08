@@ -33,7 +33,12 @@ def complete_plan() -> Plan:
         title="Autumn launch",
         content=ContentBlock(summary="What is new.", points=["One", "Two"]),
     )
-    return Plan(revision=3, meta={"audience": "Sales"}, slides=[slide])
+    return Plan(
+        revision=3,
+        meta={"audience": "Sales", "slide_count": "2"},
+        theme="green",
+        slides=[slide],
+    )
 
 
 async def test_plan_of_a_new_project_is_empty(client: AsyncClient) -> None:
@@ -41,7 +46,7 @@ async def test_plan_of_a_new_project_is_empty(client: AsyncClient) -> None:
     body = (await client.get(f"/api/v1/projects/{project}/plan")).json()
     assert body["phase"] == "draft"
     assert body["slides"] == []
-    assert body["missing"] == ["audience", "slides"]
+    assert body["missing"] == ["audience", "slide_count", "theme", "slides"]
     assert (body["can_approve"], body["pending_question"]) == (False, None)
 
 
@@ -50,7 +55,7 @@ async def test_plan_has_meta_and_slides_with_key_info(client: AsyncClient, app: 
     await save_plan(app, project, complete_plan(), "review")
     body = (await client.get(f"/api/v1/projects/{project}/plan")).json()
     assert (body["phase"], body["revision"], body["approved"]) == ("review", 3, False)
-    assert body["meta"] == {"audience": "Sales"}
+    assert body["meta"] == {"audience": "Sales", "slide_count": "2"}
     assert body["missing"] == []
     assert body["can_approve"] is True
     assert body["slides"] == [
@@ -102,7 +107,12 @@ async def test_approve_without_a_plan_is_409(client: AsyncClient) -> None:
 
 async def test_approve_an_incomplete_plan_is_409(client: AsyncClient, app: FastAPI) -> None:
     project = await create(client)
-    await save_plan(app, project, Plan(meta={"audience": "Sales"}), "interviewing")
+    await save_plan(
+        app,
+        project,
+        Plan(meta={"audience": "Sales", "slide_count": "2"}, theme="green"),
+        "interviewing",
+    )
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
     assert (response.status_code, response.json()["code"]) == (409, "PlanIncompleteError")
 

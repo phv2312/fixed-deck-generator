@@ -15,11 +15,18 @@ async def repos(client: AsyncClient, app: FastAPI, deck: Deck) -> Repos:
     created = (await client.post("/api/v1/projects", json={"name": "Add"})).json()
     repos = await app.state.container.repositories.for_project(created["id"])
     drafts = [SlideDraft(id=s.id, kind=s.kind, purpose="p", title=s.id) for s in deck.slides]
-    await repos.plan.save(Plan(approved=True, meta={"audience": "board"}, slides=drafts))
+    await repos.plan.save(
+        Plan(
+            approved=True,
+            meta={"audience": "board", "slide_count": "2"},
+            theme="green",
+            slides=drafts,
+        )
+    )
     await repos.deck.save(deck)
     built = {d.id: BuiltSlide(content_hash=d.content_hash, revision=1) for d in drafts}
     built["s2"] = built["s2"].model_copy(update={"edited": True})
-    await repos.project.save_state(BuildState(phase="generated", deck_revision=1, built=built))
+    await repos.project.save_state(BuildState(phase="generated", built=built))
     return repos
 
 
@@ -40,7 +47,7 @@ async def test_add_inserts_numbers_and_records_the_slide(
     assert (body["revision"], body["slide_id"]) == (2, "p3")
     assert [s["id"] for s in body["slides"]] == order
 
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     plan = await repos.plan.load()
     state = await repos.project.load_state()
     assert deck is not None
@@ -88,7 +95,7 @@ async def test_a_failed_add_changes_nothing(
     client: AsyncClient, repos: Repos, mocker: MockerFixture
 ) -> None:
     async def files() -> tuple[object, object, object]:
-        return await repos.plan.load(), await repos.deck.load(), await repos.project.load_state()
+        return await repos.plan.load(), await repos.deck.get(), await repos.project.load_state()
 
     before = await files()
     mocker.patch.object(DeckRevisions, "commit", autospec=True, side_effect=OSError)
@@ -106,7 +113,7 @@ async def test_remove_drops_the_slide_everywhere(client: AsyncClient, repos: Rep
     assert response.status_code == 200
     assert response.json()["slides"] == [{"id": "s2", "index": 0}]
 
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     plan = await repos.plan.load()
     state = await repos.project.load_state()
     assert deck is not None
