@@ -45,6 +45,7 @@ class SlideNotFoundError(PlanError):
     """Raised when slide … does not exist."""
 
     TEMPLATE = "slide {slide_id} does not exist"
+    STATUS_CODE = HTTPStatus.NOT_FOUND
     slide_id: str
 
 
@@ -68,6 +69,24 @@ class DeckMissingError(DeckError):
 
     TEMPLATE = "the project has no deck yet"
     STATUS_CODE = HTTPStatus.NOT_FOUND
+
+
+@dataclass
+class DeckNotReadyError(DeckError):
+    """Raised when slides of the deck change before the deck is generated."""
+
+    TEMPLATE = "the deck is not generated yet, the project is in phase {phase}"
+    STATUS_CODE = HTTPStatus.CONFLICT
+    phase: str
+
+
+@dataclass
+class LastSlideError(DeckError):
+    """Raised when a delete would leave the deck without a slide."""
+
+    TEMPLATE = "slide {slide_id} is the only slide of the deck"
+    STATUS_CODE = HTTPStatus.CONFLICT
+    slide_id: str
 
 
 @dataclass
