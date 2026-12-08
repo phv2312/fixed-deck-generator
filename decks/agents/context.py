@@ -32,10 +32,6 @@ class ProjectContext:
     async def phase(self) -> Phase:
         return (await self.repos.project.load_state()).phase
 
-    async def deck_enabled(self) -> bool:
-        plan = await self.repos.plan.load()
-        return plan is not None and plan.approved and not plan.missing
-
     @classmethod
     def create(
         cls,

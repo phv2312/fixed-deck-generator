@@ -16,7 +16,7 @@ Run it with `uv run uvicorn decks.api.main:create_app --factory`. Swagger is at 
 | `decks/api/middlewares.py` | Request id (`X-Request-ID`), access log, CORS. |
 | `decks/api/openapi.py` | Response helpers, `RouteDoc`, default 422 and 500 responses. |
 | `decks/api/deps.py`, `payloads.py` | `ContainerDep`, `PageQuery`, `PageResponse`. |
-| `decks/api/projects/` | The project feature: `router`, `deps`, `payloads`, `services`, `models`, `exceptions`, `openapi/`. |
+| `decks/api/projects/` | The project feature: `router`, `deps`, `payloads`, `services`, `models`, `openapi/`. |
 | `decks/api/templates/` | The template library: list and preview. It has no `models` and no `exceptions`. Its errors come from `decks/builders/`. |
 | `decks/api/chat/`, `decks/api/plan/` | The chat feature (send, history, tool fields) and the plan feature (read, approve). Same layers as `projects`. |
 

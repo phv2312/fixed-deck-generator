@@ -72,13 +72,6 @@ class LastSlideError(DeckError):
 
 
 @dataclass
-class GenerationInProgressError(DeckError):
-    TEMPLATE = "a generation is already running for project {project_id}"
-    STATUS_CODE = HTTPStatus.CONFLICT
-    project_id: str
-
-
-@dataclass
 class RepairBudgetExceededError(DeckError):
     TEMPLATE = "no repair attempts remain for project {project_id}"
     project_id: str
