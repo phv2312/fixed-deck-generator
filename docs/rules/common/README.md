@@ -13,6 +13,7 @@
 
 - The commit has a Conventional Commits subject and no tool attribution trailer.
 - `README.md` and the documents that the change affects are up to date.
+- Each new or changed diagram follows the diagram rules of [documentation.md](./documentation.md).
 - Each new rule file is in the `README.md` of its area.
 - A change to an HTTP API follows the error body and the status table of [api-contract.md](./api-contract.md).
 - A stream follows the stream rules of [api-contract.md](./api-contract.md).

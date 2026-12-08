@@ -2,74 +2,78 @@
 
 # Deck engine
 
-## Models
+The deck engine turns a description of slides into an HTML page. It uses no LLM, so the same input always gives the same slides.
 
-`decks/builders/deck_spec.py` defines `SlideSpec`. It is a union of all slide models. The `type` field is the discriminator. `DeckSpec` holds a theme and a list of `SlideSpec`.
+## How it works
 
-A builder turns a slide spec into a list of `Element` (`decks/models/elements.py`). An element is a `Text`, `Shape`, `Line`, `Polygon`, `Image`, `Table`, `Chart` or `Group`. Each element has fixed coordinates on a 1280 by 720 canvas. A `Chart` holds a box and a `ChartSpec` (`models/chart.py`), the same spec as the `exhibit` and `twocharts` slides use. A renderer draws it into its box with `ChartRenderer.draw` and renders the parts as one group with the id of the chart. The parts are not stored. A `bubble` chart is not an element: it is a slide kind. An `Image` made by the visual agent has `source = {kind: "visual", id}`. A `Slide` holds the elements. A `Deck` holds the slides and the theme.
+An author, usually the [deck agent](agent-layer.md), does not draw. It only gives the content of each slide in a **slide spec**, for example a title and the rows of a table. The `type` field of the spec names the **kind** of the slide.
 
-Every field of a slide model has a `Field(description=...)`. The LLM reads these descriptions as its parameter documentation.
+Each kind has one **builder**. The builder places the content on a 1280 by 720 canvas as **elements** with fixed coordinates. A **renderer** then draws the elements.
 
-## Builders and the registry
+`build_deck` finds the builder of each slide spec in the **registry**, by its `type`.
 
-Each slide kind has one builder class. The class inherits `BaseBuilder` and defines `TYPE`, `DESCRIPTION`, `SPEC` and `build`.
+```mermaid
+flowchart LR
+    Spec[DeckSpec] --> Build[build_deck]
+    Registry[Registry of builders] --> Build
+    Build --> Deck[Deck of elements]
+    Deck --> Renderer[HtmlRenderer]
+    Renderer --> HTML[HTML file]
+```
 
-The registry has 43 kinds in 7 families:
+The `Deck` is the middle form. An editor can change one element in it without a new build.
 
-| Family | Use |
+## Words
+
+| Word | Meaning |
 |---|---|
-| `layout` | Opening, divider, agenda, text and closing slides. |
-| `body` | Text, table, key-figure and terminal slides. |
-| `analytics` | Charts and data slides. |
-| `diagram` | Process and concept diagrams. |
-| `decisions` | Options, assessments and decisions. |
-| `programme` | Plans, timelines and project status. |
-| `pictures` | Slides built around a picture. |
+| `DeckSpec` | A theme and a list of slide specs. |
+| Slide spec | The content of one slide. Each kind has its own model. |
+| Builder | The class that turns one slide spec into elements. |
+| Element | One object on a slide: text, shape, line, polygon, image, table, chart, or group. |
+| `Deck` | The built slides and the theme. |
 
-Each family package exports `FAMILY` and `BUILDERS`. `decks/builders/__init__.py` lists the family packages in `FAMILIES`. `Registry` builds each builder once. `REGISTRY[kind]` returns the builder and its family name. No other registration is necessary.
+## Builders
 
-`build_deck(spec)` looks up the builder of each slide and collects the slides into a `Deck`.
+The builders are in families, such as `layout`, `analytics`, and `diagram`. The [slide catalog](../slide-catalog/README.md) lists each kind. To add a kind, follow [builder authoring](../builder-authoring.md).
 
-A kind can have more than one look. A merged kind uses a field to choose the look. For example, `pyramid` has `style="rings"`, `panels` has `style="icons"` and `figure` has `bleed=true`.
+The LLM reads the `Field(description=...)` of each spec field as its instructions. Thus each field needs one.
 
-## Template library
-
-The folder of each kind (`decks/builders/<family>/<kind>/`) holds its sample slide, as `sample.json` or `sample.<variant>.json`. The template id is `<kind>` or `<kind>.<variant>`. `TemplateLibrary` (`decks/builders/templates.py`) reads them, validates each spec with the `SPEC` of its builder, and builds the slide. It does not import the agent layer. See [../builder-authoring.md](../builder-authoring.md#sample-slide).
-
-## Layout rules
-
-- Shared primitives (`title_el`, `bullets`, `banner`, and others) are in `decks/builders/common.py`. Do not put feature logic there.
-- Design tokens are in `decks/design.py`. Use a type role (`TYPE["body"]`), not a number.
-- `TextMetrics` estimates how much room a text needs. It is the only estimator. The builders, the checker and the fitter all use it.
-- `TextMetrics.lines` counts the wrapped lines with word wrapping. `height` and `fit_font_size` use it.
-- `TextMetrics.fit_font_size` returns a `Fit` (size and line count).
-- `TextMetrics` is a heuristic, not a browser layout.
-- Colors are theme tokens (`primary`, `accent`, `tint`, and others). A builder never writes a color value.
-
-## Tables
-
-The `table` builder writes one `Table` element, not one text for each cell. A person can then select the whole table, and add or remove a row or a column.
-
-- A `Table` has `rows` (the header is the first row when `header` is true), `font_size`, `col_widths` (fractions of `w`), `align` (one value for each column), `row_height`, `highlight_row`, `highlight_col`, `rules` and `caption`. Each field after `font_size` is optional. With no field set, the table keeps the plain grid look.
-- `rules` `"lines"` draws a heavy rule under the header and a hairline under each row. `caption` is a note below the table. It is outside the box, so it follows the table when the table grows.
-- `highlight_row` counts the rows below the header.
-- The model refuses a table with no cell, one with more than 40 rows or 12 columns, uneven rows, a list that does not match the columns, and a highlight outside the table.
-- `TableLayout` (`decks/table_layout.py`) is the only code that sizes a table. The builder, the deck API, the checker, the fitter and the `set_table` tool all use it. `relaid` sets the row height, the column widths, the alignment and the table height. It only lowers the font size. It drops a highlight that left the table. `adapted` calls `relaid` only when the number of rows or columns changes, so a change of cell text keeps the layout.
-- The checker reports a cell that needs more height than its row (`text_overflow`) and checks the cell numbers against the plan. The fitter lowers the font size until each cell fits.
-- Decks that an older builder made have a table slide of many texts and lines. They still render.
+Each kind also has a sample slide. `TemplateLibrary` builds these samples, and a user can add one to a deck.
 
 ## Render
 
-A renderer turns a `Deck` into one output. Each backend is a subclass of `DeckRenderer[T]` in `decks/render/base.py`. The base class has one abstract method for each element type and one for a slide. Its `element` method sends each element to the method for its type. It raises `UnsupportedElementError` (`decks/render/exceptions.py`) for an unknown type.
+Each output format is a subclass of `DeckRenderer`. HTML is the only format now. To add one, for example PPTX, make a new subclass in its own package under `decks/render/`. Do not put HTML code in the base class.
 
-`HtmlRenderer` in `decks/render/htmldoc/services.py` is the HTML backend. Its `document` method returns one self-contained HTML file. Each slide is a `<section>` with `data-family` and `data-kind` attributes. Each element has `data-element-id` with its id, so an editor can match the DOM to the model. The markup of each element type is a Jinja2 template in `decks/render/htmldoc/templates/`. A method of `HtmlRenderer` computes the values that the template needs and renders it. `HtmlPageStyle` holds the look values, such as the title, the font weights, and the dash patterns. Templates read them as `page`. Templates do not escape by default. Use the `esc` filter on each text value. Use the `g` filter on each number.
+- A `Chart` element stores only its box and its data. The renderer draws the parts each time.
+- A `Table` is one element, not one text for each cell. Thus a user can select it and change its rows.
+- Each element in the HTML has `data-element-id`. An editor uses it to match the page to the model.
 
-To add a backend, for example PPTX, make a subclass of `DeckRenderer[T]` in its own package under `decks/render/`. Do not put HTML code in the base class.
+## Where to look
 
-## Review gallery
+| Part | Code in `decks/` |
+|---|---|
+| Spec union and `DeckSpec` | `builders/deck_spec.py` |
+| Builders, by family and kind | `builders/<family>/<kind>/` |
+| Registry and `build_deck` | `builders/__init__.py` |
+| Sample slides | `builders/templates.py` |
+| Elements, `Deck`, themes | `models/` |
+| Design tokens | `design.py` |
+| Text size estimate | `text_metrics.py` |
+| Table sizing | `table_layout.py` |
+| HTML renderer and its templates | `render/htmldoc/` |
 
-`decks/render/services.py` builds the review gallery of every example in both themes. It makes view models in `decks/render/models.py`. It renders `decks/render/templates/gallery.html.j2` through `GalleryTemplates`. A template error raises `GalleryTemplateError` (`decks/render/exceptions.py`).
+## Rules that must stay true
 
-## Model errors
+| Rule | Reason |
+|---|---|
+| A builder uses no LLM and does not change its spec. | The same input gives the same slide. |
+| Use a type role (`TYPE["body"]`), not a font size number. | The slides look the same. |
+| Use a theme token (`primary`, `accent`), not a color value. | Each theme works on each slide. |
+| Estimate text size only with `TextMetrics`. | The builders, the checker, and the fitter must agree on when a text overflows. |
+| Size a table only with `TableLayout`. | A table looks the same, whether a builder, a user, or an agent changes it. |
+| In an HTML template, use the `esc` filter on each text and the `g` filter on each number. | The templates do not escape by default. |
 
-Each model error is a dataclass. The errors of one slide family are in `decks/builders/<family>/exceptions.py`. The errors of the shared models are in `decks/models/exceptions.py`. Each class has a `TEMPLATE` string and typed fields. `ModelError` derives from `ValueError`. Pydantic turns a `ValueError` raised in a validator into a `ValidationError`, so bad input still fails validation.
+The checker finds layout errors, and the fitter makes a text smaller until it fits. Both are part of [deck generation](deck-generation.md).
+
+`TextMetrics` is an estimate, not a browser layout. Check a layout change in a browser.
