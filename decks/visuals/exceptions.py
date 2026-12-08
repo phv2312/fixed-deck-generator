@@ -31,7 +31,7 @@ class ChromeTimeoutError(VisualError):
 
 @dataclass
 class AssetPathError(VisualError):
-    TEMPLATE = "{path} is not an asset path; use assets/v<number>.png"
+    TEMPLATE = "{path} is not an asset path; use a path of a project picture"
     path: str
 
 

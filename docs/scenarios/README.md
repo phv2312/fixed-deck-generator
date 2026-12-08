@@ -9,6 +9,7 @@ Each scenario is a short walk through the app. Use a scenario to learn the app. 
 | [3. Edit elements](./03-edit-elements.md) | Change text, move shapes, add elements. | No (needs a built deck) |
 | [4. Work with the layout](./04-layout-and-navigation.md) | Fold the chat, move between decks, see the deck name. | No |
 | [5. Delete a deck](./05-delete-a-deck.md) | Remove a deck and its chat. | No |
+| [6. Use your pictures](./06-use-your-pictures.md) | Upload a picture and mention it in the chat. | Yes |
 
 Do the scenarios in order the first time. Scenario 3 needs a deck that scenario 2 built.
 

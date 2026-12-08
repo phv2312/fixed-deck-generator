@@ -39,7 +39,7 @@ export function ChatPanel({ projectId, turn, unavailable }: ChatPanelProps): Rea
       ) : (
         <>
           <MessageList projectId={projectId} turn={turn} onShowAll={showAll} />
-          <Composer busy={turn.busy} onSend={(message) => void turn.send(message)} />
+          <Composer projectId={projectId} busy={turn.busy} onSend={(message) => void turn.send(message)} />
         </>
       )}
       {viewing && !unavailable ? <FieldViewer title={viewing.title} field={viewing.field} onClose={() => setViewing(null)} /> : null}

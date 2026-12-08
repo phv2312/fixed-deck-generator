@@ -10,6 +10,13 @@ export const CHAT_TEXTS = {
   panelLabel: "Chat",
   empty: { title: "Start the conversation", hint: "Describe the deck you want. The assistant asks what it needs." },
   composer: { label: "Message", send: "Send message", hint: "Enter sends. Shift and Enter add a line." },
+  pictures: {
+    attach: "Attach pictures",
+    uploading: "Uploading the picture",
+    listLabel: "Pictures of this deck",
+    mentionLabel: "Pictures to mention",
+    mention: (id: string, name: string): string => `Mention ${name} as @${id}`,
+  },
   assistantWorking: "The assistant is working",
   unavailable: "This chat is not available. Go back to All decks and open a deck that exists.",
   turnFailed: "The last message failed. Send it again.",

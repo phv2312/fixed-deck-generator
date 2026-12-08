@@ -12,6 +12,7 @@ from decks.agents.context import ProjectContext
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
+from decks.agents.upload.services import ImageDescriber
 from decks.builders.templates import TemplateLibrary
 from decks.repos import ProjectRepositories
 from decks.settings import Settings
@@ -91,6 +92,16 @@ class Container:
     @cached_property
     def element_ai(self) -> ElementAiEditor:
         return ElementAiEditor(self.run_config)
+
+    @cached_property
+    def image_describer(self) -> ImageDescriber:
+        from decks.agents.upload.factories import build_describe_agent
+
+        return ImageDescriber(build_describe_agent(), self.run_config)
+
+    @property
+    def settings(self) -> Settings:
+        return self._settings
 
     @cached_property
     def repositories(self) -> ProjectRepositories:

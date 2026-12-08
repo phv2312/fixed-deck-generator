@@ -299,7 +299,8 @@ class DeckService:
         if revision == known_revision:
             return SlideHtml(revision=revision, html=None)
         images = await self._pictures(repos, deck.slides[index])
-        renderer = HtmlRenderer(deck, EMBEDDED_PAGE, images=images)
+        # A model can write a `src`, so the API never reads a file of the server for it.
+        renderer = HtmlRenderer(deck, EMBEDDED_PAGE, images=images, read_files=False)
         html = await asyncio.to_thread(renderer.slide_document, index)
         return SlideHtml(revision=revision, html=html)
 
@@ -311,7 +312,8 @@ class DeckService:
             if not await repos.assets.exists(element.src):
                 continue
             data = base64.b64encode(await repos.assets.read(element.src)).decode()
-            pictures[element.src] = f"data:image/png;base64,{data}"
+            mime = "image/jpeg" if element.src.endswith(".jpg") else "image/png"
+            pictures[element.src] = f"data:{mime};base64,{data}"
         return pictures
 
     def _element(self, slide: Slide, element_id: str | None) -> ElementInfo | None:

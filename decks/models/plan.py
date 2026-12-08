@@ -48,6 +48,11 @@ class SlideDraft(BaseModel):
     content: ContentBlock = Field(default_factory=ContentBlock)
 
     @property
+    def summary(self) -> str:
+        picture = f" (image: {self.content.image})" if self.content.image else ""
+        return f"{self.id} [{self.kind or '?'}] {self.title} - {self.purpose}{picture}"
+
+    @property
     def fingerprint(self) -> str:
         return self.model_dump_json(include={"kind", "title", "content"})
 

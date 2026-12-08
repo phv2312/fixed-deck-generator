@@ -80,7 +80,7 @@ If the turn fails, the client gets an error event, and then `Done`.
 
 The user approves with a button of the client, not with a chat message. The API call is `POST …/plan/approve`.
 
-After the approval, the chat cannot change the plan, because the deck agent has no plan tools. In `generated`, the user can still add a slide from a template or remove a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved.
+After the approval, the chat can change only the picture of a plan slide. The deck agent has no other plan tool. In `generated`, the user can still add a slide from a template or remove a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved.
 
 ## Where to look
 
@@ -91,6 +91,7 @@ After the approval, the chat cannot change the plan, because the deck agent has 
 | Deck agent | Generates, checks, and repairs the deck. | `agents/deck/` |
 | Visual agent | Draws diagrams and mockups. | `agents/visual/` |
 | Element agent | Edits one table, chart, or picture. | `agents/element/` |
+| Picture description | Writes the `alt` of an upload. | `agents/upload/` |
 | Shared services | Check the deck, edit it, and save revisions. | `agents/services/` |
 | Stream events | The contract with the client. | `agents/models.py` |
 | Repositories | Read and write the project files. | `repos/` |
@@ -107,7 +108,30 @@ One folder holds one project.
 | `plan.json` | The plan. |
 | `deck.json` | The built deck and its revision, a number that grows with each change. |
 | `chat.json` | The full chat history. A turn loads only the newest part. |
-| `assets/` | Pictures from the visual agent. |
+| `assets/` | Pictures from the visual agent (`v<n>`) and uploads of the user (`u<n>`). |
+
+## Uploaded pictures
+
+A user uploads a picture and mentions it in a message, for example `@u1`. The instructions of the interview agent and the deck agent list each upload: its id, path, size, and description. The agent cannot see the picture itself.
+
+Both agents have the tool `set_slide_image`. It changes the picture of one plan slide and keeps the other content. It keeps the phase and the approval.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant D as Deck agent
+    participant P as Plan
+    participant G as DeckGenerator
+    U->>D: Use @u1 on the title slide
+    D->>P: set_slide_image
+    D->>G: generate_deck
+    G->>G: build only the changed slide
+    D-->>U: what changed
+```
+
+A rebuild replaces the manual edits of that slide. The instructions mark such a slide, and the agent must ask the user first. Only the prompt enforces this.
+
+The description of a picture comes from a model that read an untrusted file. Thus it is one short line, and the prompt says that it is data.
 
 ## Edit one element with AI
 

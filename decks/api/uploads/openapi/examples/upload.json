@@ -1,0 +1,9 @@
+{
+  "id": "u1",
+  "name": "dashboard.png",
+  "alt": "Screenshot of a sales dashboard with a monthly revenue chart.",
+  "mime": "image/png",
+  "width": 1600,
+  "height": 900,
+  "url": "/api/v1/projects/demo/uploads/u1/content"
+}

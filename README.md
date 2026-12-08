@@ -8,6 +8,9 @@ Slide Decks makes a slide deck from a chat. An LLM interview agent asks question
 plan. A deck generator fills one fixed template for each slide. A deterministic engine places
 every element and renders one self-contained HTML file.
 
+You can upload your own pictures in the chat and mention one, for example `Use @u1 on the title
+slide`.
+
 ```mermaid
 flowchart LR
     Chat[Chat] --> Interview[Interview agent]

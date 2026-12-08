@@ -199,7 +199,10 @@ class InterviewService:
         rest.insert(position, moved)
         return await self._commit(plan.model_copy(update={"slides": rest}))
 
-    async def update_slide(self, slide_id: str, patch: SlideDraftPatch) -> PlanSlideChange:
+    async def update_slide(
+        self, slide_id: str, patch: SlideDraftPatch, *, keep_phase: bool = False
+    ) -> PlanSlideChange:
+        """Change a slide. ``keep_phase`` works as in ``add_slide``."""
         plan = await self.read()
         self._check_kind(patch.kind)
         draft = plan.slides[self._index(plan, slide_id)]
@@ -208,7 +211,8 @@ class InterviewService:
             changes["content"] = patch.content
         changed = draft.model_copy(update=changes)
         slides = [changed if s.id == slide_id else s for s in plan.slides]
-        saved = await self._commit(plan.model_copy(update={"slides": slides}))
+        updated = plan.model_copy(update={"slides": slides})
+        saved = await self._commit(updated, keep_phase=keep_phase)
         return PlanSlideChange(plan=saved, draft=changed)
 
     async def remove_slide(self, slide_id: str, *, keep_phase: bool = False) -> Plan:

@@ -40,6 +40,7 @@ Each feature is one folder in `decks/api/`.
 | `plan/` | Read and approve the plan. |
 | `deck/` | Read the built deck, edit elements, add and delete slides. |
 | `templates/` | List and preview sample slides. It needs no project. |
+| `uploads/` | Upload the pictures of a project, list them and read them. |
 
 A feature has these layers. A layer can import the layers below it, not the layers above it. `uv run lint-imports` checks this.
 
@@ -93,6 +94,14 @@ A chat turn holds the lock until its stream ends. See [one chat turn](agent-laye
 - The history does not store tool failures or timing. A failed call that the agent corrected shows as `done`.
 - The answer to a question is the next chat message.
 
+**Pictures**
+
+- Upload one PNG, JPEG, or WebP file for each request. An upload takes the project lock, so upload files one at a time and not during a chat turn.
+- The server rewrites the picture without metadata. The longest side is at most 1920 pixels. A WebP picture becomes a PNG.
+- The model writes the description (`alt`) during the upload. If it fails, `alt` is the file name.
+- To mention a picture, write `@<id>` in a chat message, for example `@u1`.
+- The API cannot delete a picture or change its `alt`.
+
 **Plan**
 
 - Approval works only before the plan is approved. A built project cannot go back.
@@ -117,9 +126,12 @@ Do not remove these.
 | Guard | Reason |
 |---|---|
 | A project id matches `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`. | An id cannot leave the projects folder. |
-| An image `src` is an `http(s)` URL or a `data:image` URI. | The renderer never reads a file from the server disk. |
+| An image `src` that a client sends is an `http(s)` URL or a `data:image` URI. | A client cannot name a file of the server. |
+| The API renders slides with `read_files=False`. | A model can write a `src`. The renderer must not read a server file for it. |
+| An upload is checked by its content, its size, and its pixel count, and then written again. | The file name and the content type are not trusted. Metadata does not stay. |
+| An uploaded picture has a `sandbox` Content-Security-Policy and `nosniff`. | A browser does not run the file. |
 | A tool value has a `sandbox` Content-Security-Policy and `nosniff`. | A script in an SVG cannot run. |
 
 ## Settings
 
-`Settings` has `title`, `cors_origins` and `json_logs`. Variables use the prefix `DECKS_`. The default of `cors_origins` is the Vite dev server, `http://localhost:5173`.
+`Settings` has `title`, `cors_origins`, `json_logs`, `upload_max_bytes` (10 MB) and `upload_max_count` (20 for each project). Variables use the prefix `DECKS_`. The default of `cors_origins` is the Vite dev server, `http://localhost:5173`.

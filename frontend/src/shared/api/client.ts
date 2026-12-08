@@ -37,15 +37,23 @@ async function toError(response: Response): Promise<ApiError> {
   return new ApiError(UNKNOWN_ERROR_CODE, response.statusText, response.status, null);
 }
 
+/** A form goes as it is: the browser sets its type, with the boundary. Other bodies go as JSON. */
+function encodeBody(body: unknown): { type?: string; payload?: FormData | string } {
+  if (body === undefined) return {};
+  if (body instanceof FormData) return { payload: body };
+  return { type: "application/json", payload: JSON.stringify(body) };
+}
+
 async function send(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = { "X-Request-ID": crypto.randomUUID() };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const { type, payload } = encodeBody(options.body);
+  if (type) headers["Content-Type"] = type;
   let response: Response;
   try {
     response = await fetch(buildUrl(path, options.query), {
       method: options.method ?? "GET",
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: payload,
       signal: options.signal,
     });
   } catch (error) {

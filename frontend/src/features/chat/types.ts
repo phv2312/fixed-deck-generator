@@ -32,6 +32,17 @@ export interface ChatMessage {
   question: Question | null;
 }
 
+/** One uploaded picture. A message mentions it as `@<id>`. */
+export interface Upload {
+  id: string;
+  name: string;
+  alt: string;
+  mime: string;
+  width: number;
+  height: number;
+  url: string;
+}
+
 export interface ChatHistory {
   messages: ChatMessage[];
   running: boolean;

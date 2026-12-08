@@ -12,6 +12,7 @@ from decks.agents.interview.services.interview import InterviewService
 from decks.agents.interview.services.variety import VarietyPolicy
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
+from decks.agents.services.slide_pictures import SlidePictures
 from decks.models.build import Phase
 from decks.models.theme import ThemeName
 from decks.repos import Repos
@@ -28,6 +29,7 @@ class ProjectContext:
     generator: DeckGenerator
     editor: DeckEditor
     visuals: VisualService
+    pictures: SlidePictures
 
     async def phase(self) -> Phase:
         return (await self.repos.project.load_state()).phase
@@ -49,12 +51,13 @@ class ProjectContext:
 
         visuals = visuals if visuals is not None else VisualService(repos.assets)
         variety = VarietyPolicy(catalog, visuals_available=visuals.available)
+        interview = InterviewService(repos, sink, catalog, variety=variety)
         return cls(
             repos=repos,
             sink=sink,
             catalog=catalog,
             checker=checker,
-            interview=InterviewService(repos, sink, catalog, variety=variety),
+            interview=interview,
             generator=DeckGenerator(
                 repos,
                 sink,
@@ -67,6 +70,7 @@ class ProjectContext:
             ),
             editor=DeckEditor(repos, checker),
             visuals=visuals,
+            pictures=SlidePictures(repos, interview, catalog),
         )
 
 

@@ -58,7 +58,7 @@ class PlanView(BaseModel):
             revision=plan.revision,
             theme=plan.theme,
             meta=[f"{k}={v}" for k, v in plan.meta.items()],
-            slides=[f"{s.id} [{s.kind or '?'}] {s.title} - {s.purpose}" for s in plan.slides],
+            slides=[s.summary for s in plan.slides],
             missing=plan.missing,
             variety=[v.line for v in variety],
             approved=plan.approved,

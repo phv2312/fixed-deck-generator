@@ -24,11 +24,12 @@ from decks.agents.models import DeckProgress, DeckReady, LayoutIssue
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.revisions import DeckRevisions
 from decks.models.build import MAX_REPAIRS, BuildState, BuiltSlide
+from decks.models.elements import Image
 from decks.models.plan import Plan, SlideDraft
 from decks.models.slides import Deck, Slide
 from decks.models.theme import FONT, THEMES
 from decks.repos import Repos
-from decks.repos.assets import ASSET_DIR
+from decks.repos.assets import ASSET_DIR, AssetRepository
 from decks.visuals.service import VisualService
 
 DEFAULT_CONCURRENCY = 4  # slides filled in parallel
@@ -258,12 +259,27 @@ class DeckGenerator:
                 )
                 feedback = f"The previous attempt failed: {exc}"
                 continue
+            image = draft.content.image
+            if image and self._lost_picture(slide, kind, image):
+                cause = f"{kind}: the picture {image} is not on the slide"
+                feedback = f"Set the image field to exactly {image}."
+                continue
             errors = [i for i in self._checker.check_slide(slide, draft) if i.severity == "error"]
             if not errors:
-                return FilledSlide(draft, slide)
+                return FilledSlide(draft, slide, self._picture_warnings(draft, kind))
             cause = f"{kind}: " + ", ".join(f"{i.code} {i.element_id} {i.message}" for i in errors)
             feedback = self._feedback(errors)
         return self._fallback(draft, cause)
+
+    def _lost_picture(self, slide: Slide, kind: str, image: str) -> bool:
+        if not AssetRepository.is_asset_path(image) or not self._catalog.shows_picture(kind):
+            return False
+        return not any(isinstance(e, Image) and e.src == image for e in slide.flat)
+
+    def _picture_warnings(self, draft: SlideDraft, kind: str) -> list[str]:
+        if not draft.content.image or self._catalog.shows_picture(kind):
+            return []
+        return [f"slide {draft.id}: kind {kind} cannot show the picture {draft.content.image}"]
 
     def _feedback(self, issues: list[LayoutIssue]) -> str:
         return "Fix these layout problems: " + "; ".join(

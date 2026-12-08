@@ -20,6 +20,7 @@ class VarietyPolicy:
             *self._repeated_kinds(plan),
             *self._family_runs(plan),
             *self._missing_images(plan),
+            *self._hidden_images(plan),
         ]
         if complete:
             found.extend(self._ends(plan))
@@ -48,6 +49,23 @@ class VarietyPolicy:
                 )
             )
         return found
+
+    def _hidden_images(self, plan: Plan) -> list[VarietyViolation]:
+        allowed = ", ".join(self._catalog.picture_kinds)
+        return [
+            VarietyViolation(
+                slide_id=s.id,
+                message=(
+                    f"slide {s.id} has content.image, but kind {s.kind} cannot show a picture; "
+                    f"choose one of: {allowed}"
+                ),
+            )
+            for s in plan.slides
+            if s.content.image
+            and s.kind is not None
+            and s.kind in self._catalog
+            and not self._catalog.shows_picture(s.kind)
+        ]
 
     def _is_visual(self, kind: str | None, image: str | None) -> bool:
         if image:

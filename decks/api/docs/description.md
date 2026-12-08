@@ -28,6 +28,8 @@ All API errors follow a consistent response structure.
 | `401` | Authentication required |
 | `403` | Insufficient permissions |
 | `404` | Requested resource not found |
+| `409` | The resource is in a conflicting state |
+| `413` | The uploaded file is too large |
 | `422` | Request validation failed |
 | `500` | Unexpected server error |
 

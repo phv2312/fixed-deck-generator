@@ -46,6 +46,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 | `decks/agents/` | The agent layer. |
 | `decks/repos/` | The project repositories. |
 | `decks/visuals/` | The visual agent: SVG check, Chrome measure, PNG render. |
+| `decks/prompting/` | The Jinja2 wrapper for prompts. |
 | `decks/design.py` | Design tokens: canvas size, type scale, spacing. |
 | `decks/text_metrics.py` | Text size estimate. Builders and the checker share it. |
 | `decks/settings.py` | Azure OpenAI and HTTP settings. |

@@ -163,3 +163,16 @@ class PlanMetaMissingError(PlanError):
 @dataclass
 class NoSlidesError(PlanError):
     TEMPLATE = "the plan has no slides; call add_plan_slides first"
+
+
+@dataclass
+class PictureNotFoundError(PlanError):
+    TEMPLATE = "{path} is not a picture of this project; use a path from the picture lists"
+    path: str
+
+
+@dataclass
+class KindCannotShowPictureError(PlanError):
+    TEMPLATE = "slide kind {kind} cannot show a picture; pass kind as one of: {allowed}"
+    kind: str
+    allowed: str

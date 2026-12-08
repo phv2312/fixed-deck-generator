@@ -48,6 +48,8 @@ Each output format is a subclass of `DeckRenderer`. HTML is the only format now.
 - A `Chart` element stores only its box and its data. The renderer draws the parts each time.
 - A `Table` is one element, not one text for each cell. Thus a user can select it and change its rows.
 - Each element in the HTML has `data-element-id`. An editor uses it to match the page to the model.
+- A project picture has the `src` `assets/<id>.<ext>`. The caller gives its bytes to the renderer as a `data:` URI.
+- Set `read_files=False` on `HtmlRenderer` when the `src` of a picture is not trusted.
 
 ## Where to look
 

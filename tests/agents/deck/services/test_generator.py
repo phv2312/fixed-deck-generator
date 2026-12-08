@@ -122,7 +122,7 @@ async def test_asset_path_is_resolved_before_fill(repos: Repos, approved_plan: P
         }
     )
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide], "theme": "green"}))
-    spec = {"type": "figure", "title": "T", "image": "x", "caption": "c"}
+    spec = {"type": "figure", "title": "T", "image": "assets/v1.png", "caption": "c"}
     model = ScriptedModel([[assistant_message(json.dumps(spec))]])
     await make_context(repos, model).generator.generate()
     prompt = json.dumps([str(call) for call in model.calls])
