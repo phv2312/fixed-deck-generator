@@ -20,8 +20,6 @@ from decks.visuals.service import VisualService
 
 @dataclass
 class ProjectContext:
-    """Repositories, services and the event sink of one project turn."""
-
     repos: Repos
     sink: EventSink
     catalog: SlideCatalog
@@ -32,11 +30,9 @@ class ProjectContext:
     visuals: VisualService
 
     async def phase(self) -> Phase:
-        """Current phase of the project."""
         return (await self.repos.project.load_state()).phase
 
     async def deck_enabled(self) -> bool:
-        """Whether deck work is allowed: the plan is approved and complete."""
         plan = await self.repos.plan.load()
         return plan is not None and plan.approved and not plan.missing
 

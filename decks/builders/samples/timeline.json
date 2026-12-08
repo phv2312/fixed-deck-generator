@@ -1,0 +1,26 @@
+{
+  "title": "Timeline",
+  "description": "Show milestones in time order.",
+  "spec": {
+    "type": "timeline",
+    "title": "Four milestones lead to launch",
+    "milestones": [
+      {
+        "date": "Q1",
+        "label": "Start"
+      },
+      {
+        "date": "Q2",
+        "label": "Design"
+      },
+      {
+        "date": "Q3",
+        "label": "Pilot"
+      },
+      {
+        "date": "Q4",
+        "label": "Launch"
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "title": "Glossary",
+  "description": "Define the terms that the audience needs.",
+  "spec": {
+    "type": "glossary",
+    "title": "Glossary",
+    "terms": [
+      {
+        "term": "Baseline",
+        "definition": "The starting value of a measure"
+      },
+      {
+        "term": "Pilot",
+        "definition": "A limited first trial"
+      },
+      {
+        "term": "Roll-out",
+        "definition": "Release to all users"
+      },
+      {
+        "term": "Owner",
+        "definition": "The person who is accountable"
+      }
+    ]
+  }
+}

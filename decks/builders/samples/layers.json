@@ -1,0 +1,32 @@
+{
+  "title": "Layers",
+  "description": "Show a stack of layers and what each holds.",
+  "spec": {
+    "type": "layers",
+    "title": "The platform has three layers",
+    "layers": [
+      {
+        "name": "Channels",
+        "elements": [
+          "Portal",
+          "App"
+        ]
+      },
+      {
+        "name": "Services",
+        "elements": [
+          "Orders",
+          "Billing"
+        ]
+      },
+      {
+        "name": "Data",
+        "elements": [
+          "Warehouse",
+          "Archive"
+        ]
+      }
+    ],
+    "highlight": 1
+  }
+}

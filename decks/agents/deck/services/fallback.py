@@ -1,5 +1,3 @@
-"""Build the slide of last resort without losing the content of the plan slide."""
-
 from pydantic import BaseModel, ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog

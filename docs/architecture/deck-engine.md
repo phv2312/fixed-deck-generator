@@ -32,6 +32,10 @@ Each family package exports `FAMILY` and `BUILDERS`. `decks/builders/__init__.py
 
 A kind can have more than one look. A merged kind uses a field to choose the look. For example, `pyramid` has `style="rings"`, `panels` has `style="icons"` and `figure` has `bleed=true`.
 
+## Template library
+
+`decks/builders/samples/` holds one sample slide for each kind, as `<kind>.json` or `<kind>.<variant>.json`. `TemplateLibrary` (`decks/builders/templates.py`) reads them, validates each spec with the `SPEC` of its builder, and builds the slide. It does not import the agent layer. See [../builder-authoring.md](../builder-authoring.md#sample-slide).
+
 ## Layout rules
 
 - Shared primitives (`title_el`, `bullets`, `banner`, and others) are in `decks/builders/common.py`. Do not put feature logic there.

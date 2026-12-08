@@ -12,6 +12,7 @@ from decks.agents.context import ProjectContext
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
+from decks.builders.templates import TemplateLibrary
 from decks.repos import ProjectRepositories
 from decks.settings import Settings
 from decks.storages.local import LocalStorage
@@ -77,6 +78,11 @@ class Container:
     def slide_catalog(self) -> SlideCatalog:
         """The slide catalog. The agents and the contexts share it."""
         return SlideCatalog()
+
+    @cached_property
+    def template_library(self) -> TemplateLibrary:
+        """The sample slides. The files are read once."""
+        return TemplateLibrary()
 
     @cached_property
     def interview_agent(self) -> Agent[ProjectContext]:

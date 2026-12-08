@@ -1,5 +1,9 @@
+# Keep the page, but ask the server each time: an unchanged page costs a 304.
+CACHE_CONTROL = "private, max-age=0, must-revalidate"
+
+
 class ETags:
-    """Turn a slide revision into an ``ETag`` header and read it back from ``If-None-Match``."""
+    """Turn a page revision into an ``ETag`` header and read it back from ``If-None-Match``."""
 
     @staticmethod
     def header_of(revision: str) -> str:

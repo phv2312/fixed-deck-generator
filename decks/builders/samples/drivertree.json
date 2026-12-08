@@ -1,0 +1,35 @@
+{
+  "title": "Driver tree",
+  "description": "Break a result into its drivers.",
+  "spec": {
+    "type": "drivertree",
+    "title": "What drives revenue",
+    "root": {
+      "label": "Revenue",
+      "value": "120 m",
+      "op": "×",
+      "children": [
+        {
+          "label": "Customers",
+          "value": "80,000",
+          "op": "×",
+          "children": [
+            {
+              "label": "Leads",
+              "value": "400,000"
+            },
+            {
+              "label": "Conversion",
+              "value": "20 %"
+            }
+          ]
+        },
+        {
+          "label": "Revenue per customer",
+          "value": "1,500"
+        }
+      ]
+    },
+    "highlight": "Conversion"
+  }
+}

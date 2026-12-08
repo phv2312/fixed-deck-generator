@@ -312,6 +312,11 @@ class Deck(BaseModel):
         slides[index] = slide
         return self.model_copy(update={"slides": slides})
 
+    def with_slides(self, slides: list[Slide]) -> "Deck":
+        """Return a copy with ``slides``, whose element ids follow their new positions."""
+        numbered = [slide.numbered(i) for i, slide in enumerate(slides, 1)]
+        return self.model_copy(update={"slides": numbered})
+
     @property
     def visual_ids(self) -> set[str]:
         """The ids of the visual assets that the pictures of the deck use."""

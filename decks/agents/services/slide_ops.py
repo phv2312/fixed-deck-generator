@@ -1,5 +1,3 @@
-"""Change the list of slides of a built deck: the plan, the deck and the build state together."""
-
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -18,30 +16,20 @@ TEMPLATE_PURPOSE = "Added from a template"
 
 @dataclass(frozen=True)
 class NewSlide:
-    """A slide to add from a template. ``after_id`` of ``None`` means the end of the deck."""
-
     template_id: str
     after_id: str | None = None
 
 
 @dataclass(frozen=True)
 class OpsResult:
-    """The deck after a change of its slides."""
-
     revision: int
     slide_id: str
-    """The slide that was added or removed."""
     slide_ids: list[str]
     variety: list[str]
 
 
+# The caller must hold the write lock of the project.
 class SlideOps:
-    """Add and remove slides of a built deck. The caller holds the write lock of the project.
-
-    A change keeps the phase ``generated`` and the approval of the plan. A change that fails
-    leaves the plan, the deck and the build state as they were.
-    """
-
     def __init__(
         self,
         repos: Repos,
@@ -55,14 +43,6 @@ class SlideOps:
         self._templates = templates
 
     async def add(self, new: NewSlide) -> OpsResult:
-        """Add the sample slide of a template, with its placeholder content. No model runs.
-
-        Raises:
-            TemplateNotFoundError: If the library has no such template.
-            DeckNotReadyError: If the deck is not generated.
-            DeckMissingError: If the project has no deck.
-            SlideNotFoundError: If the deck has no slide ``new.after_id``.
-        """
         template = self._templates.get(new.template_id)
         deck = await self._ready_deck()
         position = self._position(deck, new.after_id)
@@ -86,14 +66,6 @@ class SlideOps:
         return self._result(revision, slide.id, [s.id for s in slides], change.plan)
 
     async def remove(self, slide_id: str) -> OpsResult:
-        """Remove a slide from the deck and the plan, also when it was edited by hand.
-
-        Raises:
-            DeckNotReadyError: If the deck is not generated.
-            DeckMissingError: If the project has no deck.
-            SlideNotFoundError: If the deck has no slide ``slide_id``.
-            LastSlideError: If it is the only slide.
-        """
         deck = await self._ready_deck()
         slides = [s for s in deck.slides if s.id != slide_id]
         if len(slides) == len(deck.slides):
@@ -117,7 +89,6 @@ class SlideOps:
 
     @asynccontextmanager
     async def _restoring(self, deck: Deck) -> AsyncGenerator[None]:
-        """Put the plan, the deck and the build state back when the block fails."""
         plan = await self._interview.read()
         snapshot = await self._revisions.snapshot(deck)
         try:

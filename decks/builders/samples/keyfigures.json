@@ -1,0 +1,26 @@
+{
+  "title": "Key figures",
+  "description": "Show a few numbers large.",
+  "spec": {
+    "type": "keyfigures",
+    "title": "The numbers at a glance",
+    "tiles": [
+      {
+        "figure": "900 h",
+        "label": "Saved per year",
+        "caption": "Less manual work"
+      },
+      {
+        "figure": "-20 %",
+        "label": "Lower cost",
+        "caption": "Over two years"
+      },
+      {
+        "figure": "Q2",
+        "label": "Launch",
+        "caption": "After the pilot"
+      }
+    ],
+    "highlight": 1
+  }
+}

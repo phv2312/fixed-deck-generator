@@ -20,8 +20,6 @@ logger = structlog.get_logger()
 
 
 class ProjectRunner:
-    """Run one chat turn of a project. It owns the agents; callers never build them."""
-
     def __init__(
         self,
         interviewer: Agent[ProjectContext],
@@ -35,7 +33,7 @@ class ProjectRunner:
         self._run_config = run_config or RunConfig()
         self._max_turns = max_turns
 
-        # Keep the reference of Task
+        # Keep a reference to each task, so that the GC does not collect it while it runs.
         # Ref: https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task
         self._tasks: set[asyncio.Task[None]] = set()
 
@@ -43,7 +41,6 @@ class ProjectRunner:
         return self._interviewer if phase in INTERVIEW_PHASES else self._deck_agent
 
     async def start(self, query: str, context: ProjectContext) -> AsyncIterator[StreamEvent]:
-        # Prevent background tasks being collected by the GC
         task = asyncio.create_task(self._produce(query, context))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)

@@ -1,0 +1,25 @@
+{
+  "title": "SWOT",
+  "description": "Strengths, weaknesses, opportunities and threats.",
+  "spec": {
+    "type": "swot",
+    "title": "SWOT of the current platform",
+    "strengths": [
+      "Stable",
+      "Known by the team"
+    ],
+    "weaknesses": [
+      "Slow to change",
+      "Costly to run"
+    ],
+    "opportunities": [
+      "Cloud services",
+      "Automation"
+    ],
+    "threats": [
+      "Security gaps",
+      "Key person risk"
+    ],
+    "highlight": "weaknesses"
+  }
+}

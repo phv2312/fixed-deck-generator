@@ -1,0 +1,9 @@
+{
+  "title": "Chapter divider",
+  "description": "Open a new section.",
+  "spec": {
+    "type": "chapter",
+    "title": "Options",
+    "number": 2
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "title": "Bullet points",
+  "description": "A headline with a few short points.",
+  "spec": {
+    "type": "content",
+    "title": "Three points apply to all options",
+    "body": [
+      "The budget is fixed",
+      "The team stays the same",
+      "The launch date holds"
+    ]
+  }
+}

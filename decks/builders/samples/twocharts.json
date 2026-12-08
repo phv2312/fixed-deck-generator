@@ -1,0 +1,42 @@
+{
+  "title": "Two charts",
+  "description": "Put two related charts side by side.",
+  "spec": {
+    "type": "twocharts",
+    "title": "Costs fall while satisfaction rises",
+    "left": {
+      "head": "Cost per case",
+      "chart": {
+        "type": "column",
+        "categories": [
+          "2025",
+          "2026",
+          "2027"
+        ],
+        "series": [
+          140,
+          125,
+          112
+        ]
+      },
+      "note": "-20 % in two years"
+    },
+    "right": {
+      "head": "Satisfaction score",
+      "chart": {
+        "type": "line",
+        "categories": [
+          "2025",
+          "2026",
+          "2027"
+        ],
+        "series": [
+          3.9,
+          4.2,
+          4.5
+        ]
+      },
+      "note": "Target reached"
+    }
+  }
+}

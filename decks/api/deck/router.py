@@ -4,7 +4,6 @@ from fastapi import APIRouter, Header, Query, Response
 from fastapi.responses import HTMLResponse
 
 from decks.api.deck.deps import DeckServiceDep
-from decks.api.deck.etags import ETags
 from decks.api.deck.openapi.descriptions import DeckDocs
 from decks.api.deck.openapi.responses import DeckResponses
 from decks.api.deck.payloads import (
@@ -16,15 +15,18 @@ from decks.api.deck.payloads import (
     ElementId,
     ElementOrder,
     ElementUpdate,
+    SlideCreate,
+    SlideCreatedResponse,
+    SlideId,
     SlideIndex,
+    SlidesResponse,
 )
 from decks.api.deps import ProjectLock
+from decks.api.etags import CACHE_CONTROL, ETags
 from decks.api.projects.payloads import ProjectId
 
 router = APIRouter()
 
-# Keep the page, but ask the server each time: an unchanged slide costs a 304, not a render.
-CACHE_CONTROL = "private, max-age=0, must-revalidate"
 
 DECK = "/{project_id}/deck"
 ELEMENTS = DECK + "/slides/{index}/elements"
@@ -62,6 +64,43 @@ async def read_slide_html(
     if page.html is None:
         return Response(status_code=304, headers=headers)
     return HTMLResponse(page.html, headers=headers)
+
+
+@router.post(
+    DECK + "/slides",
+    status_code=201,
+    summary=DeckDocs.ADD_SLIDE.summary,
+    description=DeckDocs.ADD_SLIDE.description,
+    response_model=SlideCreatedResponse,
+    responses=DeckResponses.ADD_SLIDE,
+    dependencies=[ProjectLock],
+)
+async def add_slide(
+    project_id: ProjectId, body: SlideCreate, decks: DeckServiceDep
+) -> SlideCreatedResponse:
+    """Add a slide from a template."""
+    result = await decks.add_slide(project_id, body.to_new_slide(), body.base_revision)
+    return SlideCreatedResponse.from_result(result)
+
+
+@router.delete(
+    DECK + "/slides/{slide_id}",
+    summary=DeckDocs.REMOVE_SLIDE.summary,
+    description=DeckDocs.REMOVE_SLIDE.description,
+    response_model=SlidesResponse,
+    responses=DeckResponses.REMOVE_SLIDE,
+    dependencies=[ProjectLock],
+)
+async def delete_slide(
+    project_id: ProjectId,
+    slide_id: SlideId,
+    decks: DeckServiceDep,
+    base_revision: Annotated[
+        int | None, Query(description="The deck revision that the client saw.")
+    ] = None,
+) -> SlidesResponse:
+    """Delete one slide."""
+    return SlidesResponse.from_result(await decks.remove_slide(project_id, slide_id, base_revision))
 
 
 @router.post(

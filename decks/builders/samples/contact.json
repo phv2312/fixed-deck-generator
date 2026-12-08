@@ -1,0 +1,19 @@
+{
+  "title": "Contact",
+  "description": "Close with the people to contact.",
+  "spec": {
+    "type": "contact",
+    "people": [
+      {
+        "name": "Alex Morgan",
+        "role": "Project lead",
+        "mail": "alex.morgan@example.com"
+      },
+      {
+        "name": "Sam Lee",
+        "role": "Technology",
+        "mail": "sam.lee@example.com"
+      }
+    ]
+  }
+}

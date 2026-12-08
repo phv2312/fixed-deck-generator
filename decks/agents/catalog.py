@@ -34,8 +34,6 @@ KIND_ALIASES: dict[str, str] = {
 
 
 class SlideCatalog:
-    """Describe the slide kinds of a registry, for prompts and validation."""
-
     def __init__(self, registry: Registry = REGISTRY) -> None:
         self._registry = registry
 
@@ -43,31 +41,25 @@ class SlideCatalog:
         return kind in self._registry
 
     def resolve(self, kind: str | None) -> str | None:
-        """Return the registered kind for ``kind``, following an alias of a merged kind."""
         if kind is None:
             return None
         return kind if kind in self._registry else KIND_ALIASES.get(kind, kind)
 
     def builder(self, kind: str) -> BaseBuilder[BaseModel]:
-        """Return the builder of ``kind``."""
         return self._registry[kind].builder
 
     def family_of(self, kind: str) -> str:
-        """Return the family name of ``kind``."""
         return self._registry.family_of(kind)
 
     def required_fields(self, kind: str) -> list[str]:
-        """Return the required spec fields of ``kind``, without the type discriminator."""
         schema = self._registry[kind].builder.SPEC.model_json_schema()
         return [f for f in schema.get("required", []) if f != "type"]
 
     def strict(self, kind: str) -> bool:
-        """Return whether the spec of ``kind`` can use strict JSON schema output."""
         return kind not in NON_STRICT_KINDS
 
     @property
     def prompt(self) -> str:
-        """One line per kind: ``family/kind: description [required fields]``."""
         lines = []
         for kind in self._registry:
             builder = self.builder(kind)

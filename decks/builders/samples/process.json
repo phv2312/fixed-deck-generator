@@ -1,0 +1,35 @@
+{
+  "title": "Process",
+  "description": "Show steps in order.",
+  "spec": {
+    "type": "process",
+    "title": "How a request is handled",
+    "steps": [
+      {
+        "head": "Receive",
+        "items": [
+          "Online or phone"
+        ]
+      },
+      {
+        "head": "Review",
+        "items": [
+          "Rules check it"
+        ]
+      },
+      {
+        "head": "Decide",
+        "items": [
+          "Approve or reject"
+        ]
+      },
+      {
+        "head": "Close",
+        "items": [
+          "Notify the customer"
+        ]
+      }
+    ],
+    "highlight": 1
+  }
+}

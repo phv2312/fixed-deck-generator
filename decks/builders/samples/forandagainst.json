@@ -1,0 +1,19 @@
+{
+  "title": "For and against",
+  "description": "Weigh the arguments for and against a step.",
+  "spec": {
+    "type": "forandagainst",
+    "title": "Should we migrate this year?",
+    "for": [
+      "Support ends soon",
+      "Costs fall",
+      "Team is available"
+    ],
+    "against": [
+      "Budget is tight",
+      "Pilot not finished",
+      "Busy season ahead"
+    ],
+    "verdict": "Verdict: migrate after the pilot"
+  }
+}

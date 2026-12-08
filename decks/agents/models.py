@@ -69,7 +69,6 @@ class VarietyViolation(BaseModel):
 
     @property
     def line(self) -> str:
-        """The violation as one line for the model or the user."""
         return f"slide {self.slide_id}: {self.message}"
 
 
@@ -94,7 +93,6 @@ class SlideRef(BaseModel):
         variety: list[VarietyViolation],
         next_action: str,
     ) -> "SlideRef":
-        """Reference ``draft`` as a slide of ``plan`` in ``phase``, with advice and next step."""
         return cls(
             id=draft.id,
             kind=draft.kind,
@@ -121,7 +119,6 @@ class PlanView(BaseModel):
 
     @classmethod
     def of(cls, plan: Plan, variety: list[VarietyViolation], next_action: str) -> "PlanView":
-        """Summarise ``plan`` with the variety advice and the next step."""
         return cls(
             revision=plan.revision,
             theme=plan.theme,
@@ -145,7 +142,6 @@ class PlanMetaView(BaseModel):
 
     @classmethod
     def of(cls, plan: Plan, phase: Phase, next_action: str) -> "PlanMetaView":
-        """Show the meta of ``plan`` in ``phase`` with the next step."""
         return cls(
             meta=[f"{k}={v}" for k, v in plan.meta.items()],
             theme=plan.theme,
@@ -199,7 +195,6 @@ class ElementView(BaseModel):
 
     @classmethod
     def of(cls, element: Element) -> "ElementView":
-        """Project ``element`` to a short view: id, type, text (80 chars), box and style."""
         data = element.model_dump(exclude={"id", "type", "text", "x", "y", "w", "h", "children"})
         box = (
             (element.x, element.y, element.w, element.h)
@@ -229,7 +224,6 @@ class TableView(BaseModel):
 
     @classmethod
     def of(cls, table: Table) -> "TableView":
-        """Show the content of ``table``."""
         return cls(
             rows=table.rows,
             header=table.header,
@@ -374,16 +368,12 @@ type StreamEvent = Annotated[
 
 @dataclass(frozen=True)
 class PlanSlideChange:
-    """A plan after one slide change, with the slide that changed."""
-
     plan: Plan
     draft: SlideDraft
 
 
 @dataclass(frozen=True)
 class SlideLocation:
-    """A slide of the deck, with its position in the deck."""
-
     deck: Deck
     slide: Slide
     index: int
@@ -391,7 +381,5 @@ class SlideLocation:
 
 @dataclass(frozen=True)
 class FallbackResult:
-    """A plain fallback slide, or ``None``, with the warnings of the fallback."""
-
     slide: Slide | None
     warnings: list[str]

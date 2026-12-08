@@ -5,10 +5,15 @@ from uuid import uuid4
 
 from pydantic import TypeAdapter, ValidationError
 
+from decks.agents.catalog import SlideCatalog
 from decks.agents.element.services import ElementAiEditor
+from decks.agents.events import EventSink
+from decks.agents.interview.services.interview import InterviewService
+from decks.agents.interview.services.variety import VarietyPolicy
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
 from decks.agents.services.revisions import DeckRevisions
+from decks.agents.services.slide_ops import NewSlide, OpsResult, SlideOps
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
     InvalidElementChangeError,
@@ -27,16 +32,15 @@ from decks.api.deck.models import (
     SlideHtml,
     SlideInfo,
 )
+from decks.api.pages import EMBEDDED_PAGE
+from decks.builders.templates import TemplateLibrary
 from decks.models.elements import Element, Image, ImageSource, Table
 from decks.models.slides import Deck, Slide, ZMove
-from decks.render.htmldoc.models import HtmlPageStyle
 from decks.render.htmldoc.services import HtmlRenderer
 from decks.repos import ProjectRepositories, Repos
 from decks.table_layout import TableLayout
 from decks.visuals.service import VisualService
 
-# A slide page that sits in an iframe: no backdrop, no gap, and it scales to the frame width.
-EMBEDDED_PAGE = HtmlPageStyle(title="Slide", backdrop="transparent", gap=0, margin=0)
 SAFE_IMAGE_PREFIXES = ("http://", "https://", "data:image/")
 ROWS = TypeAdapter(list[list[str]])
 
@@ -53,11 +57,16 @@ class DeckService:
         self,
         repositories: ProjectRepositories,
         element_ai: ElementAiEditor,
+        *,
+        slide_catalog: SlideCatalog,
+        templates: TemplateLibrary,
         new_id: Callable[[], str] = new_element_id,
         table_layout: TableLayout | None = None,
     ) -> None:
         self._repositories = repositories
         self._element_ai = element_ai
+        self._catalog = slide_catalog
+        self._templates = templates
         self._new_id = new_id
         self._tables = table_layout or TableLayout()
 
@@ -76,6 +85,20 @@ class DeckService:
         """
         repos = await self._repositories.for_project(project_id)
         return await self._slide_html(repos, index, known_revision)
+
+    async def add_slide(
+        self, project_id: str, new: NewSlide, base_revision: int | None
+    ) -> OpsResult:
+        """Add a slide from a template to the built deck."""
+        repos = await self._repositories.for_project(project_id)
+        return await self._add_slide(repos, new, base_revision)
+
+    async def remove_slide(
+        self, project_id: str, slide_id: str, base_revision: int | None
+    ) -> OpsResult:
+        """Remove a slide from the built deck."""
+        repos = await self._repositories.for_project(project_id)
+        return await self._remove_slide(repos, slide_id, base_revision)
 
     async def update_element(
         self,
@@ -166,6 +189,27 @@ class DeckService:
         """
         repos = await self._repositories.for_project(project_id)
         return await self._ai_edit(repos, index, element_id, instruction, base_revision)
+
+    async def _add_slide(self, repos: Repos, new: NewSlide, base_revision: int | None) -> OpsResult:
+        ops = await self._slide_ops(repos, base_revision)
+        return await ops.add(new)
+
+    async def _remove_slide(
+        self, repos: Repos, slide_id: str, base_revision: int | None
+    ) -> OpsResult:
+        ops = await self._slide_ops(repos, base_revision)
+        result = await ops.remove(slide_id)
+        await self._prune_pictures(repos, await DeckRevisions(repos).load())
+        return result
+
+    async def _slide_ops(self, repos: Repos, base_revision: int | None) -> SlideOps:
+        revisions = DeckRevisions(repos)
+        if base_revision is not None:
+            await self._current(revisions, base_revision)
+        visuals = VisualService(repos.assets)
+        variety = VarietyPolicy(self._catalog, visuals_available=visuals.available)
+        interview = InterviewService(repos, EventSink(), self._catalog, variety=variety)
+        return SlideOps(repos, interview, revisions, self._templates)
 
     async def _edit(
         self,
@@ -270,6 +314,7 @@ class DeckService:
             slides.append(SlideInfo.of(index, slide, title, digest.of(slide)))
         return DeckInfo(
             revision=deck.revision,
+            theme=deck.theme,
             width=deck.width,
             height=deck.height,
             slides=slides,

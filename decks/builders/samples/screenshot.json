@@ -1,0 +1,26 @@
+{
+  "title": "Screenshot",
+  "description": "A screenshot with numbered callouts.",
+  "spec": {
+    "type": "screenshot",
+    "title": "The new portal",
+    "image": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAwIiBoZWlnaHQ9IjkwMCIgdmlld0JveD0iMCAwIDE2MDAgOTAwIj48cmVjdCB3aWR0aD0iMTYwMCIgaGVpZ2h0PSI5MDAiIGZpbGw9IiNFNUU3RUIiLz48Y2lyY2xlIGN4PSIxMTgwIiBjeT0iMjYwIiByPSIxMTAiIGZpbGw9IiNDQkQwRDgiLz48cGF0aCBkPSJNMCA5MDAgTDUyMCAzODAgTDkwMCA3NjAgTDExMjAgNTYwIEwxNjAwIDkwMCBaIiBmaWxsPSIjQjhCRUM4Ii8+PC9zdmc+",
+    "callouts": [
+      {
+        "x": 0.1,
+        "y": 0.4,
+        "text": "Navigation by task"
+      },
+      {
+        "x": 0.45,
+        "y": 0.15,
+        "text": "Status at a glance"
+      },
+      {
+        "x": 0.8,
+        "y": 0.7,
+        "text": "Upload documents"
+      }
+    ]
+  }
+}

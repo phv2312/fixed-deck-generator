@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from decks.agents.models import LayoutIssue
 from decks.models.elements import Chart, Element, Group, Image, Line, Polygon, Shape, Table, Text
 from decks.models.slides import Deck, Slide
+from decks.models.theme import ThemeName
 
 type NewKind = Literal["text", "image", "table", "shape", "chart"]
 
@@ -119,6 +120,7 @@ class DeckInfo(BaseModel):
     """The built deck as the editor needs it."""
 
     revision: int
+    theme: ThemeName
     width: int
     height: int
     slides: list[SlideInfo]

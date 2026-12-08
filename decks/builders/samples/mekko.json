@@ -1,0 +1,43 @@
+{
+  "title": "Mekko chart",
+  "description": "Show segment size and its split in one picture.",
+  "spec": {
+    "type": "mekko",
+    "title": "The largest segment is mostly manual",
+    "columns": [
+      {
+        "name": "Segment A",
+        "size": 45,
+        "values": [
+          30,
+          70
+        ]
+      },
+      {
+        "name": "Segment B",
+        "size": 35,
+        "values": [
+          45,
+          55
+        ]
+      },
+      {
+        "name": "Segment C",
+        "size": 20,
+        "values": [
+          65,
+          35
+        ]
+      }
+    ],
+    "parts": [
+      "Automated",
+      "Manual"
+    ],
+    "highlight": [
+      0,
+      1
+    ],
+    "unit": "k cases"
+  }
+}

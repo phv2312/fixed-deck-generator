@@ -1,0 +1,27 @@
+{
+  "title": "Cycle",
+  "description": "Show a repeating process.",
+  "spec": {
+    "type": "cycle",
+    "title": "Improvement runs as a cycle",
+    "centre": "Quality",
+    "items": [
+      {
+        "label": "Plan",
+        "text": "Set goals"
+      },
+      {
+        "label": "Do",
+        "text": "Run the work"
+      },
+      {
+        "label": "Check",
+        "text": "Measure"
+      },
+      {
+        "label": "Act",
+        "text": "Adjust"
+      }
+    ]
+  }
+}

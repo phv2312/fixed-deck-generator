@@ -1,0 +1,43 @@
+{
+  "title": "Bubble chart",
+  "description": "Compare items on two axes, with size as a third value.",
+  "spec": {
+    "type": "bubble",
+    "title": "Option A pays off first",
+    "items": [
+      {
+        "name": "Option A",
+        "x": 80,
+        "y": 400,
+        "size": 100
+      },
+      {
+        "name": "Option B",
+        "x": 60,
+        "y": 260,
+        "size": 50
+      },
+      {
+        "name": "Option C",
+        "x": 35,
+        "y": 180,
+        "size": 60
+      }
+    ],
+    "x_axis": {
+      "label": "Feasibility in %",
+      "min": 20,
+      "max": 100
+    },
+    "y_axis": {
+      "label": "Value in thousand",
+      "min": 100,
+      "max": 500
+    },
+    "split": [
+      50,
+      250
+    ],
+    "highlight": 0
+  }
+}

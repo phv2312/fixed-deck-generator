@@ -1,0 +1,29 @@
+{
+  "title": "Chart with takeaway",
+  "description": "One chart with the conclusion beside it.",
+  "spec": {
+    "type": "exhibit",
+    "title": "Costs fall every year",
+    "takeaway": "20 % lower in two years",
+    "chart": {
+      "type": "column",
+      "categories": [
+        "2025",
+        "2026",
+        "2027"
+      ],
+      "series": [
+        140,
+        125,
+        112
+      ],
+      "unit": "k",
+      "highlight": 2
+    },
+    "so_what": [
+      "Automation drives the saving",
+      "The trend continues next year"
+    ],
+    "figure": "-20 %"
+  }
+}
