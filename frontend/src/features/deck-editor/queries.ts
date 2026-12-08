@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { getDeck, sendEdit } from "@/features/deck-editor/api";
+import { deleteSlide, getDeck, sendEdit } from "@/features/deck-editor/api";
 import type { Deck, DeckElement, EditOp, EditResult } from "@/features/deck-editor/types";
 import { ApiError } from "@/shared/api";
 import { STALE_CODE } from "@/features/deck-editor/constants";
@@ -10,6 +10,11 @@ const deckKey = (projectId: string): readonly unknown[] => ["deck-editor", proje
 /** Load the deck again. Call it when something other than the editor changed the deck. */
 export function refreshDeck(client: QueryClient, projectId: string): Promise<void> {
   return client.invalidateQueries({ queryKey: deckKey(projectId) });
+}
+
+export function useRefreshDeck(projectId: string): () => Promise<void> {
+  const client = useQueryClient();
+  return () => refreshDeck(client, projectId);
 }
 
 export function useDeck(projectId: string): ReturnType<typeof useQuery<Deck>> {
@@ -91,4 +96,14 @@ export function useEditDeck(projectId: string): {
     },
   });
   return { edit: (op) => mutation.mutateAsync(op), isPending: mutation.isPending };
+}
+
+/** Delete one slide. It waits in the queue of the edits, so it sends the newest revision. */
+export function useDeleteSlide(projectId: string): ReturnType<typeof useMutation<unknown, Error, string>> {
+  const client = useQueryClient();
+  return useMutation<unknown, Error, string>({
+    scope: { id: `deck-edit-${projectId}` },
+    mutationFn: (slideId) => deleteSlide(projectId, slideId, client.getQueryData<Deck>(deckKey(projectId))?.revision ?? 0),
+    onSettled: () => refreshDeck(client, projectId),
+  });
 }

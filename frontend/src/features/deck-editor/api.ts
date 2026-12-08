@@ -17,6 +17,13 @@ export function slideUrl(projectId: string, deck: Deck, slide: DeckSlide): strin
   return slideHtmlUrl(projectId, slide.index, slide.revision ?? deck.revision);
 }
 
+export function deleteSlide(projectId: string, slideId: string, baseRevision: number): Promise<unknown> {
+  return apiRequest(`${base(projectId)}/slides/${encodeURIComponent(slideId)}`, {
+    method: "DELETE",
+    query: { base_revision: baseRevision },
+  });
+}
+
 function elementPath(projectId: string, slide: number, elementId?: string): string {
   const root = `${base(projectId)}/slides/${slide}/elements`;
   return elementId ? `${root}/${encodeURIComponent(elementId)}` : root;

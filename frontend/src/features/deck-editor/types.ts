@@ -1,3 +1,5 @@
+import type { DeckTheme } from "@/shared/api";
+
 export type ElementType = "text" | "shape" | "image" | "table" | "chart" | "polygon" | "line" | "group";
 export type NewKind = "text" | "image" | "table" | "shape" | "chart";
 export type OrderMove = "forward" | "backward" | "front" | "back";
@@ -27,6 +29,7 @@ export interface DeckSlide {
 
 export interface Deck {
   revision: number;
+  theme: DeckTheme;
   width: number;
   height: number;
   slides: DeckSlide[];
