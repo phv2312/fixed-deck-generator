@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
-from decks.agents.models import FallbackResult
+from decks.agents.deck.models import FallbackResult
 from decks.models.plan import SlideDraft
 from decks.models.slides import Slide
 

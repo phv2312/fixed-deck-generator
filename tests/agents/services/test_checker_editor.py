@@ -7,7 +7,7 @@ from decks.agents.exceptions import (
     ElementNotFoundError,
     StyleNotSupportedError,
 )
-from decks.agents.models import StylePatch
+from decks.agents.services.models import StylePatch
 from decks.models.elements import Shape, Text
 from decks.models.plan import Plan
 from decks.models.slides import Slide

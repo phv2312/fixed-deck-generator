@@ -10,13 +10,7 @@ from agents import (
 from agents import StreamEvent as SdkStreamEvent
 from openai.types.responses import ResponseFunctionToolCall, ResponseTextDeltaEvent
 
-from decks.agents.models import (
-    Done,
-    StreamEvent,
-    Token,
-    ToolFinished,
-    ToolStarted,
-)
+from decks.agents.models import Done, StreamEvent, Token, ToolFinished, ToolStarted
 
 
 class EventSink:

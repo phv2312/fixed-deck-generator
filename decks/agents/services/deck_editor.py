@@ -5,17 +5,17 @@ from decks.agents.exceptions import (
     SlideNotFoundError,
     StyleNotSupportedError,
 )
-from decks.agents.models import (
+from decks.agents.models import LayoutIssue
+from decks.agents.services.checker import DeckChecker, TextMetrics
+from decks.agents.services.models import (
     ElementChange,
     ElementView,
-    LayoutIssue,
     SlideLocation,
     SlideView,
     StylePatch,
     TableView,
     TextFitResult,
 )
-from decks.agents.services.checker import DeckChecker, TextMetrics
 from decks.agents.services.revisions import DeckRevisions
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Element, Image, ImageSource, Polygon, Shape, Table, Text

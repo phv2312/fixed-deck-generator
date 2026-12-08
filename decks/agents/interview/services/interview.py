@@ -12,15 +12,9 @@ from decks.agents.exceptions import (
     SlideNotFoundError,
     UnsupportedKindError,
 )
+from decks.agents.interview.models import CheckIssue, PlanCheck, PlanSlideChange, PlanView
 from decks.agents.interview.services.variety import VarietyPolicy
-from decks.agents.models import (
-    CheckIssue,
-    PlanCheck,
-    PlanSlideChange,
-    PlanUpdated,
-    PlanView,
-    VarietyViolation,
-)
+from decks.agents.models import PlanUpdated, VarietyViolation
 from decks.models.plan import (
     REQUIRED_META,
     ContentBlock,

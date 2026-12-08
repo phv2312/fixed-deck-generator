@@ -85,6 +85,9 @@ source_modules = [
     "decks.exceptions",
     "decks.models",
     "decks.agents.models",
+    "decks.agents.deck.models",
+    "decks.agents.interview.models",
+    "decks.agents.services.models",
     "decks.agents.exceptions",
     "decks.repos.exceptions",
 ]

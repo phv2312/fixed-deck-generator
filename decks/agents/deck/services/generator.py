@@ -6,6 +6,7 @@ from agents.exceptions import AgentsException
 from pydantic import ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
+from decks.agents.deck.models import DeckReport, FixResult
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.fallback import SlideFallback
 from decks.agents.deck.services.fitter import LayoutFitter
@@ -18,7 +19,7 @@ from decks.agents.exceptions import (
     RepairBudgetExceededError,
     SlideNotFoundError,
 )
-from decks.agents.models import DeckProgress, DeckReady, DeckReport, FixResult, LayoutIssue
+from decks.agents.models import DeckProgress, DeckReady, LayoutIssue
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.revisions import DeckRevisions
 from decks.models.build import MAX_REPAIRS, BuildState, BuiltSlide
