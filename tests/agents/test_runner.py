@@ -21,7 +21,6 @@ async def _collect(runner: ProjectRunner, repos: Repos, query: str) -> list[Stre
 
 
 async def test_run_streams_events_and_saves_chat(repos: Repos) -> None:
-    """A turn yields run_started, tool events, the reply as a token, and done."""
     model = ScriptedModel(
         [
             [function_call("set_meta", {"keys": ["audience"], "values": ["board"]}, call_id="c2")],
@@ -40,13 +39,11 @@ async def test_run_streams_events_and_saves_chat(repos: Repos) -> None:
 
 
 async def test_unknown_project_is_rejected_before_the_turn(tmp_path: Path) -> None:
-    """The caller resolves the project first, so an unknown project raises before a turn."""
     with pytest.raises(ProjectNotFoundError):
         await make_repositories(tmp_path).for_project("nope")
 
 
 def test_agent_is_chosen_by_phase() -> None:
-    """The interviewer owns the phases before approval; the deck agent owns the rest."""
     runner = _runner(ScriptedModel([]))
     assert runner.agent_for("interviewing").name == "interview"
     assert runner.agent_for("review").name == "interview"

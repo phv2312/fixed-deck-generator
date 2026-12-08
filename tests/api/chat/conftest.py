@@ -19,14 +19,11 @@ SVG = "<svg xmlns='http://www.w3.org/2000/svg'>" + "<path d='M0 0'/>" * 50 + "</
 
 
 class ScriptedRunner:
-    """Stands in for ``ProjectRunner``: yields the given events and records the queries."""
-
     def __init__(self, events: list[StreamEvent]) -> None:
         self.events = events
         self.queries: list[str] = []
 
     async def start(self, query: str, context: ProjectContext) -> AsyncIterator[StreamEvent]:
-        """Record the query, then return the scripted events."""
         self.queries.append(query)
         return self._yield()
 
@@ -36,7 +33,6 @@ class ScriptedRunner:
 
 
 def call(call_id: str, name: str, arguments: dict[str, object]) -> dict[str, object]:
-    """Return a function-call item as chat.json stores it."""
     return {
         "type": "function_call",
         "call_id": call_id,
@@ -47,12 +43,10 @@ def call(call_id: str, name: str, arguments: dict[str, object]) -> dict[str, obj
 
 
 def output(call_id: str, text: str) -> dict[str, object]:
-    """Return the output item of a function call."""
     return {"type": "function_call_output", "call_id": call_id, "output": text}
 
 
 def assistant(text: str) -> dict[str, object]:
-    """Return an assistant text item."""
     return {
         "type": "message",
         "role": "assistant",
@@ -63,14 +57,12 @@ def assistant(text: str) -> dict[str, object]:
 
 @pytest.fixture
 async def project(client: AsyncClient) -> str:
-    """Create a project through the API and return its id."""
     response = await client.post("/api/v1/projects", json={"name": "Demo"})
     return response.json()["id"]
 
 
 @pytest.fixture
 def runner(app: FastAPI) -> ScriptedRunner:
-    """Replace the runner of the app with a scripted one."""
     scripted = ScriptedRunner([])
     app.dependency_overrides[get_runner] = lambda: scripted
     return scripted

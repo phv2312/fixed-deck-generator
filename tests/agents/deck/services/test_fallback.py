@@ -13,7 +13,6 @@ def _draft(**content: object) -> SlideDraft:
 
 
 def test_lines_cover_every_text_field() -> None:
-    """Points, items, rows, stages and series all become lines; none is dropped."""
     draft = _draft(
         points=["a"],
         items=[ContentItem(label="KPI", value="5")],
@@ -33,7 +32,6 @@ def test_lines_cover_every_text_field() -> None:
 
 
 def test_content_fallback_without_an_image() -> None:
-    """A draft with no image becomes a content slide with summary first, then the lines."""
     result = SlideFallback(SlideCatalog()).build(
         _draft(summary="sum", rows=[["k", "v"]]), cause="rows: boom"
     )
@@ -46,7 +44,6 @@ def test_content_fallback_without_an_image() -> None:
 
 
 def test_picture_fallback_keeps_the_image_and_reports_dropped_lines() -> None:
-    """A draft with an image becomes an image-only figure; the lines it cannot show are reported."""
     result = SlideFallback(SlideCatalog()).build(
         _draft(summary="cap", points=["p"], image="http://x/y.png", source="src")
     )
@@ -61,7 +58,6 @@ def test_picture_fallback_keeps_the_image_and_reports_dropped_lines() -> None:
 
 
 def test_fitter_shrinks_text_in_a_group_and_leaves_fitting_text() -> None:
-    """Overflowing text, also inside a group, gets a smaller size; fitting text is untouched."""
     long = Text(x=0, y=0, w=100, h=30, text="word " * 30, font_size=36)
     short = Text(x=0, y=0, w=300, h=60, text="hi", font_size=36)
     bullet = Text(x=0, y=0, w=300, h=60, text=f"{BULLET}hi", font_size=36)

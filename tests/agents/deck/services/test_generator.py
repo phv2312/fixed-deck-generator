@@ -18,7 +18,6 @@ def _content(title: str, body: str = "Revenue grew 42%") -> list:
 
 
 async def test_generate_builds_all_slides(repos: Repos, approved_plan: Plan) -> None:
-    """A first generation builds every slide, numbers elements and bumps the revision."""
     await repos.plan.save(approved_plan)
     model = ScriptedModel([_content("One"), _content("Two")])
     report = await make_context(repos, model).generator.generate()
@@ -33,7 +32,6 @@ async def test_generate_builds_all_slides(repos: Repos, approved_plan: Plan) -> 
 
 
 async def test_second_run_rebuilds_only_changed_slide(repos: Repos, approved_plan: Plan) -> None:
-    """The content hash limits a rebuild to the slide that changed."""
     await repos.plan.save(approved_plan)
     await make_context(
         repos, ScriptedModel([_content("One"), _content("Two")])
@@ -49,7 +47,6 @@ async def test_second_run_rebuilds_only_changed_slide(repos: Repos, approved_pla
 
 
 async def test_nothing_to_do(repos: Repos, approved_plan: Plan) -> None:
-    """With every hash current, no LLM call happens."""
     await repos.plan.save(approved_plan)
     await make_context(
         repos, ScriptedModel([_content("One"), _content("Two")])
@@ -61,7 +58,6 @@ async def test_nothing_to_do(repos: Repos, approved_plan: Plan) -> None:
 
 
 async def test_bad_fill_falls_back_to_content(repos: Repos, approved_plan: Plan) -> None:
-    """Two invalid fills give a plain content slide and a warning."""
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
     bad = [assistant_message('{"type": "content"}')]
     report = await make_context(repos, ScriptedModel([bad, bad])).generator.generate()
@@ -73,7 +69,6 @@ async def test_bad_fill_falls_back_to_content(repos: Repos, approved_plan: Plan)
 async def test_precondition_not_approved(
     repos: Repos, approved_plan: Plan, *, approved: bool
 ) -> None:
-    """An unapproved plan is refused before any LLM call."""
     await repos.plan.save(approved_plan.model_copy(update={"approved": approved}))
     model = ScriptedModel([])
     with pytest.raises(PlanNotApprovedError):
@@ -82,7 +77,6 @@ async def test_precondition_not_approved(
 
 
 async def test_fix_slide_uses_repair_budget(repos: Repos, approved_plan: Plan) -> None:
-    """Each fix costs one repair; at zero the next fix raises."""
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
     ctx = make_context(repos, ScriptedModel([_content("One")] + [_content("Fixed")] * 3))
     await ctx.generator.generate()
@@ -94,7 +88,6 @@ async def test_fix_slide_uses_repair_budget(repos: Repos, approved_plan: Plan) -
 
 
 async def test_missing_asset_falls_back_to_text_slide(repos: Repos, approved_plan: Plan) -> None:
-    """A slide whose asset file is gone becomes a plain content slide, with no LLM call."""
     slide = approved_plan.slides[0].model_copy(
         update={
             "kind": "figure",
@@ -115,7 +108,6 @@ async def test_missing_asset_falls_back_to_text_slide(repos: Repos, approved_pla
 
 
 async def test_asset_path_is_resolved_before_fill(repos: Repos, approved_plan: Plan) -> None:
-    """A saved asset reaches the fill prompt as an absolute path, and the theme is synced."""
     from decks.visuals.models import VisualManifest
 
     await repos.assets.save(
@@ -139,7 +131,6 @@ async def test_asset_path_is_resolved_before_fill(repos: Repos, approved_plan: P
 
 
 async def test_image_kind_without_image_falls_back(repos: Repos, approved_plan: Plan) -> None:
-    """A figure slide with no image is not sent to the model; it becomes a text slide."""
     slide = approved_plan.slides[0].model_copy(update={"kind": "figure"})
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide]}))
     model = ScriptedModel([])
@@ -154,7 +145,6 @@ async def test_image_kind_without_image_falls_back(repos: Repos, approved_plan: 
 async def test_fallback_keeps_the_picture_and_says_what_it_dropped(
     repos: Repos, approved_plan: Plan
 ) -> None:
-    """A failed figure fill keeps the picture and the caption, and the warnings say why and what."""
     from decks.models.elements import Image, Text
     from decks.visuals.models import VisualManifest
 
@@ -186,7 +176,6 @@ async def test_fallback_keeps_the_picture_and_says_what_it_dropped(
 
 
 async def test_overflow_is_shrunk_instead_of_retried(repos: Repos, approved_plan: Plan) -> None:
-    """A long title is fitted by the fitter, so one LLM call is enough and nothing falls back."""
     title = "A very long headline that goes on and on and on and on and on and on and on and on"
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
     model = ScriptedModel([_content(title)])

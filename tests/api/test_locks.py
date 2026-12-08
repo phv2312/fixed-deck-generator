@@ -19,7 +19,6 @@ WRITES = [
 
 
 async def create(client: AsyncClient) -> str:
-    """Create a project through the API and return its id."""
     return (await client.post("/api/v1/projects", json={"name": "Demo"})).json()["id"]
 
 
@@ -27,7 +26,6 @@ async def create(client: AsyncClient) -> str:
 async def test_write_on_a_locked_project_is_409(
     client: AsyncClient, app: FastAPI, method: str, path: str, body: dict[str, object] | None
 ) -> None:
-    """Test that each write endpoint rejects a project that another request holds."""
     project_id = await create(client)
     lock: asyncio.Lock = app.state.project_locks[project_id]
     async with lock:
@@ -39,7 +37,6 @@ async def test_write_on_a_locked_project_is_409(
 async def test_lock_does_not_block_reads_or_other_projects(
     client: AsyncClient, app: FastAPI
 ) -> None:
-    """Test that a held lock stops writes of its own project only."""
     held, other = await create(client), await create(client)
     lock: asyncio.Lock = app.state.project_locks[held]
     async with lock:

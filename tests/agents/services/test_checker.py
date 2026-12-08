@@ -15,7 +15,6 @@ def _codes(slide: Slide, draft: SlideDraft | None = None) -> list[str]:
 
 
 def test_empty_slide_is_an_error() -> None:
-    """A slide without elements gives one error and no other check runs."""
     issues = DeckChecker().check_slide(_slide(), None)
 
     assert [(i.code, i.severity) for i in issues] == [("empty_slide", "error")]
@@ -31,7 +30,6 @@ def test_empty_slide_is_an_error() -> None:
     ),
 )
 def test_element_leaving_the_slide_is_an_error(element: Element) -> None:
-    """Every positioned element is checked, not only text, images and tables."""
     issues = DeckChecker().check_slide(_slide(element), None)
 
     assert [(i.code, i.severity) for i in issues if i.code == "out_of_bounds"] == [
@@ -40,7 +38,6 @@ def test_element_leaving_the_slide_is_an_error(element: Element) -> None:
 
 
 def test_group_children_are_checked() -> None:
-    """A child of a group that leaves the slide is found."""
     group = Group(name="g", children=[Shape(x=1270, y=0, w=50, h=10)])
 
     assert "out_of_bounds" in _codes(_slide(group))
@@ -51,7 +48,6 @@ def test_group_children_are_checked() -> None:
     (("short", False), ("word " * 12, True), ("word " * 200, True)),
 )
 def test_text_overflow_is_one_rule(text: str, overflows: bool) -> None:
-    """Text taller than its box is an error. There is no softer tier."""
     slide = _slide(Text(id="t", x=0, y=0, w=300, h=36, text=text, font_size=16))
 
     issues = [i for i in DeckChecker().check_slide(slide, None) if i.code == "text_overflow"]
@@ -83,7 +79,6 @@ def _draft(**content: object) -> SlideDraft:
     ),
 )
 def test_numbers_must_come_from_the_plan(plan_text: str, slide_text: str, mismatch: bool) -> None:
-    """A figure on the slide that the plan does not hold is a warning; formats are normalised."""
     slide = _slide(Text(id="t", x=0, y=0, w=600, h=60, text=slide_text))
 
     issues = DeckChecker().check_slide(slide, _draft(summary=plan_text))
@@ -94,7 +89,6 @@ def test_numbers_must_come_from_the_plan(plan_text: str, slide_text: str, mismat
 
 
 def test_numbers_are_not_checked_without_a_draft() -> None:
-    """No plan slide, no number check."""
     slide = _slide(Text(id="t", x=0, y=0, w=600, h=60, text="Revenue grew 99%"))
 
     assert "number_mismatch" not in _codes(slide)

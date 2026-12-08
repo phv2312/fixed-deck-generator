@@ -14,5 +14,4 @@ from decks.models.elements import Image
     ],
 )
 def test_pic_keeps_a_source_that_can_be_shown(src: str, shown: bool) -> None:
-    """A picture stays an image; another source becomes a placeholder."""
     assert isinstance(pic(src, 0, 0, 10, 10)[0], Image) is shown

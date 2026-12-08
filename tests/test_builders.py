@@ -1,5 +1,3 @@
-"""Contract tests for every registered slide builder."""
-
 import re
 from pathlib import Path
 from typing import Any
@@ -20,7 +18,6 @@ def _missing_descriptions(
     path: str,
     seen: frozenset[str],
 ) -> list[str]:
-    """Return dotted paths of schema properties that lack a description."""
     if "$ref" in schema:
         ref = str(schema["$ref"])
         if ref in seen:
@@ -53,7 +50,6 @@ def _missing_descriptions(
     [(kind, registered.builder) for kind, registered in sorted(REGISTRY.items())],
 )
 def test_builder_contract(kind: str, builder: BaseBuilder[Any]) -> None:
-    """Every builder describes itself."""
     assert builder.TYPE == kind
     assert builder.DESCRIPTION.strip()
     assert issubclass(builder.SPEC, BaseModel)
@@ -68,20 +64,17 @@ def test_builder_contract(kind: str, builder: BaseBuilder[Any]) -> None:
     [(kind, registered.builder) for kind, registered in sorted(REGISTRY.items())],
 )
 def test_every_parameter_is_described(kind: str, builder: BaseBuilder[Any]) -> None:
-    """Every input field, including nested model fields, has an LLM-facing description."""
     schema = builder.builder_schema().spec
     assert _missing_descriptions(schema, schema, "", frozenset()) == [], kind
 
 
 def test_registry_covers_every_family_builder() -> None:
-    """The registry is complete, unique and derived from the family exports."""
     builders = [builder_class for family in FAMILIES for builder_class in family.BUILDERS]
     assert len(builders) == len({builder_class.TYPE for builder_class in builders})
     assert set(REGISTRY) == {builder_class.TYPE for builder_class in builders}
 
 
 def test_registry_family_lookup() -> None:
-    """The registry resolves builders per family and keeps the flat mapping intact."""
     registry = Registry(FAMILIES)
     assert registry.families == tuple(family.FAMILY for family in FAMILIES)
     assert len(registry) == len(REGISTRY)
@@ -94,7 +87,6 @@ def test_registry_family_lookup() -> None:
 
 
 def test_no_parent_relative_imports() -> None:
-    """Modules use single-dot (`from .base`) or absolute imports, never `from ..`."""
     offenders = [
         f"{path}:{lineno}"
         for path in sorted(BUILDERS_DIR.rglob("*.py"))

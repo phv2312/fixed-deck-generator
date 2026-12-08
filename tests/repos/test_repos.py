@@ -10,7 +10,6 @@ from tests.conftest import make_repositories
 
 
 async def test_plan_round_trip(repos: Repos) -> None:
-    """A saved plan loads back equal, and a new project has none."""
     assert await repos.plan.load() is None
     plan = Plan(meta={"audience": "board"})
     await repos.plan.save(plan)
@@ -18,12 +17,10 @@ async def test_plan_round_trip(repos: Repos) -> None:
 
 
 async def test_state_defaults_to_draft(repos: Repos) -> None:
-    """A new project starts in the draft phase."""
     assert (await repos.project.load_state()).phase == "draft"
 
 
 async def test_unknown_project(tmp_path: Path) -> None:
-    """Opening a project that does not exist raises a typed error."""
     with pytest.raises(ProjectNotFoundError) as info:
         await make_repositories(tmp_path).for_project("nope")
     assert str(info.value) == "project nope does not exist"
@@ -31,20 +28,17 @@ async def test_unknown_project(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(("project_id",), [("",), ("..",), ("a/b",), (".hidden",), ("a\\b",)])
 async def test_unsafe_project_id(tmp_path: Path, project_id: str) -> None:
-    """An id that is not one plain segment never becomes a path."""
     with pytest.raises(ProjectNotFoundError):
         await make_repositories(tmp_path).for_project(project_id, must_exist=False)
 
 
 async def test_corrupt_artifact(tmp_path: Path) -> None:
-    """A file that does not match the model raises ArtifactCorruptError."""
     (tmp_path / "plan.json").write_text('{"revision": "x"}')
     with pytest.raises(ArtifactCorruptError):
         await ModelRepository(Plan, LocalStorage(tmp_path), "plan.json").load()
 
 
 async def test_chat_session(repos: Repos) -> None:
-    """The chat repository follows the SDK Session contract."""
     chat = repos.chat
     await chat.add_items([{"role": "user", "content": "a"}, {"role": "user", "content": "b"}])
     assert len(await chat.get_items()) == 2
@@ -56,7 +50,6 @@ async def test_chat_session(repos: Repos) -> None:
 
 
 async def test_ids_modified_at_and_delete(tmp_path: Path) -> None:
-    """The repositories list the projects, report a change time, and delete a project."""
     repositories = make_repositories(tmp_path)
     await repositories.create("b", "B")
     await repositories.create("a", "A")

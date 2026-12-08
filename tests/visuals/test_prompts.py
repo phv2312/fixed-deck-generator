@@ -15,7 +15,6 @@ from decks.visuals.theme import TOKENS
 def test_system_prompt_joins_intro_core_and_kind_section(
     kind: VisualKind, section_marker: str
 ) -> None:
-    """The system prompt holds the intro, the core rules with tokens, and the kind section."""
     prompt = VisualPromptBuilder().system(kind)
 
     assert prompt.startswith("You draw one picture for a slide as SVG.")
@@ -27,7 +26,6 @@ def test_system_prompt_joins_intro_core_and_kind_section(
 
 
 def test_system_prompt_of_one_kind_has_no_section_of_the_other() -> None:
-    """A diagram prompt carries the diagram section only."""
     builder = VisualPromptBuilder()
 
     assert "frame, panels, items" not in builder.system("diagram")

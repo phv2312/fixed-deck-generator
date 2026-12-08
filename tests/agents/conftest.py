@@ -15,7 +15,6 @@ from decks.repos import Repos
 
 @pytest.fixture
 def approved_plan() -> Plan:
-    """A complete, approved plan with two slides of kind content."""
     slides = [
         SlideDraft(
             id=f"p{i}",
@@ -30,7 +29,6 @@ def approved_plan() -> Plan:
 
 
 def make_context(repos: Repos, model: Model | None = None) -> ProjectContext:
-    """Create a context whose LLM calls go to ``model``."""
     return ProjectContext.create(repos, run_config=RunConfig(model=model, tracing_disabled=True))
 
 
@@ -39,7 +37,6 @@ def make_runner(
     *,
     runner_class: type[ProjectRunner] = ProjectRunner,
 ) -> ProjectRunner:
-    """Create a runner of ``runner_class`` whose LLM calls use ``run_config``."""
     return runner_class(
         build_interview_agent(SlideCatalog().prompt),
         build_deck_agent(),
@@ -50,5 +47,4 @@ def make_runner(
 async def stream_turn(
     runner: ProjectRunner, repos: Repos, query: str
 ) -> AsyncIterator[StreamEvent]:
-    """Start one turn of a project with a new context and return the event stream."""
     return await runner.start(query, make_context(repos))

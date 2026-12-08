@@ -21,7 +21,6 @@ def _slide(*elements: Text | Shape) -> Slide:
 
 
 def test_fit_font_size_shrinks_to_scale() -> None:
-    """The fitted size is a design-scale size no larger than the request."""
     size = TextMetrics().fit_font_size("word " * 30, 36, (300, 100)).size
     assert size < 36
     assert size in {12, 14, 16, 18, 22, 28}
@@ -36,7 +35,6 @@ async def _deck(repos: Repos, approved_plan: Plan) -> Repos:
 
 
 async def test_editor_style_and_text(repos: Repos, approved_plan: Plan) -> None:
-    """Style edits persist, mark the slide edited and bump the revision."""
     await _deck(repos, approved_plan)
     editor = make_context(repos, ScriptedModel([])).editor
     view = await editor.read_slide("p1")
@@ -52,7 +50,6 @@ async def test_editor_style_and_text(repos: Repos, approved_plan: Plan) -> None:
 
 
 async def test_editor_rejects_unsupported_style(repos: Repos, approved_plan: Plan) -> None:
-    """A fill on a text element, or an unknown element, raises a typed error."""
     await _deck(repos, approved_plan)
     editor = make_context(repos, ScriptedModel([])).editor
     text_id = next(e.id for e in (await editor.read_slide("p1")).elements if e.type == "text")
@@ -63,7 +60,6 @@ async def test_editor_rejects_unsupported_style(repos: Repos, approved_plan: Pla
 
 
 async def test_regenerating_warns_about_manual_edits(repos: Repos, approved_plan: Plan) -> None:
-    """A rebuilt slide that had manual edits is reported in the warnings."""
     await _deck(repos, approved_plan)
     ctx = make_context(repos, ScriptedModel([]))
     text_id = next(e.id for e in (await ctx.editor.read_slide("p1")).elements if e.type == "text")
