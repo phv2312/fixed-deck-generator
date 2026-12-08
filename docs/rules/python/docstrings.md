@@ -1,34 +1,19 @@
-# Docstrings
+# Docstrings and comments
 
-Add a docstring to all public functions, methods, and classes. A private helper (leading `_`) needs a docstring only when its purpose is not clear.
+Write code that explains itself with names and types. Do not add a docstring or a comment by default.
 
-Use a one-line docstring for a simple case:
+## When to add one
 
-```python
-def greet(name: str) -> str:
-    """Return a greeting string for the given name."""
-    ...
-```
+Add a docstring or a comment only for a fact that the reader cannot get from the code. Examples:
 
-Use a multi-line docstring for a complex case:
+- A precondition that the caller must obey.
+- The reason for an unusual line.
 
-```python
-def process(items: list[str], *, reverse: bool = False) -> list[str]:
-    """Process items and return transformed results.
+Keep it short. Do not repeat the signature or the body.
 
-    Args:
-        items: Input strings to process.
-        reverse: If True, reverse each string before processing.
+## Docstrings that change behavior
 
-    Returns:
-        Transformed list of strings.
+Some docstrings are data at runtime. Do not remove one before you check its readers.
 
-    Raises:
-        ValueError: If items contains an empty string.
-    """
-    ...
-```
-
-## Module docstrings
-
-A module docstring is optional. When you add one, keep it to one line that states the purpose of the module.
+- A tool of an agent must have a docstring. The model reads it.
+- The docstring of a Pydantic model goes into its JSON schema. OpenAPI and structured output use that schema.

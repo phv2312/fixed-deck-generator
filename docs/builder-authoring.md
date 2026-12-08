@@ -40,7 +40,23 @@ class CycleBuilder(BaseBuilder[CycleSlide]):
    ```
 
    The root registry in `decks/builders/__init__.py` finds the classes through the `BUILDERS` list of each family. No other registration is necessary.
-4. Run the verification commands below.
+4. Add the sample slide of the kind. See [Sample slide](#sample-slide).
+5. Run the verification commands below.
+
+## Sample slide
+
+Each kind needs at least one sample in `decks/builders/samples/<kind>.json`. A variant is `<kind>.<variant>.json`. The template library shows these samples, and a user adds them to a deck.
+
+```json
+{"title": "Table", "description": "Compare options across several attributes.", "spec": {"type": "table", "...": "..."}}
+```
+
+- `title` and `description` are the English text of the library card.
+- `spec` is a spec of the builder.
+- Use neutral, invented content that reads as an example. Use `example.com` for an address. Use no real company or person.
+- A picture is a small `data:image` URI. Do not point at a file or at `assets/`.
+
+`tests/builders/test_templates.py` fails for a kind without a sample, and for a sample with a layout error.
 
 ## Design tokens
 
