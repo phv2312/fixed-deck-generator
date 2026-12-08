@@ -38,7 +38,7 @@ export interface ChatHistory {
   pending_question: Question | null;
 }
 
-/** The events of a chat turn. See `StreamEvent` in docs/architecture/agent-layer.md. */
+/** The events of a chat turn. See `StreamEvent` in decks/agents/models.py. */
 export type StreamEvent =
   | { type: "run_started"; agent: string; phase: string }
   | { type: "status"; message: string }

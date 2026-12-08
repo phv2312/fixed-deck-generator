@@ -4,11 +4,11 @@ This folder shows how the system is built. Read it before you change more than o
 
 | Page | Content |
 |---|---|
-| [deck-engine.md](deck-engine.md) | Models, builders, the registry, layout rules and the HTML render. |
-| [agent-layer.md](agent-layer.md) | Project storage, phases, one chat turn, agents, tools and services. |
+| [deck-engine.md](deck-engine.md) | How a slide spec becomes HTML, and the rules that must stay true. |
+| [agent-layer.md](agent-layer.md) | The agents, one chat turn, phases, project files and the rules that must stay true. |
 | [deck-generation.md](deck-generation.md) | How `DeckGenerator` turns a plan into a deck. |
 | [visual-agent.md](visual-agent.md) | How the interview agent makes diagrams and mockups. |
-| [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: layout, errors, endpoints. |
+| [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, errors. |
 
 ## Purpose
 
