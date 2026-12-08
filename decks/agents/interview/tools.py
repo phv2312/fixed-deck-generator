@@ -1,13 +1,8 @@
 from agents import RunContextWrapper, function_tool
 
 from decks.agents.context import ProjectContext
-from decks.agents.models import (
-    PlanMetaView,
-    PlanView,
-    Question,
-    QuestionEvent,
-    SlideRef,
-)
+from decks.agents.interview.models import PlanMetaView, PlanView, SlideRef
+from decks.agents.models import Question, QuestionEvent
 from decks.agents.tool_errors import tool_error
 from decks.models.plan import ContentBlock, SlideDraftPatch, SlideInput
 

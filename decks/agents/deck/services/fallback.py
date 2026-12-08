@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
-from decks.agents.models import FallbackResult
+from decks.agents.deck.models import FallbackResult
 from decks.models.plan import SlideDraft
 from decks.models.slides import Slide
 
@@ -71,3 +71,27 @@ class SlideFallback:
             )
         except (ValidationError, ValueError):
             return None
+
+
+if __name__ == "__main__":
+    from decks.models.plan import ContentBlock
+
+    fallback = SlideFallback(SlideCatalog())
+
+    draft = SlideDraft(
+        id="demo-draft",
+        kind="content",
+        purpose="test",
+        title="demo-title",
+        content=ContentBlock(image="dummy-path.png"),
+    )
+
+    # Expected fallback to `figure` kind
+    # Because of `image`
+    result = fallback.build(draft)
+    print(result.warnings)
+
+    # Expected fallback to `content` kind
+    draft.content.image = None
+    result = fallback.build(draft)
+    print(result.warnings)

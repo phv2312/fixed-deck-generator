@@ -1,11 +1,13 @@
 import asyncio
 from dataclasses import dataclass, field
+from functools import cached_property
 
 from agents import Agent, AgentOutputSchema, RunConfig, Runner
 from agents.exceptions import AgentsException
 from pydantic import ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
+from decks.agents.deck.models import DeckReport, FixResult
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.fallback import SlideFallback
 from decks.agents.deck.services.fitter import LayoutFitter
@@ -18,7 +20,7 @@ from decks.agents.exceptions import (
     RepairBudgetExceededError,
     SlideNotFoundError,
 )
-from decks.agents.models import DeckProgress, DeckReady, DeckReport, FixResult, LayoutIssue
+from decks.agents.models import DeckProgress, DeckReady, LayoutIssue
 from decks.agents.services.checker import DeckChecker
 from decks.agents.services.revisions import DeckRevisions
 from decks.models.build import MAX_REPAIRS, BuildState, BuiltSlide
@@ -55,10 +57,8 @@ class DeckGenerator:
         run_config: RunConfig | None = None,
         concurrency: int = DEFAULT_CONCURRENCY,
         visuals: VisualService | None = None,
-        revisions: DeckRevisions | None = None,
     ) -> None:
         self._repos = repos
-        self._revisions = revisions or DeckRevisions(repos)
         self._sink = sink
         self._catalog = catalog
         self._checker = checker
@@ -67,6 +67,10 @@ class DeckGenerator:
         self._visuals = visuals
         self._fallbacks = fallbacks
         self._fitter = fitter
+
+    @cached_property
+    def _revisions(self) -> DeckRevisions:
+        return DeckRevisions(self._repos.deck, self._repos.project)
 
     async def generate(self) -> DeckReport:
         plan = await self._precondition()
@@ -86,7 +90,7 @@ class DeckGenerator:
 
     async def fix_slide(self, slide_id: str, instructions: str) -> FixResult:
         plan = await self._precondition()
-        deck = await self._revisions.load()
+        deck = await self._repos.deck.get()
         draft = plan.slide(slide_id)
         index = next((i for i, s in enumerate(deck.slides) if s.id == slide_id), None)
         if draft is None or index is None:
@@ -129,8 +133,8 @@ class DeckGenerator:
 
     async def _generate(self, plan: Plan) -> DeckReport:
         state = await self._repos.project.load_state()
-        deck = await self._repos.deck.load()
-        asset_warnings = await self._visuals.sync(plan.theme) if self._visuals else []
+        deck = await self._repos.deck.find()
+        asset_warnings = await self._visuals.sync(plan.effective_theme) if self._visuals else []
         targets = [
             s
             for s in plan.slides
@@ -153,7 +157,7 @@ class DeckGenerator:
         return await self._commit(plan, state, deck, results, warnings)
 
     def _is_current(self, plan: Plan, deck: Deck) -> bool:
-        return deck.theme == plan.theme and [s.id for s in deck.slides] == [
+        return deck.theme == plan.effective_theme and [s.id for s in deck.slides] == [
             s.id for s in plan.slides
         ]
 
@@ -188,8 +192,8 @@ class DeckGenerator:
                 slides.append(slide.numbered(len(slides) + 1))
         new_deck = Deck(
             revision=base,
-            theme=plan.theme,
-            palette=THEMES[plan.theme],
+            theme=plan.effective_theme,
+            palette=THEMES[plan.effective_theme],
             font=FONT,
             slides=slides,
         )

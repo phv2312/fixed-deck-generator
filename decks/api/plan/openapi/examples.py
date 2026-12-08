@@ -11,7 +11,7 @@ class PlanExamples:
         approved=False,
         can_approve=True,
         theme="green",
-        meta={"audience": "Sales team", "tone": "plain"},
+        meta={"audience": "Sales team", "slide_count": "8", "tone": "plain"},
         slides=[
             PlanSlideResponse(
                 id="p1",
@@ -34,7 +34,7 @@ class PlanExamples:
         theme="green",
         meta={},
         slides=[],
-        missing=["audience", "slides"],
+        missing=["audience", "slide_count", "theme", "slides"],
         variety=[],
         pending_question=QuestionResponse(
             question="Who is the deck for?",

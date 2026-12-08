@@ -13,7 +13,7 @@ One folder holds one project. Each file has one repository class in `decks/repos
 | `project.json` | `ProjectRepository` | Name and creation time. |
 | `state.json` | `ProjectRepository` | `BuildState`: phase, revisions, build record of each slide. |
 | `plan.json` | `ModelRepository[Plan]` | The plan: meta and a list of `SlideDraft`. |
-| `deck.json` | `ModelRepository[Deck]` | The built deck. |
+| `deck.json` | `DeckRepository` | The built deck. |
 | `chat.json` | `ChatRepository` | The chat history. It is an SDK `Session`. `chat.json` keeps all items. A turn loads only the newest items. The `history_limit` setting sets the count. The Container sets this in `run_config`. `HistoryTrimmer` then drops items before the first user message and shortens long tool outputs of earlier turns. |
 | `assets/` | `AssetRepository` | Pictures from the visual agent. |
 
@@ -46,7 +46,7 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 
 - `interview/factories.py` builds the interview agent. A question to the user ends its run. The system prompt comes from `InterviewPrompts.interview` in `decks/agents/interview/prompts.py`. It renders the template `decks/agents/interview/templates/interview.j2` with the slide catalog and the plan state.
 - `deck/factories.py` builds the deck agent.
-- `interview/tools.py` has the plan tools: `ask_user_question`, `set_meta`, `remove_meta`, `add_plan_slide`, `add_plan_slides`, `update_plan_slide`, `remove_plan_slide`, `move_plan_slide` and `final_check`. Every plan tool returns a `next_action`.
+- `interview/tools.py` has the plan tools: `ask_user_question`, `set_meta`, `remove_meta`, `add_plan_slide`, `add_plan_slides`, `update_plan_slide`, `remove_plan_slide`, `move_plan_slide` and `final_check`. Every plan tool returns a `next_action`. `REQUIRED_META` (`decks/models/plan.py`) names the facts that a new plan needs: `audience`, `slide_count` and `theme`. `Plan.theme` is `None` until it is set. Code that draws reads `Plan.effective_theme`, which falls back to the default theme.
 - `deck/tools.py` has the deck tools: `generate_deck`, `check_deck`, `fix_slide`, `read_slide`, `update_element`, `set_text` and `set_table`. Each `fix_slide` call uses one of `MAX_REPAIRS` repairs of the project. `set_table` replaces the rows of a table. It adds or removes a row or a column, and `TableLayout` sizes the table again. `read_slide` lists the cells of a table in its `text` as a JSON list of rows, with no cut. The tool checks the rows before it saves them. It refuses uneven or empty rows. It keeps the highlights as they are.
 - `visual/factories.py` builds the visual agents and wraps them as tools. `visual/tools.py` has their `save_visual` tool. See [visual-agent.md](visual-agent.md).
 - **Tool results.** Each tool returns the JSON text of its result model (`model_dump_json()`). The SDK sends any other value as `str(value)`, which is not JSON. `parse_output` in `tool_outputs.py` reads a result back, for example in `stop_when_saved`.
@@ -70,7 +70,7 @@ draft ─► interviewing ─► review ─► approved ─► generating ─►
 | `DeckGenerator` | Turns a plan into a deck. See [deck-generation.md](deck-generation.md). |
 | `DeckEditor` | Edits single elements of a built deck: style, text, table rows, a chart spec, an image source. |
 | `SlideOps` | Adds a slide from a template to a generated deck, and removes a slide. It changes the plan (`InterviewService` with `keep_phase`), the deck and the build state together, and restores all three when a step fails. The phase and the approval stay. No model runs. The HTTP `DeckService` uses it under the project lock. |
-| `DeckRevisions` | The only writer of `deck.json`. `commit` saves the next revision, keeps `deck_revision` of the build state equal to it, and marks an edited slide. It also takes and restores a snapshot for the rollback of an AI edit. The generator, `DeckEditor` and the HTTP `DeckService` use it. |
+| `DeckRevisions` | The only writer of `deck.json`, through `DeckRepository`. `commit` saves the next revision and the build state, and marks an edited slide. It also takes and restores a snapshot for the rollback of an AI edit. The generator, `DeckEditor` and the HTTP `DeckService` use it. |
 | `ElementAiEditor` | Runs one small agent on one table, chart or visual picture, for the AI edit of the editor. |
 | `DeckChecker` | Checks slides: empty, bounds, text overflow, numbers. |
 | `LayoutFitter` | Lowers the font size of a text that overflows its box. |

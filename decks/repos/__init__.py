@@ -4,10 +4,10 @@ from datetime import datetime
 
 from decks.models.build import BuildState, ProjectInfo
 from decks.models.plan import Plan
-from decks.models.slides import Deck
 from decks.repos.assets import AssetRepository
 from decks.repos.base import ModelRepository
 from decks.repos.chat import ChatRepository
+from decks.repos.deck import DeckRepository
 from decks.repos.exceptions import ProjectNotFoundError
 from decks.repos.project import ProjectRepository
 from decks.storages.interface import FileStorage
@@ -24,7 +24,7 @@ class Repos:
 
     project: ProjectRepository
     plan: ModelRepository[Plan]
-    deck: ModelRepository[Deck]
+    deck: DeckRepository
     chat: ChatRepository
     assets: AssetRepository
 
@@ -48,7 +48,7 @@ class ProjectRepositories:
                 ModelRepository(BuildState, storage, STATE_FILE),
             ),
             plan=ModelRepository(Plan, storage, PLAN_FILE),
-            deck=ModelRepository(Deck, storage, DECK_FILE),
+            deck=DeckRepository(storage, DECK_FILE),
             chat=ChatRepository(project_id, storage),
             assets=AssetRepository(storage),
         )
@@ -83,6 +83,7 @@ class ProjectRepositories:
 __all__ = [
     "AssetRepository",
     "ChatRepository",
+    "DeckRepository",
     "ModelRepository",
     "ProjectRepositories",
     "ProjectRepository",

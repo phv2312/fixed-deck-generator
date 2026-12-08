@@ -25,7 +25,12 @@ def approved_plan() -> Plan:
         )
         for i in (1, 2)
     ]
-    return Plan(approved=True, meta={"audience": "board"}, slides=slides)
+    return Plan(
+        approved=True,
+        meta={"audience": "board", "slide_count": "2"},
+        theme="green",
+        slides=slides,
+    )
 
 
 def make_context(repos: Repos, model: Model | None = None) -> ProjectContext:

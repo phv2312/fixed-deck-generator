@@ -52,12 +52,6 @@ class DeckError(AgentsError):
 
 
 @dataclass
-class DeckMissingError(DeckError):
-    TEMPLATE = "the project has no deck yet"
-    STATUS_CODE = HTTPStatus.NOT_FOUND
-
-
-@dataclass
 class DeckNotReadyError(DeckError):
     TEMPLATE = "the deck is not generated yet, the project is in phase {phase}"
     STATUS_CODE = HTTPStatus.CONFLICT
@@ -138,6 +132,12 @@ class ElementEditFailedError(DeckError):
     STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
     element_id: str
     reason: str
+
+
+@dataclass
+class InvalidSlideCountError(PlanError):
+    TEMPLATE = "slide_count {value} is not a positive whole number, such as 8"
+    value: str
 
 
 @dataclass

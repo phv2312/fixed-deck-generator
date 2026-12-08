@@ -2,7 +2,7 @@ from agents import FunctionToolResult, RunContextWrapper, ToolsToFinalOutputResu
 from pydantic import BaseModel, Field
 
 from decks.agents.context import ElementContext
-from decks.agents.models import ElementChange
+from decks.agents.services.models import ElementChange
 from decks.agents.tool_errors import tool_error
 from decks.agents.tool_outputs import parse_output
 from decks.models.chart import ChartSpec, ChartType

@@ -31,3 +31,64 @@ class LayoutFitter:
             text.text, text.font_size, (text.w - indent, text.h), bold=text.bold
         ).size
         return text if size >= text.font_size else text.model_copy(update={"font_size": size})
+
+
+if __name__ == "__main__":
+    layout_fitter = LayoutFitter()
+
+    # Text: is too long -> need a smaller font size
+    slide = Slide(
+        id="demo-slide",
+        family="body",
+        kind="content",
+        elements=[
+            Text(
+                id="element-1",
+                x=80,
+                y=120,
+                w=480,
+                h=160,
+                font_size=24,
+                text=(
+                    "This is a deliberately long paragraph that cannot fit in its box at the "
+                    "requested font size, so the layout fitter has to shrink it. It describes "
+                    "how a slide deck is generated, checked, and revised, and it keeps going "
+                    "for several more sentences to make sure that the text wraps over many "
+                    "lines and overflows the available height."
+                ),
+            )
+        ],
+    )
+
+    fitted = layout_fitter.fit(slide)
+    for before, after in zip(slide.elements, fitted.elements, strict=True):
+        if isinstance(before, Text) and isinstance(after, Text):
+            print(f"{before.id}: font_size {before.font_size} -> {after.font_size}")
+
+    # Table: cell(s) is too long -> need adjust
+    slide = Slide(
+        id="demo-slide",
+        family="body",
+        kind="content",
+        elements=[
+            Table(
+                id="element-2",
+                x=80,
+                y=120,
+                w=480,
+                h=120,
+                font_size=24,
+                rows=[
+                    ["Stage", "What it does", "Status"],
+                    ["Interview", "Collects the goal, the audience and the key messages", "Done"],
+                    ["Generate", "Builds every slide from the outline and the catalog", "Running"],
+                    ["Check", "Finds text and table cells that overflow their boxes", "Pending"],
+                ],
+            )
+        ],
+    )
+
+    fitted = layout_fitter.fit(slide)
+    for before, after in zip(slide.elements, fitted.elements, strict=True):
+        if isinstance(before, Table) and isinstance(after, Table):
+            print(f"{before.id}: font_size {before.font_size} -> {after.font_size}")

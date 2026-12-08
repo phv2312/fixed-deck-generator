@@ -21,7 +21,7 @@ async def test_generate_builds_all_slides(repos: Repos, approved_plan: Plan) -> 
     await repos.plan.save(approved_plan)
     model = ScriptedModel([_content("One"), _content("Two")])
     report = await make_context(repos, model).generator.generate()
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     assert deck is not None
     assert (report.built, report.failed, report.revision) == (2, [], 1)
     assert [s.id for s in deck.slides] == ["p1", "p2"]
@@ -101,7 +101,7 @@ async def test_missing_asset_falls_back_to_text_slide(repos: Repos, approved_pla
     report = await make_context(repos, model).generator.generate()
     assert report.built == 1
     assert any("assets/v1.png is missing" in w for w in report.warnings)
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     assert deck is not None
     assert deck.slides[0].kind == "content"
     assert model.calls == ()
@@ -135,7 +135,7 @@ async def test_image_kind_without_image_falls_back(repos: Repos, approved_plan: 
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide]}))
     model = ScriptedModel([])
     report = await make_context(repos, model).generator.generate()
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     assert deck is not None
     assert deck.slides[0].kind == "content"
     assert any("needs an image" in w for w in report.warnings)
@@ -163,7 +163,7 @@ async def test_fallback_keeps_the_picture_and_says_what_it_dropped(
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide], "theme": "green"}))
     bad = [assistant_message('{"type": "figure"}')]
     report = await make_context(repos, ScriptedModel([bad, bad])).generator.generate()
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     assert deck is not None
     built = deck.slides[0]
     assert built.kind == "figure"

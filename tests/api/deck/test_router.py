@@ -180,13 +180,13 @@ async def test_delete_and_duplicate_and_order(client: AsyncClient, project: str)
     assert "c1" not in ids
 
 
-async def test_edit_marks_the_slide_as_edited(
+async def test_edit_saves_the_next_revision(
     client: AsyncClient, app: FastAPI, project: str
 ) -> None:
     await client.patch(url(project, "/slides/0/elements/t1"), json={"changes": {"x": 5}})
     container: Container = app.state.container
-    state = await (await container.repositories.for_project(project)).project.load_state()
-    assert state.deck_revision == 4
+    deck = await (await container.repositories.for_project(project)).deck.get()
+    assert deck.revision == 4
 
 
 def test_every_route_is_documented() -> None:

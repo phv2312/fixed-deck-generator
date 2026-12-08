@@ -51,13 +51,13 @@ async def test_agent_adds_a_row_and_a_column(saved: Repos) -> None:
 
     await editor.set_table("p1", "tb1", rows)
 
-    table = (await saved.deck.load()).slides[0].element("tb1")
+    table = (await saved.deck.get()).slides[0].element("tb1")
     assert isinstance(table, Table)
     assert table.rows == rows
     assert table.h == 4 * 54
     assert len(table.col_widths or []) == 3
     assert len(table.align or []) == 3
-    assert (await saved.deck.load()).revision == 2
+    assert (await saved.deck.get()).revision == 2
 
 
 async def test_agent_cannot_set_rows_of_a_text(saved: Repos) -> None:
@@ -89,12 +89,12 @@ async def test_set_table_refuses_rows_that_are_not_a_table(
     with pytest.raises(ValidationError):
         await editor.set_table("p1", "tb1", rows)
 
-    assert (await saved.deck.load()).revision == 1
+    assert (await saved.deck.get()).revision == 1
 
 
 async def test_view_shows_a_highlight_on_the_first_row_and_column(saved: Repos) -> None:
     """Test that a highlight index of 0 reaches the agent: 0 is a real value, not False."""
-    deck = await saved.deck.load()
+    deck = await saved.deck.get()
     slide = deck.slides[0].patched("tb1", {"highlight_row": 0, "highlight_col": 0, "header": False})
     await saved.deck.save(deck.model_copy(update={"slides": [slide]}))
     editor = make_context(saved, ScriptedModel([])).editor
@@ -108,7 +108,7 @@ async def test_view_shows_a_highlight_on_the_first_row_and_column(saved: Repos) 
 
 async def test_row_tools_keep_the_highlight_on_its_row(saved: Repos) -> None:
     editor = make_context(saved, ScriptedModel([])).editor
-    deck = await saved.deck.load()
+    deck = await saved.deck.get()
     assert deck is not None
     slide = deck.slides[0]
     await saved.deck.save(
@@ -117,7 +117,7 @@ async def test_row_tools_keep_the_highlight_on_its_row(saved: Repos) -> None:
 
     await editor.insert_row("p1", "tb1", 1, ["Att", "9"])
 
-    table = (await saved.deck.load()).slides[0].element("tb1")  # ty: ignore[possibly-missing-attribute]
+    table = (await saved.deck.get()).slides[0].element("tb1")  # ty: ignore[possibly-missing-attribute]
     assert isinstance(table, Table)
     assert table.highlight_row == 2
     assert table.rows[3] == ["RNN-T", "14"]

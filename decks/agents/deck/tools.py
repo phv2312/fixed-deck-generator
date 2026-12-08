@@ -1,14 +1,11 @@
 from agents import RunContextWrapper, function_tool
 
 from decks.agents.context import ProjectContext
+from decks.agents.deck.models import CheckReport
 from decks.agents.exceptions import (
-    DeckMissingError,
     PlanMissingError,
 )
-from decks.agents.models import (
-    CheckReport,
-    StylePatch,
-)
+from decks.agents.services.models import StylePatch
 from decks.agents.tool_errors import tool_error
 
 
@@ -22,10 +19,8 @@ async def generate_deck(ctx: RunContextWrapper[ProjectContext]) -> str:
 @function_tool(failure_error_function=tool_error)
 async def check_deck(ctx: RunContextWrapper[ProjectContext], slide_id: str | None = None) -> str:
     """Check the deck, or one slide, for layout problems. It reports; it never fails."""
-    deck = await ctx.context.repos.deck.load()
+    deck = await ctx.context.repos.deck.get()
     plan = await ctx.context.repos.plan.load()
-    if deck is None:
-        raise DeckMissingError
     if plan is None:
         raise PlanMissingError
     issues = ctx.context.checker.check_deck(deck, plan)

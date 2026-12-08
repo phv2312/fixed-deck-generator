@@ -5,17 +5,17 @@ from decks.agents.exceptions import (
     SlideNotFoundError,
     StyleNotSupportedError,
 )
-from decks.agents.models import (
+from decks.agents.models import LayoutIssue
+from decks.agents.services.checker import DeckChecker, TextMetrics
+from decks.agents.services.models import (
     ElementChange,
     ElementView,
-    LayoutIssue,
     SlideLocation,
     SlideView,
     StylePatch,
     TableView,
     TextFitResult,
 )
-from decks.agents.services.checker import DeckChecker, TextMetrics
 from decks.agents.services.revisions import DeckRevisions
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Element, Image, ImageSource, Polygon, Shape, Table, Text
@@ -57,7 +57,7 @@ class DeckEditor:
     ) -> None:
         self._repos = repos
         self._checker = checker
-        self._revisions = revisions or DeckRevisions(repos)
+        self._revisions = revisions or DeckRevisions(repos.deck, repos.project)
         self._metrics = metrics or TextMetrics()
         self._tables = tables or TableLayout(self._metrics)
 
@@ -196,7 +196,7 @@ class DeckEditor:
         return self._checker.check_slide(slide, plan.slide(slide.id) if plan else None)
 
     async def _locate(self, slide_id: str) -> SlideLocation:
-        deck = await self._revisions.load()
+        deck = await self._repos.deck.get()
         for index, slide in enumerate(deck.slides):
             if slide.id == slide_id:
                 return SlideLocation(deck=deck, slide=slide, index=index)

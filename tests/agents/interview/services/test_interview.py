@@ -2,6 +2,7 @@ import pytest
 
 from decks.agents.context import ProjectContext
 from decks.agents.exceptions import (
+    InvalidSlideCountError,
     InvalidThemeError,
     MetaLengthMismatchError,
     NoSlidesError,
@@ -14,6 +15,9 @@ from decks.models.plan import ContentBlock, SlideDraftPatch, SlideInput
 from decks.repos import Repos
 from tests.agents.conftest import make_context
 
+REQUIRED = ["audience", "slide_count", "theme"]
+VALUES = ["board", "2", "green"]
+
 
 @pytest.fixture
 def ctx(repos: Repos) -> ProjectContext:
@@ -21,7 +25,7 @@ def ctx(repos: Repos) -> ProjectContext:
 
 
 async def test_phase_moves_from_draft_to_review(ctx: ProjectContext, repos: Repos) -> None:
-    await ctx.interview.set_meta("audience", "board")
+    await ctx.interview.set_metas(REQUIRED, VALUES)
     assert (await repos.project.load_state()).phase == "interviewing"
     await ctx.interview.add_slide(
         after_id=None, purpose="open", title="Hi", kind="title", content=ContentBlock()
@@ -32,7 +36,7 @@ async def test_phase_moves_from_draft_to_review(ctx: ProjectContext, repos: Repo
 
 
 async def test_edit_revokes_approval(ctx: ProjectContext, repos: Repos) -> None:
-    await ctx.interview.set_meta("audience", "board")
+    await ctx.interview.set_metas(REQUIRED, VALUES)
     await ctx.interview.add_slide(
         after_id=None, purpose="p", title="t", kind=None, content=ContentBlock()
     )
@@ -47,12 +51,17 @@ async def test_approve_requires_complete_plan(ctx: ProjectContext) -> None:
     await ctx.interview.set_meta("tone", "formal")
     with pytest.raises(PlanIncompleteError) as info:
         await ctx.interview.approve()
-    assert info.value.missing == ["audience", "slides"]
+    assert info.value.missing == ["audience", "slide_count", "theme", "slides"]
 
 
 @pytest.mark.parametrize(
     ("key", "value", "error"),
-    [("theme", "purple", InvalidThemeError)],
+    [
+        ("theme", "purple", InvalidThemeError),
+        ("slide_count", "many", InvalidSlideCountError),
+        ("slide_count", "0", InvalidSlideCountError),
+        ("slide_count", "-3", InvalidSlideCountError),
+    ],
 )
 async def test_invalid_meta(
     ctx: ProjectContext, key: str, value: str, error: type[Exception]
@@ -63,7 +72,7 @@ async def test_invalid_meta(
 
 async def test_slide_crud(ctx: ProjectContext) -> None:
     svc = ctx.interview
-    await svc.set_meta("audience", "board")
+    await svc.set_metas(REQUIRED, VALUES)
     first = (
         await svc.add_slide(
             after_id=None, purpose="a", title="A", kind=None, content=ContentBlock()
@@ -98,7 +107,7 @@ async def test_unknown_slide_and_kind(ctx: ProjectContext) -> None:
 
 
 async def test_variety_advice_does_not_block_approval(ctx: ProjectContext) -> None:
-    await ctx.interview.set_meta("audience", "board")
+    await ctx.interview.set_metas(REQUIRED, VALUES)
     for kind in ("pyramid", "funnel", "cycle"):
         await ctx.interview.add_slide(
             after_id=None, purpose="p", title=kind, kind=kind, content=ContentBlock()
@@ -135,7 +144,7 @@ async def test_slides_need_the_required_meta(ctx: ProjectContext) -> None:
 
 async def test_add_slides_inserts_in_order_in_one_commit(ctx: ProjectContext) -> None:
     svc = ctx.interview
-    await svc.set_meta("audience", "board")
+    await svc.set_metas(REQUIRED, VALUES)
     plan = await svc.add_slides([_slide("A", "title"), _slide("C", "content")], after_id=None)
     revision = plan.revision
     plan = await svc.add_slides([_slide("B", "content")], after_id="p1")
@@ -146,7 +155,7 @@ async def test_add_slides_inserts_in_order_in_one_commit(ctx: ProjectContext) ->
 
 async def test_move_slide(ctx: ProjectContext) -> None:
     svc = ctx.interview
-    await svc.set_meta("audience", "board")
+    await svc.set_metas(REQUIRED, VALUES)
     await svc.add_slides([_slide(t, "content") for t in "ABC"], after_id=None)
     plan = await svc.move_slide("p1", "p3")
     assert [s.title for s in plan.slides] == ["B", "C", "A"]
@@ -157,7 +166,7 @@ async def test_move_slide(ctx: ProjectContext) -> None:
 async def test_next_action_follows_the_plan_state(ctx: ProjectContext) -> None:
     svc = ctx.interview
     assert "set_meta" in svc.next_action(await svc.read())
-    plan = await svc.set_meta("audience", "board")
+    plan = await svc.set_metas(REQUIRED, VALUES)
     assert "add_plan_slides" in svc.next_action(plan)
     plan = await svc.add_slides([_slide("A", "title"), _slide("B", "content")], after_id=None)
     assert "closing slide" in svc.next_action(plan) or "last slide" in svc.next_action(plan)
@@ -167,7 +176,7 @@ async def test_final_check_stops_asking_after_two_revisions(ctx: ProjectContext)
     svc = ctx.interview
     with pytest.raises(NoSlidesError):
         await svc.final_check()
-    await svc.set_meta("audience", "board")
+    await svc.set_metas(REQUIRED, VALUES)
     await svc.add_slides([_slide("A", "title"), _slide("B", "swot")], after_id=None)
     first = await svc.final_check()
     assert not first.ok
@@ -179,3 +188,9 @@ async def test_final_check_stops_asking_after_two_revisions(ctx: ProjectContext)
     assert last.next_action.startswith("Stop revising")
     await svc.add_slides([_slide("End", "contact")], after_id=None)
     assert (await ctx.interview.final_check()).ok
+
+
+async def test_remove_meta_clears_the_theme(ctx: ProjectContext) -> None:
+    await ctx.interview.set_metas(REQUIRED, VALUES)
+    plan = await ctx.interview.remove_meta("theme")
+    assert (plan.theme, plan.meta_gaps) == (None, ["theme"])

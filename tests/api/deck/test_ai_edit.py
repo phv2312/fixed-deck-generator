@@ -272,7 +272,7 @@ async def test_a_picture_that_nothing_uses_is_removed(
 
 async def test_slide_html_inlines_an_asset(client: AsyncClient, app: FastAPI, project: str) -> None:
     repos = await app.state.container.repositories.for_project(project)
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     slide = deck.slides[0].updated("im1", {"src": "assets/v1.png"})
     await repos.deck.save(deck.with_slide(0, slide))
 

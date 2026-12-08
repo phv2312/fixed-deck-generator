@@ -26,7 +26,7 @@ async def test_removed_slide_is_dropped(repos: Repos, approved_plan: Plan) -> No
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[1:]}))
     model = ScriptedModel([])
     report = await make_context(repos, model).generator.generate()
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     assert deck is not None
     assert model.calls == ()
     assert (report.built, report.revision) == (0, revision + 1)
@@ -40,7 +40,7 @@ async def test_reordered_slides_follow_plan(repos: Repos, approved_plan: Plan) -
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[::-1]}))
     model = ScriptedModel([])
     report = await make_context(repos, model).generator.generate()
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     assert deck is not None
     assert model.calls == ()
     assert report.revision == revision + 1
@@ -54,7 +54,7 @@ async def test_theme_change_updates_palette(repos: Repos, approved_plan: Plan) -
     await repos.plan.save(approved_plan.model_copy(update={"theme": "orange"}))
     model = ScriptedModel([])
     report = await make_context(repos, model).generator.generate()
-    deck = await repos.deck.load()
+    deck = await repos.deck.get()
     assert deck is not None
     assert model.calls == ()
     assert report.revision == revision + 1
