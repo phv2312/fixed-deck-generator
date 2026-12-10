@@ -43,13 +43,12 @@ class ProjectService:
     async def _summary(self, repos: Repos) -> ProjectSummary:
         deck = await repos.deck.find()
         info = await repos.project.load_info()
+        plan = await repos.plan.get()
         if not info.name:
-            plan = await repos.plan.load()
-            title = plan.slides[0].title.strip() if plan and plan.slides else ""
-            info = info.model_copy(update={"name": title})
+            info = info.model_copy(update={"name": plan.first_title})
         return ProjectSummary(
             info=info,
-            phase=(await repos.project.load_state()).phase,
+            phase=plan.phase(await repos.project.phase()),
             updated_at=await self._repositories.modified_at(repos.project_id),
             slide_count=len(deck.slides) if deck is not None else 0,
         )

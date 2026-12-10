@@ -55,6 +55,13 @@ class SlideCatalog:
         schema = self._registry[kind].builder.SPEC.model_json_schema()
         return [f for f in schema.get("required", []) if f != "type"]
 
+    def shows_picture(self, kind: str) -> bool:
+        return "image" in self._registry[kind].builder.SPEC.model_fields
+
+    @property
+    def picture_kinds(self) -> list[str]:
+        return [kind for kind in self._registry if self.shows_picture(kind)]
+
     def strict(self, kind: str) -> bool:
         return kind not in NON_STRICT_KINDS
 

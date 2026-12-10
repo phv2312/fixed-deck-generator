@@ -1,4 +1,4 @@
-from decks.models.build import BuildState, ProjectInfo
+from decks.models.build import BuildState, Phase, ProjectInfo
 from decks.repos.base import ModelRepository
 from decks.repos.exceptions import ProjectNotFoundError
 
@@ -26,8 +26,9 @@ class ProjectRepository:
             raise ProjectNotFoundError(self._project_id)
         return info
 
-    async def load_state(self) -> BuildState:
-        return await self._state.load() or BuildState()
+    async def phase(self) -> Phase:
+        """The phase that the build wrote. ``Plan.phase`` tells the phase of the project."""
+        return (await self._state.load() or BuildState()).phase
 
-    async def save_state(self, state: BuildState) -> None:
-        await self._state.save(state)
+    async def set_phase(self, phase: Phase) -> None:
+        await self._state.save(BuildState(phase=phase))

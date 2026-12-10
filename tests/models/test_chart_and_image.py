@@ -33,6 +33,8 @@ def test_a_series_needs_one_value_for_each_category() -> None:
         ("/data/projects/p1/assets/v12.png", ImageSource(kind="visual", id="v12")),
         ("assets/v3.png", ImageSource(kind="visual", id="v3")),
         ("https://x/assets/v3.jpg", None),
+        ("assets/u2.jpg", ImageSource(kind="upload", id="u2")),
+        ("assets/u2.png", ImageSource(kind="upload", id="u2")),
         ("/photos/cat.png", None),
     ],
 )

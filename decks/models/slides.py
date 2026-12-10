@@ -1,10 +1,11 @@
 from collections.abc import Callable, Iterator
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel
 
 from .elements import Element, Group, Image, Line, Polygon
-from .theme import ThemeName
+from .plan import Plan
+from .theme import FONT, THEMES, ThemeName
 
 type ZMove = Literal["forward", "backward", "front", "back"]
 
@@ -169,6 +170,30 @@ class Deck(BaseModel):
     palette: dict[str, str]
     font: str
     slides: list[Slide]
+
+    @classmethod
+    def from_plan(cls, plan: Plan, slides: list[Slide], revision: int) -> Self:
+        """A deck with the theme of ``plan``. The slides get their numbers."""
+        return cls(
+            revision=revision,
+            theme=plan.effective_theme,
+            palette=THEMES[plan.effective_theme],
+            font=FONT,
+            slides=[slide.numbered(number) for number, slide in enumerate(slides, 1)],
+        )
+
+    def index_of(self, slide_id: str) -> int | None:
+        return next((i for i, s in enumerate(self.slides) if s.id == slide_id), None)
+
+    def position_after(self, after_id: str | None) -> int | None:
+        """The index for a new slide after ``after_id``, or at the end when it is ``None``.
+
+        Return ``None`` when the deck has no slide ``after_id``.
+        """
+        if after_id is None:
+            return len(self.slides)
+        index = self.index_of(after_id)
+        return None if index is None else index + 1
 
     def with_slide(self, index: int, slide: Slide) -> "Deck":
         slides = list(self.slides)

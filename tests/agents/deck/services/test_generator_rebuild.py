@@ -1,8 +1,8 @@
 import json
 
-import pytest
 from agents.testing import ScriptedModel, assistant_message
 
+from decks.agents.deck.services.generator import DeckGenerator
 from decks.models.plan import Plan
 from decks.models.theme import THEMES
 from decks.repos import Repos
@@ -14,58 +14,38 @@ def _content(title: str) -> list:
     return [assistant_message(json.dumps(spec))]
 
 
-async def _built(repos: Repos, plan: Plan) -> int:
+async def _generate(repos: Repos, plan: Plan) -> int:
     await repos.plan.save(plan)
     model = ScriptedModel([_content(s.title) for s in plan.slides])
-    report = await make_context(repos, model).generator.generate()
+    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
+        await repos.plan.get()
+    )
+    model.assert_complete()
     return report.revision
 
 
 async def test_removed_slide_is_dropped(repos: Repos, approved_plan: Plan) -> None:
-    revision = await _built(repos, approved_plan)
-    await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[1:]}))
-    model = ScriptedModel([])
-    report = await make_context(repos, model).generator.generate()
+    revision = await _generate(repos, approved_plan)
+    plan = approved_plan.model_copy(update={"slides": approved_plan.slides[1:]})
+    assert await _generate(repos, plan) == revision + 1
     deck = await repos.deck.get()
-    assert deck is not None
-    assert model.calls == ()
-    assert (report.built, report.revision) == (0, revision + 1)
     assert [s.id for s in deck.slides] == ["p2"]
     assert deck.slides[0].elements[0].id == "s1e1"
-    assert list((await repos.project.load_state()).built) == ["p2"]
 
 
 async def test_reordered_slides_follow_plan(repos: Repos, approved_plan: Plan) -> None:
-    revision = await _built(repos, approved_plan)
-    await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[::-1]}))
-    model = ScriptedModel([])
-    report = await make_context(repos, model).generator.generate()
+    revision = await _generate(repos, approved_plan)
+    plan = approved_plan.model_copy(update={"slides": approved_plan.slides[::-1]})
+    assert await _generate(repos, plan) == revision + 1
     deck = await repos.deck.get()
-    assert deck is not None
-    assert model.calls == ()
-    assert report.revision == revision + 1
     assert [s.id for s in deck.slides] == ["p2", "p1"]
     assert deck.slides[0].elements[0].id == "s1e1"
     assert deck.slides[1].elements[0].id == "s2e1"
 
 
 async def test_theme_change_updates_palette(repos: Repos, approved_plan: Plan) -> None:
-    revision = await _built(repos, approved_plan)
-    await repos.plan.save(approved_plan.model_copy(update={"theme": "orange"}))
-    model = ScriptedModel([])
-    report = await make_context(repos, model).generator.generate()
+    revision = await _generate(repos, approved_plan)
+    plan = approved_plan.model_copy(update={"theme": "orange"})
+    assert await _generate(repos, plan) == revision + 1
     deck = await repos.deck.get()
-    assert deck is not None
-    assert model.calls == ()
-    assert report.revision == revision + 1
     assert (deck.theme, deck.palette) == ("orange", THEMES["orange"])
-
-
-@pytest.mark.parametrize("runs", [1, 2])
-async def test_unchanged_plan_keeps_revision(repos: Repos, approved_plan: Plan, runs: int) -> None:
-    revision = await _built(repos, approved_plan)
-    for _ in range(runs):
-        model = ScriptedModel([])
-        report = await make_context(repos, model).generator.generate()
-        assert (report.built, report.revision) == (0, revision)
-        assert model.calls == ()

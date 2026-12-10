@@ -9,7 +9,6 @@ from agents import (
 from decks.agents.context import ProjectContext
 from decks.agents.tool_errors import tool_error
 from decks.agents.tool_outputs import parse_output
-from decks.models.theme import DEFAULT_THEME
 from decks.visuals.models import VisualKind, VisualResult
 
 SAVE_TOOL = "save_visual"
@@ -39,8 +38,7 @@ def make_save_tool(kind: VisualKind) -> FunctionTool:
 
         Pass a short `alt` text that says what the picture shows.
         """
-        plan = await ctx.context.repos.plan.load()
-        theme = plan.effective_theme if plan is not None else DEFAULT_THEME
+        theme = (await ctx.context.repos.plan.get()).effective_theme
         return (await ctx.context.visuals.save(kind, alt, svg, theme)).model_dump_json()
 
     return save_visual

@@ -1,17 +1,15 @@
 import pytest
-from agents.testing import ScriptedModel
 from pydantic import ValidationError
 
 from decks.agents.exceptions import (
     ElementNotFoundError,
     FieldNotEditableError,
 )
-from decks.agents.services.deck_editor import TABLE_AI_FIELDS
+from decks.agents.services.deck_editor import TABLE_AI_FIELDS, DeckEditor
 from decks.models.elements import Table, Text
 from decks.models.slides import Deck, Slide
 from decks.models.theme import FONT, THEMES
 from decks.repos import Repos
-from tests.agents.conftest import make_context
 
 TABLE = Table(
     id="tb1",
@@ -37,7 +35,7 @@ async def saved(repos: Repos) -> Repos:
 
 
 async def test_agent_reads_every_cell_of_a_table(saved: Repos) -> None:
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
 
     view = next(e for e in (await editor.read_slide("p1")).elements if e.id == "tb1")
 
@@ -46,7 +44,7 @@ async def test_agent_reads_every_cell_of_a_table(saved: Repos) -> None:
 
 
 async def test_agent_adds_a_row_and_a_column(saved: Repos) -> None:
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
     rows = [["Head", "Score", "Note"], ["CTC", "12", "a"], ["RNN-T", "14", "b"], ["Att", "9", "c"]]
 
     await editor.set_table("p1", "tb1", rows)
@@ -61,7 +59,7 @@ async def test_agent_adds_a_row_and_a_column(saved: Repos) -> None:
 
 
 async def test_agent_cannot_set_rows_of_a_text(saved: Repos) -> None:
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
 
     with pytest.raises(ElementNotFoundError):
         await editor.set_table("p1", "t1", [["a"]])
@@ -69,7 +67,7 @@ async def test_agent_cannot_set_rows_of_a_text(saved: Repos) -> None:
 
 async def test_view_keeps_every_row_of_a_long_table(saved: Repos) -> None:
     """Test that a big table is not cut, so a set_table call never drops a row it did not see."""
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
     rows = [["Head", "Score"], *([[f"row {i} " + "x" * 40, "1"] for i in range(30)])]
     await editor.set_table("p1", "tb1", rows)
 
@@ -84,7 +82,7 @@ async def test_view_keeps_every_row_of_a_long_table(saved: Repos) -> None:
 async def test_set_table_refuses_rows_that_are_not_a_table(
     saved: Repos, rows: list[list[str]]
 ) -> None:
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
 
     with pytest.raises(ValidationError):
         await editor.set_table("p1", "tb1", rows)
@@ -97,7 +95,7 @@ async def test_view_shows_a_highlight_on_the_first_row_and_column(saved: Repos) 
     deck = await saved.deck.get()
     slide = deck.slides[0].patched("tb1", {"highlight_row": 0, "highlight_col": 0, "header": False})
     await saved.deck.save(deck.model_copy(update={"slides": [slide]}))
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
 
     view = next(e for e in (await editor.read_slide("p1")).elements if e.id == "tb1")
 
@@ -107,7 +105,7 @@ async def test_view_shows_a_highlight_on_the_first_row_and_column(saved: Repos) 
 
 
 async def test_row_tools_keep_the_highlight_on_its_row(saved: Repos) -> None:
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
     deck = await saved.deck.get()
     assert deck is not None
     slide = deck.slides[0]
@@ -125,7 +123,7 @@ async def test_row_tools_keep_the_highlight_on_its_row(saved: Repos) -> None:
 
 
 async def test_ai_edit_cannot_change_a_field_outside_its_list(saved: Repos) -> None:
-    editor = make_context(saved, ScriptedModel([])).editor
+    editor = DeckEditor(saved.plan, saved.deck)
     location = await editor._locate("p1")
 
     with pytest.raises(FieldNotEditableError, match="may not change x"):

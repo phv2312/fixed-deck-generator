@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from decks.models.build import Phase
+from decks.models.plan import Plan
 
 
 class LayoutIssue(BaseModel):
@@ -99,6 +100,10 @@ class PlanUpdated(_Event):
     revision: int
     slide_count: int
     missing: list[str]
+
+    @classmethod
+    def of(cls, plan: Plan) -> "PlanUpdated":
+        return cls(revision=plan.revision, slide_count=len(plan.slides), missing=plan.missing)
 
 
 class DeckProgress(_Event):

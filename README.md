@@ -8,6 +8,9 @@ Slide Decks makes a slide deck from a chat. An LLM interview agent asks question
 plan. A deck generator fills one fixed template for each slide. A deterministic engine places
 every element and renders one self-contained HTML file.
 
+You can upload your own pictures in the chat and mention one, for example `Use @u1 on the title
+slide`.
+
 ```mermaid
 flowchart LR
     Chat[Chat] --> Interview[Interview agent]
@@ -63,6 +66,30 @@ cd frontend && npm install && npm run dev            # app on http://localhost:5
 The dev server sends `/api` to the API. See [frontend/README.md](frontend/README.md) for the
 frontend commands.
 
+## Examples
+
+The [examples/](examples/) folder has short Python scripts that use the engine and the agents
+without the HTTP API. Run them from the repository root:
+
+```bash
+uv run python -m examples.edit_element
+```
+
+Each script writes its project and an HTML preview to `examples/out/`, which git ignores. A
+script that calls the model needs the Azure OpenAI values in `.env`.
+
+| Script | What it shows | Model |
+|---|---|---|
+| [build_deck_from_plan](examples/build_deck_from_plan.py) | Build a whole deck from an approved plan. | yes |
+| [rebuild_one_slide](examples/rebuild_one_slide.py) | Rebuild one slide with an instruction. | yes |
+| [edit_deck](examples/edit_deck.py) | Add a slide from a template, and remove a slide. | no |
+| [edit_element](examples/edit_element.py) | Edit text, style, a table and a chart by code. | no |
+| [edit_element_with_ai](examples/edit_element_with_ai.py) | Edit a table with an instruction in plain words. | yes |
+| [visual_agent](examples/visual_agent.py) | Draw a diagram with the visual agent (needs Chrome). | yes |
+| [upload_image](examples/upload_image.py) | Upload a picture and show it on a slide. | yes |
+| [chat_turn](examples/chat_turn.py) | Send one chat message and print the events. | yes |
+| [list_slide_kinds](examples/list_slide_kinds.py) | List the slide kinds and templates. | no |
+
 ## Documentation
 
 | Document | Content |
@@ -72,11 +99,11 @@ frontend commands.
 | [docs/scenarios/](docs/scenarios/README.md) | How to use the app, in steps. Also a light smoke test. |
 | [docs/slide-catalog/](docs/slide-catalog/README.md) | Every slide kind, with parameters and previews. |
 | [docs/rules/](docs/rules/) | Coding, testing, documentation, and commit rules. |
-| [AGENTS.md](AGENTS.md) | Entry point for humans and AI agents. |
+| [CLAUDE.md](CLAUDE.md) | Entry point for humans and AI agents. |
 
 ## Contributing
 
-1. Read [AGENTS.md](AGENTS.md) and the rule file for your task in [docs/rules/](docs/rules/).
+1. Read [CLAUDE.md](CLAUDE.md) and the rule file for your task in [docs/rules/](docs/rules/).
 2. Make your change. Add or update tests. Mirror the source layout in `tests/`.
 3. Update the matching document in `docs/`. Do not edit `docs/slide-catalog/` by hand.
 4. Run all checks. All of them must pass. GitHub Actions runs the same checks (`pre-commit` and

@@ -10,14 +10,22 @@ from tests.conftest import make_repositories
 
 
 async def test_plan_round_trip(repos: Repos) -> None:
-    assert await repos.plan.load() is None
     plan = Plan(meta={"audience": "board"})
     await repos.plan.save(plan)
-    assert await repos.plan.load() == plan
+    assert await repos.plan.get() == plan
 
 
-async def test_state_defaults_to_draft(repos: Repos) -> None:
-    assert (await repos.project.load_state()).phase == "draft"
+async def test_plan_get_is_empty_without_a_file(repos: Repos) -> None:
+    assert await repos.plan.get() == Plan()
+
+
+async def test_a_new_project_has_no_build_phase(repos: Repos) -> None:
+    assert await repos.project.phase() == "draft"
+
+
+async def test_the_build_phase_is_stored(repos: Repos) -> None:
+    await repos.project.set_phase("generated")
+    assert await repos.project.phase() == "generated"
 
 
 async def test_unknown_project(tmp_path: Path) -> None:

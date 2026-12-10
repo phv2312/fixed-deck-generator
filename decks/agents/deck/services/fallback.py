@@ -2,7 +2,7 @@ from pydantic import BaseModel, ValidationError
 
 from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
 from decks.agents.deck.models import FallbackResult
-from decks.models.plan import SlideDraft
+from decks.models.plan import PlannedSlide
 from decks.models.slides import Slide
 
 PICTURE_KIND = "figure"
@@ -12,7 +12,7 @@ class SlideFallback:
     def __init__(self, catalog: SlideCatalog) -> None:
         self._catalog = catalog
 
-    def build(self, draft: SlideDraft, *, cause: str = "") -> FallbackResult:
+    def build(self, draft: PlannedSlide, *, cause: str = "") -> FallbackResult:
         for kind, spec in self._candidates(draft):
             slide = self._slide(draft, kind, spec)
             if slide is not None:
@@ -27,7 +27,7 @@ class SlideFallback:
                 return FallbackResult(slide=slide, warnings=warnings)
         return FallbackResult(slide=None, warnings=[f"slide {draft.id}: could not be built"])
 
-    def lines(self, draft: SlideDraft) -> list[str]:
+    def lines(self, draft: PlannedSlide) -> list[str]:
         content = draft.content
         lines = list(content.points)
         lines += [f"{item.label}: {item.value}" for item in content.items]
@@ -36,7 +36,7 @@ class SlideFallback:
         lines += [f"{s.name}: {', '.join(f'{v:g}' for v in s.values)}" for s in content.series]
         return lines
 
-    def _candidates(self, draft: SlideDraft) -> list[tuple[str, dict[str, object]]]:
+    def _candidates(self, draft: PlannedSlide) -> list[tuple[str, dict[str, object]]]:
         content = draft.content
         lines = self.lines(draft)
         candidates: list[tuple[str, dict[str, object]]] = []
@@ -59,7 +59,7 @@ class SlideFallback:
         candidates.append((FALLBACK_KIND, spec))
         return candidates
 
-    def _slide(self, draft: SlideDraft, kind: str, spec: dict[str, object]) -> Slide | None:
+    def _slide(self, draft: PlannedSlide, kind: str, spec: dict[str, object]) -> Slide | None:
         builder = self._catalog.builder(kind)
         try:
             parsed: BaseModel = builder.SPEC.model_validate(spec)
@@ -78,7 +78,7 @@ if __name__ == "__main__":
 
     fallback = SlideFallback(SlideCatalog())
 
-    draft = SlideDraft(
+    draft = PlannedSlide(
         id="demo-draft",
         kind="content",
         purpose="test",

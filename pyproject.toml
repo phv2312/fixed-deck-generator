@@ -9,8 +9,10 @@ dependencies = [
     "fastapi>=0.165.0",
     "jinja2>=3.1.6",
     "openai-agents>=0.25.0",
+    "pillow>=13.0.0",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",
+    "python-multipart>=0.0.34",
     "structlog>=26.1.0",
     "uvicorn>=0.54.0",
 ]
@@ -52,6 +54,8 @@ ban-relative-imports = "parents"
 "tests/test_examples.py" = ["E501"]
 # pytest parametrize passes booleans positionally.
 "tests/**" = ["FBT001"]
+# Scripts: a short exit message is clearer than an exception class.
+"examples/**" = ["TRY003"]
 
 [tool.ty.src]
 include = ["decks", "scripts"]
@@ -69,7 +73,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "HTTP feature layers"
 type = "layers"
-containers = ["decks.api.projects", "decks.api.chat", "decks.api.plan", "decks.api.deck", "decks.api.templates"]
+containers = ["decks.api.projects", "decks.api.chat", "decks.api.plan", "decks.api.deck", "decks.api.templates", "decks.api.uploads"]
 layers = [
     "router",
     "deps | openapi",
@@ -92,6 +96,18 @@ source_modules = [
     "decks.repos.exceptions",
 ]
 forbidden_modules = ["agents"]
+
+[[tool.importlinter.contracts]]
+name = "The run context is a leaf of the agent layer"
+type = "forbidden"
+source_modules = ["decks.agents.context"]
+forbidden_modules = [
+    "decks.agents.services",
+    "decks.agents.deck",
+    "decks.agents.interview",
+    "decks.agents.element",
+    "decks.agents.visual",
+]
 
 [[tool.importlinter.contracts]]
 name = "Models do not import the builders"
@@ -120,6 +136,9 @@ source_modules = [
     "decks.api.deck.models",
     "decks.api.deck.exceptions",
     "decks.api.templates.services",
+    "decks.api.uploads.services",
+    "decks.api.uploads.models",
+    "decks.api.uploads.exceptions",
 ]
 forbidden_modules = [
     "fastapi",
@@ -146,4 +165,7 @@ forbidden_modules = [
     "decks.api.templates.payloads",
     "decks.api.templates.router",
     "decks.api.templates.deps",
+    "decks.api.uploads.payloads",
+    "decks.api.uploads.router",
+    "decks.api.uploads.deps",
 ]

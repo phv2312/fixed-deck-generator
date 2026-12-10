@@ -44,6 +44,10 @@ For a relational database, the database session is the store. A repository can t
 
 - A repository returns domain models. It never returns a `dict`, a path, or a raw response.
 - `get` returns an item that must exist and raises a typed "not found" error. `find` returns `None` when the item is absent.
+- A repository of a single document that every project has, for example its plan, can return an empty default from `get` when the file does not exist. Then the caller has one way to read, and no `None` branch.
+- A repository owns the operations on its own data. Put a change of one document, such as adding a slide or counting a revision, in its repository and not in a service.
+- A repository can have a verb of its domain, for example `commit` or `add_slide`, in addition to `get`, `find`, `save`, and `delete`. The verb still returns a domain model.
+- A repository does not call another repository, and a bundle of repositories does not join them. A value that needs two repositories is computed by the caller, a service or an API layer, with a method of a model. For example the caller reads the plan and the stored phase, then calls `Plan.phase(stored)`.
 - Return a `Page[T]` with `items` and `total` for a paged list. Do not return a tuple.
 - Convert storage and driver errors into feature errors.
 - Make a write atomic when a partial write can corrupt data.

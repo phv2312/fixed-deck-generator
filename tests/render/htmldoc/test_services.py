@@ -1,3 +1,4 @@
+import base64
 from pathlib import Path
 
 import pytest
@@ -181,3 +182,18 @@ def test_table_caption_is_escaped_and_sits_below_the_table() -> None:
 
     assert "caption-side:bottom" in html
     assert ">a &lt; b</caption>" in html
+
+
+def test_an_untrusted_picture_never_reads_a_file(tmp_path: Path) -> None:
+    secret = tmp_path / "secret.env"
+    secret.write_text("API_KEY=topsecret")
+    slide = Slide(
+        family="pictures",
+        kind="figure",
+        elements=[Image(x=0, y=0, w=10, h=10, src=str(secret))],
+    )
+    deck = Deck(theme="green", palette=THEMES["green"], font=FONT, slides=[slide])
+
+    html = HtmlRenderer(deck, read_files=False).slide_document(0)
+
+    assert base64.b64encode(secret.read_bytes()).decode() not in html

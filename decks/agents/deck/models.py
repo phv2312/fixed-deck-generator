@@ -1,17 +1,22 @@
 from dataclasses import dataclass
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from decks.agents.models import LayoutIssue
 from decks.models.slides import Slide
 
 
 class CheckReport(BaseModel):
-    """Result of a deck check. It reports issues; it never raises."""
+    """Layout issues of the deck or of one slide, and the repairs that are left."""
 
     ok: bool
     issues: list[LayoutIssue]
     repairs_remaining: int
+
+    @classmethod
+    def of(cls, issues: list[LayoutIssue], repairs_remaining: int) -> "CheckReport":
+        ok = not any(i.severity == "error" for i in issues)
+        return cls(ok=ok, issues=issues, repairs_remaining=repairs_remaining)
 
 
 class DeckReport(BaseModel):
@@ -21,15 +26,7 @@ class DeckReport(BaseModel):
     failed: list[str]
     issues: list[LayoutIssue]
     warnings: list[str]
-    revision: int
-
-
-class FixResult(BaseModel):
-    """Result of rebuilding one slide with instructions."""
-
-    slide_id: str
-    issues: list[LayoutIssue]
-    repairs_remaining: int
+    revision: int = Field(exclude=True)  # for callers; the model does not need it
 
 
 @dataclass(frozen=True)

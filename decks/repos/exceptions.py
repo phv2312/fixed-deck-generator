@@ -26,3 +26,10 @@ class ArtifactCorruptError(RepositoryError):
 class DeckMissingError(RepositoryError):
     TEMPLATE = "the project has no deck yet"
     STATUS_CODE = HTTPStatus.NOT_FOUND
+
+
+@dataclass(eq=False)
+class SlideNotFoundError(RepositoryError):
+    TEMPLATE = "slide {slide_id} does not exist"
+    STATUS_CODE = HTTPStatus.NOT_FOUND
+    slide_id: str

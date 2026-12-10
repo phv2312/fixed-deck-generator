@@ -3,19 +3,22 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import Markdown from "react-markdown";
 
+import { MessageText } from "@/features/chat/components/MessageText";
 import { ToolGroup } from "@/features/chat/components/ToolGroup";
 import { CHAT_TEXTS } from "@/features/chat/texts";
-import type { ChatMessage, ToolCall, ToolField } from "@/features/chat/types";
+import type { ChatMessage, ToolCall, ToolField, Upload } from "@/features/chat/types";
 import type { LiveTurn } from "@/features/chat/turnReducer";
 
 type ShowAll = (call: ToolCall, field: ToolField) => void;
 
-export function UserMessage({ text }: { text: string }): React.JSX.Element {
+export function UserMessage({ text, uploads }: { text: string; uploads: Upload[] }): React.JSX.Element {
   return (
     <Box
       sx={{ alignSelf: "flex-end", maxWidth: "85%", px: 2, py: 1.5, borderRadius: 1, bgcolor: "primary.main", color: "primary.contrastText", whiteSpace: "pre-wrap" }}
     >
-      <Typography variant="body2">{text}</Typography>
+      <Typography variant="body2">
+        <MessageText text={text} uploads={uploads} />
+      </Typography>
     </Box>
   );
 }

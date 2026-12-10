@@ -74,7 +74,8 @@ class ProjectRunner:
             await context.sink.close()
 
     async def _run_turn(self, query: str, context: ProjectContext) -> None:
-        phase = (await context.repos.project.load_state()).phase
+        repos = context.repos
+        phase = (await repos.plan.get()).phase(await repos.project.phase())
         agent = self.agent_for(phase)
         await context.sink.emit(RunStarted(agent=agent.name, phase=phase))
         result = Runner.run_streamed(

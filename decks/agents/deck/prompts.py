@@ -13,6 +13,5 @@ class DeckPrompts:
     def fill(self) -> str:
         return self._templates.render("fill.j2")
 
-    @property
-    def deck(self) -> str:
-        return self._templates.render("deck.j2")
+    def deck(self, *, slides: list[str], uploads: str) -> str:
+        return self._templates.render("deck.j2", slides=slides, uploads=uploads)

@@ -15,12 +15,6 @@ class PlanError(AgentsError):
 
 
 @dataclass
-class PlanMissingError(PlanError):
-    TEMPLATE = "the project has no plan yet"
-    STATUS_CODE = HTTPStatus.CONFLICT
-
-
-@dataclass
 class PlanIncompleteError(PlanError):
     TEMPLATE = "the plan is incomplete, missing: {missing}"
     STATUS_CODE = HTTPStatus.CONFLICT
@@ -30,13 +24,6 @@ class PlanIncompleteError(PlanError):
 @dataclass
 class PlanNotApprovedError(PlanError):
     TEMPLATE = "the plan is not approved"
-
-
-@dataclass
-class SlideNotFoundError(PlanError):
-    TEMPLATE = "slide {slide_id} does not exist"
-    STATUS_CODE = HTTPStatus.NOT_FOUND
-    slide_id: str
 
 
 @dataclass
@@ -135,19 +122,6 @@ class ElementEditFailedError(DeckError):
 
 
 @dataclass
-class InvalidSlideCountError(PlanError):
-    TEMPLATE = "slide_count {value} is not a positive whole number, such as 8"
-    value: str
-
-
-@dataclass
-class InvalidThemeError(PlanError):
-    TEMPLATE = "theme {theme} is not available, use one of: {allowed}"
-    theme: str
-    allowed: list[str]
-
-
-@dataclass
 class MetaLengthMismatchError(PlanError):
     TEMPLATE = "set_meta got {keys} keys and {values} values; pass lists of equal length"
     keys: int
@@ -163,3 +137,16 @@ class PlanMetaMissingError(PlanError):
 @dataclass
 class NoSlidesError(PlanError):
     TEMPLATE = "the plan has no slides; call add_plan_slides first"
+
+
+@dataclass
+class PictureNotFoundError(PlanError):
+    TEMPLATE = "{path} is not a picture of this project; use a path from the picture lists"
+    path: str
+
+
+@dataclass
+class KindCannotShowPictureError(PlanError):
+    TEMPLATE = "slide kind {kind} cannot show a picture; pass kind as one of: {allowed}"
+    kind: str
+    allowed: str

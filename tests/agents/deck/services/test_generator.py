@@ -1,11 +1,13 @@
 import json
 
 import pytest
-from agents.testing import ScriptedModel, assistant_message
+from agents import RunConfig, Runner
+from agents.testing import ScriptedModel, assistant_message, function_call
 
+from decks.agents.deck.factories import build_deck_agent
+from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.exceptions import (
     PlanNotApprovedError,
-    RepairBudgetExceededError,
 )
 from decks.models.plan import Plan
 from decks.repos import Repos
@@ -20,47 +22,38 @@ def _content(title: str, body: str = "Revenue grew 42%") -> list:
 async def test_generate_builds_all_slides(repos: Repos, approved_plan: Plan) -> None:
     await repos.plan.save(approved_plan)
     model = ScriptedModel([_content("One"), _content("Two")])
-    report = await make_context(repos, model).generator.generate()
+    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
+        await repos.plan.get()
+    )
     deck = await repos.deck.get()
     assert deck is not None
     assert (report.built, report.failed, report.revision) == (2, [], 1)
     assert [s.id for s in deck.slides] == ["p1", "p2"]
     assert deck.slides[0].elements[0].id == "s1e1"
     assert deck.slides[1].elements[0].id == "s2e1"
-    assert (await repos.project.load_state()).phase == "generated"
+    assert await repos.project.phase() == "generated"
     model.assert_complete()
 
 
-async def test_second_run_rebuilds_only_changed_slide(repos: Repos, approved_plan: Plan) -> None:
+async def test_second_run_rebuilds_every_slide(repos: Repos, approved_plan: Plan) -> None:
     await repos.plan.save(approved_plan)
-    await make_context(
-        repos, ScriptedModel([_content("One"), _content("Two")])
-    ).generator.generate()
-    plan = await repos.plan.load()
-    assert plan is not None
-    changed = plan.slides[1].model_copy(update={"title": "Changed"})
-    await repos.plan.save(plan.model_copy(update={"slides": [plan.slides[0], changed]}))
-    model = ScriptedModel([_content("Two v2")])
-    report = await make_context(repos, model).generator.generate()
-    assert (report.built, report.revision) == (1, 2)
+    await DeckGenerator.from_context(
+        make_context(repos, ScriptedModel([_content("One"), _content("Two")]))
+    ).generate(await repos.plan.get())
+    model = ScriptedModel([_content("One v2"), _content("Two v2")])
+    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
+        await repos.plan.get()
+    )
+    assert (report.built, report.revision) == (2, 2)
     model.assert_complete()
-
-
-async def test_nothing_to_do(repos: Repos, approved_plan: Plan) -> None:
-    await repos.plan.save(approved_plan)
-    await make_context(
-        repos, ScriptedModel([_content("One"), _content("Two")])
-    ).generator.generate()
-    model = ScriptedModel([])
-    report = await make_context(repos, model).generator.generate()
-    assert report.built == 0
-    assert model.calls == ()
 
 
 async def test_bad_fill_falls_back_to_content(repos: Repos, approved_plan: Plan) -> None:
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
     bad = [assistant_message('{"type": "content"}')]
-    report = await make_context(repos, ScriptedModel([bad, bad])).generator.generate()
+    report = await DeckGenerator.from_context(
+        make_context(repos, ScriptedModel([bad, bad]))
+    ).generate(await repos.plan.get())
     assert report.built == 1
     assert any("fell back" in w for w in report.warnings)
 
@@ -72,19 +65,51 @@ async def test_precondition_not_approved(
     await repos.plan.save(approved_plan.model_copy(update={"approved": approved}))
     model = ScriptedModel([])
     with pytest.raises(PlanNotApprovedError):
-        await make_context(repos, model).generator.generate()
+        await DeckGenerator.from_context(make_context(repos, model)).generate(
+            await repos.plan.get()
+        )
     assert model.calls == ()
 
 
-async def test_fix_slide_uses_repair_budget(repos: Repos, approved_plan: Plan) -> None:
+async def test_fix_slide_rebuilds_one_slide(repos: Repos, approved_plan: Plan) -> None:
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
-    ctx = make_context(repos, ScriptedModel([_content("One")] + [_content("Fixed")] * 3))
-    await ctx.generator.generate()
-    for left in (2, 1, 0):
-        result = await ctx.generator.fix_slide("p1", "shorter")
-        assert result.repairs_remaining == left
-    with pytest.raises(RepairBudgetExceededError):
-        await ctx.generator.fix_slide("p1", "shorter")
+    model = ScriptedModel([_content("One"), _content("Fixed")])
+    generator = DeckGenerator.from_context(make_context(repos, model))
+    plan = await repos.plan.get()
+    await generator.generate(plan)
+    issues = await generator.fix_slide(plan, "p1", "shorter")
+    deck = await repos.deck.get()
+    assert (issues, deck.revision) == ([], 2)
+    model.assert_complete()
+
+
+async def test_fix_slide_tool_uses_the_repair_budget(repos: Repos, approved_plan: Plan) -> None:
+    await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
+    filler = ScriptedModel([_content("One")] + [_content("Fixed")] * 3)
+    ctx = make_context(repos, filler)
+    await DeckGenerator.from_context(ctx).generate(await repos.plan.get())
+    fix = {"slide_id": "p1", "instructions": "shorter"}
+    agent_model = ScriptedModel(
+        [
+            *([function_call("fix_slide", fix, call_id=f"c{i}")] for i in range(4)),
+            [assistant_message("Done.")],
+        ]
+    )
+
+    await Runner.run(
+        build_deck_agent(),
+        "fix the slide",
+        context=ctx,
+        run_config=RunConfig(model=agent_model, tracing_disabled=True),
+    )
+
+    outputs = [
+        item["output"]
+        for item in agent_model.calls[-1].input
+        if item.get("type") == "function_call_output"
+    ]
+    assert ctx.repairs_remaining == 0
+    assert "no repair attempts remain" in outputs[-1]
 
 
 async def test_missing_asset_falls_back_to_text_slide(repos: Repos, approved_plan: Plan) -> None:
@@ -98,7 +123,9 @@ async def test_missing_asset_falls_back_to_text_slide(repos: Repos, approved_pla
     )
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide]}))
     model = ScriptedModel([])
-    report = await make_context(repos, model).generator.generate()
+    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
+        await repos.plan.get()
+    )
     assert report.built == 1
     assert any("assets/v1.png is missing" in w for w in report.warnings)
     deck = await repos.deck.get()
@@ -122,9 +149,9 @@ async def test_asset_path_is_resolved_before_fill(repos: Repos, approved_plan: P
         }
     )
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide], "theme": "green"}))
-    spec = {"type": "figure", "title": "T", "image": "x", "caption": "c"}
+    spec = {"type": "figure", "title": "T", "image": "assets/v1.png", "caption": "c"}
     model = ScriptedModel([[assistant_message(json.dumps(spec))]])
-    await make_context(repos, model).generator.generate()
+    await DeckGenerator.from_context(make_context(repos, model)).generate(await repos.plan.get())
     prompt = json.dumps([str(call) for call in model.calls])
     assert "assets/v1.png" in prompt
     model.assert_complete()
@@ -134,7 +161,9 @@ async def test_image_kind_without_image_falls_back(repos: Repos, approved_plan: 
     slide = approved_plan.slides[0].model_copy(update={"kind": "figure"})
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide]}))
     model = ScriptedModel([])
-    report = await make_context(repos, model).generator.generate()
+    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
+        await repos.plan.get()
+    )
     deck = await repos.deck.get()
     assert deck is not None
     assert deck.slides[0].kind == "content"
@@ -162,7 +191,9 @@ async def test_fallback_keeps_the_picture_and_says_what_it_dropped(
     slide = approved_plan.slides[0].model_copy(update={"kind": "figure", "content": content})
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide], "theme": "green"}))
     bad = [assistant_message('{"type": "figure"}')]
-    report = await make_context(repos, ScriptedModel([bad, bad])).generator.generate()
+    report = await DeckGenerator.from_context(
+        make_context(repos, ScriptedModel([bad, bad]))
+    ).generate(await repos.plan.get())
     deck = await repos.deck.get()
     assert deck is not None
     built = deck.slides[0]
@@ -179,6 +210,8 @@ async def test_overflow_is_shrunk_instead_of_retried(repos: Repos, approved_plan
     title = "A very long headline that goes on and on and on and on and on and on and on and on"
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
     model = ScriptedModel([_content(title)])
-    report = await make_context(repos, model).generator.generate()
+    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
+        await repos.plan.get()
+    )
     assert report.warnings == []
     assert len(model.calls) == 1

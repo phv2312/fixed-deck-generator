@@ -24,6 +24,7 @@ Each error response has this JSON body:
 | 403 | The client lacks permission. |
 | 404 | The resource does not exist. |
 | 409 | The resource exists or is in a conflicting state. |
+| 413 | The request body is too large. |
 | 422 | The request body or parameters fail validation. |
 | 500 | The server has a defect. |
 | 503 | A dependency of the server is not available. The client can retry later. |

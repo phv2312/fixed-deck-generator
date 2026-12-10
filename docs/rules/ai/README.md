@@ -39,6 +39,7 @@ entry point  →  run services  →  factories, tools  →  services  →  repos
 - A run service starts an agent run. The runner of a turn is a run service. A service that runs a sub-agent is a run service too.
 - Only a run service calls `Runner`. Only a run service and the Container import the agent factories.
 - A tool calls services. A service never imports a tool, a factory, or a run service.
+- The run context is a leaf. A service can import it for `from_context`. The context imports no service. See [context.md](./context.md).
 - `models.py` and `exceptions.py` never import the SDK.
 
 ## Checks

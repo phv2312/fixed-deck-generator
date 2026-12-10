@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     projects_root: Path = Path("projects")
     max_turns: int = 20
     history_limit: int = 20  # newest chat items that a turn loads from the session
+    upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    upload_max_count: int = Field(default=20, gt=0)  # pictures of one project
     azure: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
     title: str = "Slide Deck Generator"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])

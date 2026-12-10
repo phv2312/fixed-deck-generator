@@ -2,7 +2,7 @@ import re
 
 from decks.agents.models import LayoutIssue
 from decks.models.elements import BULLET, Chart, Image, Line, Polygon, Shape, Table, Text
-from decks.models.plan import Plan, SlideDraft
+from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck, Slide
 from decks.table_layout import TableLayout
 from decks.text_metrics import OVERFLOW_TOLERANCE, TextMetrics
@@ -18,7 +18,7 @@ class DeckChecker:
         self._tables = tables or TableLayout(self._metrics)
 
     def check_slide(
-        self, slide: Slide, draft: SlideDraft | None, *, width: int = 1280, height: int = 720
+        self, slide: Slide, draft: PlannedSlide | None, *, width: int = 1280, height: int = 720
     ) -> list[LayoutIssue]:
         sid = slide.id or slide.kind
         if not slide.flat:
@@ -114,10 +114,10 @@ class DeckChecker:
             for cell in self._tables.overflow(table)
         ]
 
-    def _numbers(self, sid: str, slide: Slide, draft: SlideDraft | None) -> list[LayoutIssue]:
+    def _numbers(self, sid: str, slide: Slide, draft: PlannedSlide | None) -> list[LayoutIssue]:
         if draft is None:
             return []
-        known = {self._normal(n) for n in NUMBER.findall(draft.fingerprint)}
+        known = {self._normal(n) for n in NUMBER.findall(draft.as_text)}
         issues = []
         for element in slide.flat:
             if isinstance(element, Table):

@@ -1,88 +1,103 @@
-from dataclasses import dataclass
-
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from decks.agents.models import VarietyViolation
 from decks.models.build import Phase
-from decks.models.plan import Plan, SlideDraft
+from decks.models.plan import Plan
+from decks.repos.exceptions import SlideNotFoundError
 
 
-class SlideRef(BaseModel):
-    """Short reference to a plan slide, returned by the plan-slide tools."""
+class MetaView(BaseModel):
+    """What a meta tool returns: the plan facts and what is still missing."""
+
+    meta: list[str]
+    theme: str | None
+    missing: list[str]
+    phase: Phase
+    next_action: str
+
+
+class SlideView(BaseModel):
+    """What a single-slide tool returns: that slide only."""
 
     id: str
-    kind: str | None
-    title: str
-    plan_revision: int
-    missing: list[str]
+    summary: str
     variety: list[str]
     phase: Phase
     next_action: str
 
-    @classmethod
-    def of(
-        cls,
-        plan: Plan,
-        draft: SlideDraft,
-        phase: Phase,
-        variety: list[VarietyViolation],
-        next_action: str,
-    ) -> "SlideRef":
-        return cls(
-            id=draft.id,
-            kind=draft.kind,
-            title=draft.title,
-            plan_revision=plan.revision,
-            missing=plan.missing,
-            variety=[v.line for v in variety],
-            phase=phase,
-            next_action=next_action,
-        )
+
+class OrderView(BaseModel):
+    """What a tool that changes the slide order returns: the ids in order."""
+
+    order: list[str]
+    variety: list[str]
+    phase: Phase
+    next_action: str
 
 
 class PlanView(BaseModel):
-    """Plan summary for the model: one line per meta key and per slide."""
+    """The whole plan. The tools return a smaller view of it, see the methods below."""
 
     revision: int
+    phase: Phase
     theme: str | None
     meta: list[str]
-    slides: list[str]
+    slides: dict[str, str]  # slide id -> summary
     missing: list[str]
     variety: list[str]
     approved: bool
     next_action: str
+    variety_by_slide: dict[str, list[str]] = Field(default_factory=dict, exclude=True)
 
     @classmethod
-    def of(cls, plan: Plan, variety: list[VarietyViolation], next_action: str) -> "PlanView":
+    def of(
+        cls, plan: Plan, phase: Phase, variety: list[VarietyViolation], next_action: str
+    ) -> "PlanView":
+        by_slide: dict[str, list[str]] = {}
+        for violation in variety:
+            by_slide.setdefault(violation.slide_id, []).append(violation.line)
         return cls(
             revision=plan.revision,
+            phase=phase,
             theme=plan.theme,
             meta=[f"{k}={v}" for k, v in plan.meta.items()],
-            slides=[f"{s.id} [{s.kind or '?'}] {s.title} - {s.purpose}" for s in plan.slides],
+            slides={s.id: s.summary for s in plan.slides},
             missing=plan.missing,
             variety=[v.line for v in variety],
             approved=plan.approved,
             next_action=next_action,
+            variety_by_slide=by_slide,
         )
 
+    @property
+    def meta_view(self) -> MetaView:
+        return MetaView(
+            meta=self.meta,
+            theme=self.theme,
+            missing=self.missing,
+            phase=self.phase,
+            next_action=self.next_action,
+        )
 
-class PlanMetaView(BaseModel):
-    """Meta keys of the plan after a meta change."""
+    def slide_view(self, slide_id: str) -> SlideView:
+        summary = self.slides.get(slide_id)
+        if summary is None:
+            raise SlideNotFoundError(slide_id=slide_id)
+        return SlideView(
+            id=slide_id,
+            summary=summary,
+            variety=self.variety_by_slide.get(slide_id, []),
+            phase=self.phase,
+            next_action=self.next_action,
+        )
 
-    meta: list[str]
-    theme: str | None
-    missing: list[str]
-    phase: Phase
-    next_action: str
-
-    @classmethod
-    def of(cls, plan: Plan, phase: Phase, next_action: str) -> "PlanMetaView":
-        return cls(
-            meta=[f"{k}={v}" for k, v in plan.meta.items()],
-            theme=plan.theme,
-            missing=plan.missing,
-            phase=phase,
-            next_action=next_action,
+    @property
+    def order_view(self) -> OrderView:
+        return OrderView(
+            order=list(self.slides),
+            variety=self.variety,
+            phase=self.phase,
+            next_action=self.next_action,
         )
 
 
@@ -101,9 +116,3 @@ class PlanCheck(BaseModel):
     issues: list[CheckIssue]
     checks_remaining: int
     next_action: str
-
-
-@dataclass(frozen=True)
-class PlanSlideChange:
-    plan: Plan
-    draft: SlideDraft

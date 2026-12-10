@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from decks.models.chart import ChartSpec
 from decks.models.exceptions import (
+    PictureSourceIdError,
     TableColumnIndexError,
     TableHeaderRowError,
     TableHighlightRangeError,
@@ -19,7 +20,8 @@ from decks.models.exceptions import (
 
 MAX_TABLE_ROWS, MAX_TABLE_COLUMNS = 40, 12
 
-VISUAL_PATH = re.compile(r"(?:^|/)assets/(v\d+)\.png$")
+# A project picture: `v<n>` comes from the visual agent, `u<n>` from an upload of the user.
+PICTURE_PATH = re.compile(r"(?:^|/)assets/(?:(v\d+)\.png|(u\d+)\.(?:png|jpg))$")
 BULLET = "• "  # a text line that starts with this is a list item; the renderer hangs its wraps
 
 
@@ -60,15 +62,25 @@ class ImageSource(BaseModel):
     """Where a picture came from. A kind of source has one handler that can edit it.
 
     ``visual`` is a picture that the visual agent made: ``id`` is its asset id, such as ``v3``.
+    ``upload`` is a picture that the user uploaded: ``id`` is such as ``u2``.
     """
 
-    kind: Literal["visual"]
-    id: str = Field(pattern=r"^v\d+$")
+    kind: Literal["visual", "upload"]
+    id: str = Field(pattern=r"^[uv]\d+$")
+
+    @model_validator(mode="after")
+    def _check_id(self) -> Self:
+        if not self.id.startswith(self.kind[0]):
+            raise PictureSourceIdError(self.kind, self.id)
+        return self
 
     @classmethod
     def of_path(cls, path: str) -> "ImageSource | None":
-        found = VISUAL_PATH.search(path)
-        return cls(kind="visual", id=found.group(1)) if found else None
+        found = PICTURE_PATH.search(path)
+        if found is None:
+            return None
+        visual, upload = found.groups()
+        return cls(kind="visual", id=visual) if visual else cls(kind="upload", id=upload)
 
 
 class Image(_Box):

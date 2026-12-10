@@ -16,8 +16,8 @@ from .models import HtmlPageStyle
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 
-def img_src(src: str) -> str:
-    if src.startswith(("http://", "https://", "data:")):
+def img_src(src: str, *, read_files: bool = True) -> str:
+    if src.startswith(("http://", "https://", "data:")) or not read_files:
         return src
     path = Path(src)
     if not path.is_file():
@@ -33,9 +33,12 @@ class HtmlRenderer(DeckRenderer[str]):
         style: HtmlPageStyle | None = None,
         *,
         images: Mapping[str, str] | None = None,
+        read_files: bool = True,
     ) -> None:
+        """Set ``read_files`` to false when the ``src`` of a picture is not trusted."""
         super().__init__(deck)
         self._images = images or {}
+        self._read_files = read_files
         self.style = style or HtmlPageStyle()
         self._env = self._make_environment()
 
@@ -65,7 +68,8 @@ class HtmlRenderer(DeckRenderer[str]):
         return self._render("polygon", e=e)
 
     def image(self, e: Image) -> str:
-        return self._render("image", e=e, src=img_src(self._images.get(e.src, e.src)))
+        src = self._images.get(e.src, e.src)
+        return self._render("image", e=e, src=img_src(src, read_files=self._read_files))
 
     def table(self, e: Table) -> str:
         return self._render("table", e=e, caption_size=TYPE["caption"])

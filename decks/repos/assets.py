@@ -1,5 +1,6 @@
 import re
 
+from decks.models.upload import UploadManifest
 from decks.repos.base import ModelRepository
 from decks.storages.exceptions import ObjectNotFoundError
 from decks.storages.interface import FileStorage
@@ -7,7 +8,8 @@ from decks.visuals.exceptions import AssetMissingError, AssetPathError
 from decks.visuals.models import VisualManifest
 
 ASSET_DIR = "assets"
-_ASSET_PATH = re.compile(rf"^{ASSET_DIR}/(v\d+)\.png$")
+_ASSET_PATH = re.compile(rf"^{ASSET_DIR}/(?:(v\d+)\.png|(u\d+)\.(?:png|jpg))$")
+_UPLOAD_SUFFIX = {"image/png": "png", "image/jpeg": "jpg"}
 
 
 class AssetRepository:
@@ -19,7 +21,10 @@ class AssetRepository:
         return _ASSET_PATH.match(path) is not None
 
     async def next_id(self) -> str:
-        return f"v{max(await self._numbers(), default=0) + 1}"
+        return f"v{max(await self._numbers('v'), default=0) + 1}"
+
+    async def next_upload_id(self) -> str:
+        return f"u{max(await self._numbers('u'), default=0) + 1}"
 
     def relative_path(self, visual_id: str) -> str:
         return self._key(visual_id, "png")
@@ -28,7 +33,7 @@ class AssetRepository:
         match = _ASSET_PATH.match(path)
         if match is None:
             return False
-        manifest = self._key(match.group(1), "json")
+        manifest = self._key(match.group(1) or match.group(2), "json")
         return await self._storage.exists(path) and await self._storage.exists(manifest)
 
     async def read(self, path: str) -> bytes:
@@ -48,6 +53,20 @@ class AssetRepository:
         await self._storage.write(self._key(manifest.id, "png"), png, content_type="image/png")
         await self._manifest_repository(manifest.id).save(manifest)
 
+    def upload_path(self, upload_id: str, mime: str) -> str:
+        return self._key(upload_id, _UPLOAD_SUFFIX[mime])
+
+    async def save_upload(self, manifest: UploadManifest, data: bytes) -> None:
+        await self._storage.write(manifest.path, data, content_type=manifest.mime)
+        await self._upload_repository(manifest.id).save(manifest)
+
+    async def upload(self, upload_id: str) -> UploadManifest | None:
+        return await self._upload_repository(upload_id).load()
+
+    async def uploads(self) -> list[UploadManifest]:
+        found = [await self.upload(f"u{n}") for n in sorted(await self._numbers("u"))]
+        return [m for m in found if m is not None]
+
     async def manifest(self, visual_id: str) -> VisualManifest | None:
         return await self._manifest_repository(visual_id).load()
 
@@ -62,14 +81,14 @@ class AssetRepository:
             return None
 
     async def manifests(self) -> list[VisualManifest]:
-        found = [await self.manifest(f"v{n}") for n in sorted(await self._numbers())]
+        found = [await self.manifest(f"v{n}") for n in sorted(await self._numbers("v"))]
         return [m for m in found if m is not None]
 
-    async def _numbers(self) -> list[int]:
-        pattern = re.compile(rf"^{ASSET_DIR}/v(\d+)\.json$")
+    async def _numbers(self, letter: str) -> list[int]:
+        pattern = re.compile(rf"^{ASSET_DIR}/{letter}(\d+)\.json$")
         return [
             int(match.group(1))
-            async for info in self._storage.list_objects(f"{ASSET_DIR}/v")
+            async for info in self._storage.list_objects(f"{ASSET_DIR}/{letter}")
             if (match := pattern.match(info.key))
         ]
 
@@ -78,3 +97,6 @@ class AssetRepository:
 
     def _manifest_repository(self, visual_id: str) -> ModelRepository[VisualManifest]:
         return ModelRepository(VisualManifest, self._storage, self._key(visual_id, "json"))
+
+    def _upload_repository(self, upload_id: str) -> ModelRepository[UploadManifest]:
+        return ModelRepository(UploadManifest, self._storage, self._key(upload_id, "json"))

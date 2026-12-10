@@ -11,6 +11,7 @@ gallery.html
 args.json
 
 # local only
+.vscode/
 /scripts/
-/examples/
+examples/out/
 /projects/

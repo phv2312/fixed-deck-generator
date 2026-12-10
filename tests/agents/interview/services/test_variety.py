@@ -2,12 +2,12 @@ import pytest
 
 from decks.agents.catalog import SlideCatalog
 from decks.agents.interview.services.variety import VarietyPolicy
-from decks.models.plan import Plan, SlideDraft
+from decks.models.plan import Plan, PlannedSlide
 
 
 def _plan(*kinds: str | None) -> Plan:
     slides = [
-        SlideDraft(id=f"p{i}", kind=k, purpose="x", title=f"T{i}") for i, k in enumerate(kinds, 1)
+        PlannedSlide(id=f"p{i}", kind=k, purpose="x", title=f"T{i}") for i, k in enumerate(kinds, 1)
     ]
     return Plan(slides=slides)
 

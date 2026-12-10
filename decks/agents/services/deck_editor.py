@@ -1,8 +1,10 @@
+from typing import Self
+
+from decks.agents.context import ProjectContext
 from decks.agents.exceptions import (
     ChartSeriesCountError,
     ElementNotFoundError,
     FieldNotEditableError,
-    SlideNotFoundError,
     StyleNotSupportedError,
 )
 from decks.agents.models import LayoutIssue
@@ -14,13 +16,13 @@ from decks.agents.services.models import (
     SlideView,
     StylePatch,
     TableView,
-    TextFitResult,
+    TextFit,
 )
-from decks.agents.services.revisions import DeckRevisions
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Element, Image, ImageSource, Polygon, Shape, Table, Text
 from decks.models.slides import Deck, Slide
-from decks.repos import Repos
+from decks.repos import DeckRepository, PlanRepository
+from decks.repos.exceptions import SlideNotFoundError
 from decks.table_layout import TableLayout
 
 TEXT_FIELDS = frozenset(
@@ -46,20 +48,16 @@ IMAGE_AI_FIELDS = frozenset({"src", "source"})
 
 
 class DeckEditor:
-    def __init__(
-        self,
-        repos: Repos,
-        checker: DeckChecker,
-        *,
-        metrics: TextMetrics | None = None,
-        tables: TableLayout | None = None,
-        revisions: DeckRevisions | None = None,
-    ) -> None:
-        self._repos = repos
-        self._checker = checker
-        self._revisions = revisions or DeckRevisions(repos.deck, repos.project)
-        self._metrics = metrics or TextMetrics()
-        self._tables = tables or TableLayout(self._metrics)
+    def __init__(self, plan: PlanRepository, deck: DeckRepository) -> None:
+        self._plan = plan
+        self._deck = deck
+        self._checker = DeckChecker()
+        self._metrics = TextMetrics()
+        self._tables = TableLayout(self._metrics)
+
+    @classmethod
+    def from_context(cls, ctx: ProjectContext) -> Self:
+        return cls(ctx.repos.plan, ctx.repos.deck)
 
     async def read_slide(self, slide_id: str) -> SlideView:
         slide = (await self._locate(slide_id)).slide
@@ -90,7 +88,7 @@ class DeckEditor:
 
     async def set_text(
         self, slide_id: str, element_id: str, text: str, *, autofit: bool = True
-    ) -> TextFitResult:
+    ) -> ElementChange:
         location = await self._locate(slide_id)
         deck, slide, index = location.deck, location.slide, location.index
         element = slide.element(element_id)
@@ -102,17 +100,12 @@ class DeckEditor:
         ).size
         overflow = fitted < size
         changes: dict[str, object] = {"text": text}
+        final = size
         if autofit and overflow:
-            changes["font_size"] = fitted
+            changes["font_size"] = final = fitted
         change = await self._save(deck, slide, index, element_id, changes)
-        final = changes.get("font_size", size)
-        return TextFitResult(
-            element=change.element,
-            overflow=overflow,
-            font_size=float(final) if isinstance(final, int | float) else size,
-            suggested_font_size=fitted if overflow else None,
-            issues=change.issues,
-        )
+        fit = TextFit(font_size=final, suggested_font_size=fitted if overflow else None)
+        return change.model_copy(update={"fit": fit})
 
     async def set_table(
         self, slide_id: str, element_id: str, rows: list[list[str]]
@@ -192,15 +185,15 @@ class DeckEditor:
         )
 
     async def check_slide(self, slide: Slide) -> list[LayoutIssue]:
-        plan = await self._repos.plan.load()
-        return self._checker.check_slide(slide, plan.slide(slide.id) if plan else None)
+        plan = await self._plan.get()
+        return self._checker.check_slide(slide, plan.slide(slide.id))
 
     async def _locate(self, slide_id: str) -> SlideLocation:
-        deck = await self._repos.deck.get()
-        for index, slide in enumerate(deck.slides):
-            if slide.id == slide_id:
-                return SlideLocation(deck=deck, slide=slide, index=index)
-        raise SlideNotFoundError(slide_id)
+        deck = await self._deck.get()
+        index = deck.index_of(slide_id)
+        if index is None:
+            raise SlideNotFoundError(slide_id)
+        return SlideLocation(deck=deck, slide=deck.slides[index], index=index)
 
     def _table(self, location: SlideLocation, element_id: str) -> tuple[SlideLocation, Table]:
         element = location.slide.element(element_id)
@@ -245,12 +238,11 @@ class DeckEditor:
             if allowed is not None and name not in allowed:
                 raise FieldNotEditableError(element_id, name)
         updated = slide.updated(element_id, changes)
-        await self._revisions.commit(deck.with_slide(index, updated), edited=updated.id)
+        await self._deck.commit(deck.with_slide(index, updated))
         element = updated.element(element_id)
         if element is None:
             raise ElementNotFoundError(slide.id, element_id)
-        plan = await self._repos.plan.load()
-        draft = plan.slide(slide.id) if plan else None
+        draft = (await self._plan.get()).slide(slide.id)
         return ElementChange(
             element=ElementView.of(element), issues=self._checker.check_slide(updated, draft)
         )

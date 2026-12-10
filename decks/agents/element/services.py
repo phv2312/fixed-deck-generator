@@ -5,18 +5,17 @@ from typing import ClassVar
 import structlog
 from agents import Agent, RunConfig, Runner
 
-from decks.agents.context import ElementContext
+from decks.agents.element.context import ElementContext
 from decks.agents.element.prompts import ElementPrompts
 from decks.agents.element.tools import CHART_TOOLS, IMAGE_TOOLS, TABLE_TOOLS, stop_when_saved
 from decks.agents.exceptions import (
     ElementEditFailedError,
     ElementNotEditableError,
 )
-from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
 from decks.models.elements import Element, Image
-from decks.models.theme import DEFAULT_THEME
-from decks.repos import Repos
+from decks.models.theme import ThemeName
+from decks.repos import AssetRepository, DeckRepository, PlanRepository
 from decks.visuals.models import PICTURE_SIZE
 from decks.visuals.prompts import VisualPromptBuilder
 from decks.visuals.service import VisualService
@@ -90,17 +89,14 @@ class VisualImageHandler(ElementHandler):
     async def check(self, element: Element, context: ElementContext) -> None:
         if not context.visuals.available:
             raise ElementNotEditableError(element.id, element.type, "Chrome is not installed")
-        if (
-            context.parent_visual is None
-            or await context.repos.assets.svg(context.parent_visual) is None
-        ):
+        if context.parent_visual is None or await context.assets.svg(context.parent_visual) is None:
             raise ElementNotEditableError(
                 element.id, element.type, "the SVG of the picture is missing"
             )
 
     async def request(self, element: Element, instruction: str, context: ElementContext) -> str:
         width, height = PICTURE_SIZE
-        svg = await context.repos.assets.svg(context.parent_visual or "")
+        svg = await context.assets.svg(context.parent_visual or "")
         return (
             f'use viewBox="0 0 {width} {height}"\ninstruction: {instruction}\ncurrent SVG:\n{svg}'
         )
@@ -111,7 +107,7 @@ class ElementAiEditor:
         self,
         run_config: RunConfig | None = None,
         *,
-        visuals: Callable[[Repos], VisualService] = lambda repos: VisualService(repos.assets),
+        visuals: Callable[[AssetRepository], VisualService] = VisualService,
         prompts: ElementPrompts | None = None,
     ) -> None:
         prompts = prompts or ElementPrompts()
@@ -124,11 +120,20 @@ class ElementAiEditor:
         )
         self._handlers = {h.KEY: h for h in handlers}
 
-    async def edit(self, repos: Repos, slide_id: str, element_id: str, instruction: str) -> str:
-        editor = DeckEditor(repos, DeckChecker())
+    async def edit(
+        self,
+        plan: PlanRepository,
+        deck: DeckRepository,
+        assets: AssetRepository,
+        slide_id: str,
+        element_id: str,
+        instruction: str,
+    ) -> str:
+        editor = DeckEditor(plan, deck)
         element = await editor.element(slide_id, element_id)
         handler = self._handler(element)
-        context = await self._context(repos, editor, slide_id, element)
+        theme = (await plan.get()).effective_theme
+        context = self._context(assets, editor, slide_id, element, theme)
         await handler.check(element, context)
         agent = handler.agent()
         message = await handler.request(element, instruction, context)
@@ -177,17 +182,21 @@ class ElementAiEditor:
             raise ElementNotEditableError(element.id, element.type, reason)
         return handler
 
-    async def _context(
-        self, repos: Repos, editor: DeckEditor, slide_id: str, element: Element
+    def _context(
+        self,
+        assets: AssetRepository,
+        editor: DeckEditor,
+        slide_id: str,
+        element: Element,
+        theme: ThemeName,
     ) -> ElementContext:
-        plan = await repos.plan.load()
         source = element.effective_source if isinstance(element, Image) else None
         return ElementContext(
-            repos=repos,
+            assets=assets,
             editor=editor,
-            visuals=self._visuals(repos),
+            visuals=self._visuals(assets),
             slide_id=slide_id,
             element_id=element.id,
-            theme=plan.effective_theme if plan is not None else DEFAULT_THEME,
+            theme=theme,
             parent_visual=source.id if source is not None else None,
         )

@@ -27,6 +27,12 @@ class DeckRepository:
         except ValidationError as error:
             raise ArtifactCorruptError(self._key) from error
 
+    async def commit(self, deck: Deck) -> int:
+        """Save the deck with the next revision number and return that number."""
+        revision = deck.revision + 1
+        await self.save(deck.model_copy(update={"revision": revision}))
+        return revision
+
     async def save(self, deck: Deck) -> None:
         data = deck.model_dump_json(indent=2).encode()
         await self._storage.write(self._key, data, content_type="application/json")

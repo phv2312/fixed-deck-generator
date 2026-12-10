@@ -3,7 +3,6 @@ from typing import ClassVar
 
 from decks.agents.exceptions import (
     PlanIncompleteError,
-    PlanMissingError,
     TurnInProgressError,
 )
 from decks.api.openapi import ErrorResponse, ExampleResponse, MultipleExamples, Responses
@@ -24,6 +23,6 @@ class PlanResponses:
         HTTPStatus.OK: ExampleResponse(PlanExamples.READ).to_openapi(),
         HTTPStatus.NOT_FOUND: ErrorResponse(ProjectNotFoundError).to_openapi(),
         HTTPStatus.CONFLICT: ErrorResponse(
-            PlanMissingError, PlanIncompleteError, PlanLockedError, TurnInProgressError
+            PlanIncompleteError, PlanLockedError, TurnInProgressError
         ).to_openapi(),
     }

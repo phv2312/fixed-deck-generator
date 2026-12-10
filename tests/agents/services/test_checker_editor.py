@@ -3,10 +3,12 @@ import json
 import pytest
 from agents.testing import ScriptedModel, assistant_message
 
+from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.exceptions import (
     ElementNotFoundError,
     StyleNotSupportedError,
 )
+from decks.agents.services.deck_editor import DeckEditor
 from decks.agents.services.models import StylePatch
 from decks.models.elements import Shape, Text
 from decks.models.plan import Plan
@@ -30,45 +32,28 @@ async def _deck(repos: Repos, approved_plan: Plan) -> Repos:
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
     spec = {"type": "content", "title": "One", "body": ["Revenue grew 42%"]}
     model = ScriptedModel([[assistant_message(json.dumps(spec))]])
-    await make_context(repos, model).generator.generate()
+    await DeckGenerator.from_context(make_context(repos, model)).generate(await repos.plan.get())
     return repos
 
 
 async def test_editor_style_and_text(repos: Repos, approved_plan: Plan) -> None:
     await _deck(repos, approved_plan)
-    editor = make_context(repos, ScriptedModel([])).editor
+    editor = DeckEditor(repos.plan, repos.deck)
     view = await editor.read_slide("p1")
     text_id = next(e.id for e in view.elements if e.type == "text")
     change = await editor.update_element("p1", text_id, StylePatch(bold=True, underline=True))
     assert change.element.style["underline"] == "True"
     result = await editor.set_text("p1", text_id, "word " * 400)
-    assert result.overflow
-    assert result.suggested_font_size is not None
-    state = await repos.project.load_state()
-    assert state.built["p1"].edited
+    assert result.fit is not None
+    assert result.fit.suggested_font_size is not None
     assert (await repos.deck.get()).revision == 3
 
 
 async def test_editor_rejects_unsupported_style(repos: Repos, approved_plan: Plan) -> None:
     await _deck(repos, approved_plan)
-    editor = make_context(repos, ScriptedModel([])).editor
+    editor = DeckEditor(repos.plan, repos.deck)
     text_id = next(e.id for e in (await editor.read_slide("p1")).elements if e.type == "text")
     with pytest.raises(StyleNotSupportedError):
         await editor.update_element("p1", text_id, StylePatch(fill="primary"))
     with pytest.raises(ElementNotFoundError):
         await editor.update_element("p1", "nope", StylePatch(bold=True))
-
-
-async def test_regenerating_warns_about_manual_edits(repos: Repos, approved_plan: Plan) -> None:
-    await _deck(repos, approved_plan)
-    ctx = make_context(repos, ScriptedModel([]))
-    text_id = next(e.id for e in (await ctx.editor.read_slide("p1")).elements if e.type == "text")
-    await ctx.editor.update_element("p1", text_id, StylePatch(bold=True))
-    plan = await repos.plan.load()
-    assert plan is not None
-    changed = plan.slides[0].model_copy(update={"title": "New"})
-    await repos.plan.save(plan.model_copy(update={"slides": [changed]}))
-    spec = {"type": "content", "title": "New", "body": ["x"]}
-    model = ScriptedModel([[assistant_message(json.dumps(spec))]])
-    report = await make_context(repos, model).generator.generate()
-    assert "slide p1: manual edits were replaced" in report.warnings

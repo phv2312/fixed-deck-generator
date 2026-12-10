@@ -63,7 +63,7 @@ def install(app: FastAPI) -> Callable[[list], None]:
         model = ScriptedModel(script)
         editor = ElementAiEditor(
             RunConfig(model=model, tracing_disabled=True),
-            visuals=lambda repos: FakeVisuals(repos.assets),
+            visuals=FakeVisuals,
         )
         container.__dict__["element_ai"] = editor
 
