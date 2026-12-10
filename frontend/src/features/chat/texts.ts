@@ -28,7 +28,10 @@ export const CHAT_TEXTS = {
       return parts.length > 0 ? parts.join(", ") : "All done";
     },
     status: { running: "Running", done: "Done", error: "Failed" } satisfies Record<ToolStatus, string>,
-    noDetails: "No details for this call.",
+    view: "View",
+    hide: "Hide",
+    viewLabel: (name: string): string => `View details of ${name}`,
+    hideLabel: (name: string): string => `Hide details of ${name}`,
   },
   field: {
     meta: (size: string, mime: string): string => `${size} · ${mime}`,

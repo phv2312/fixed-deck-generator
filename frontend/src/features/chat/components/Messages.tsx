@@ -60,7 +60,7 @@ export function LiveMessage({ live, onShowAll }: LiveMessageProps): React.JSX.El
     <div className="flex max-w-full flex-col gap-2" aria-live="polite">
       {live.tools.length > 0 ? <ToolGroup id="live" calls={live.tools} live onShowAll={onShowAll} /> : null}
       {live.text ? <AssistantText text={live.text} /> : null}
-      {live.text === "" ? (
+      {live.text === "" || live.tools.some((tool) => tool.status === "running") ? (
         <div role="status" className="flex items-center gap-2">
           <CircularProgress aria-hidden size="1rem" />
           <Typography variant="caption" color="text.secondary">

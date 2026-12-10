@@ -87,7 +87,16 @@ export function SlideList({ projectId, deck, current, onPick, onAdd, disabled }:
         ))}
       </div>
       {/* Outside the scroll area, so a long deck or a narrow screen never hides it. */}
-      <Button variant="outlined" startIcon={<Add />} disabled={disabled} onClick={() => onAdd(null)} sx={{ flex: "none" }}>
+      <Button
+        variant="text"
+        size="small"
+        color="inherit"
+        startIcon={<Add fontSize="small" />}
+        disabled={disabled}
+        onClick={() => onAdd(null)}
+        sx={{ flex: "none", alignSelf: "flex-start", color: "text.secondary", fontWeight: 400,
+          "&:hover": { color: "primary.main", bgcolor: "transparent" } }}
+      >
         {EDITOR_TEXTS.addSlide}
       </Button>
     </nav>

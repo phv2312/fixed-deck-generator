@@ -1,5 +1,6 @@
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
 import ButtonBase from "@mui/material/ButtonBase";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
@@ -20,7 +21,8 @@ interface ToolGroupProps {
 /** All tool calls of one assistant turn behind one expander. */
 export function ToolGroup({ id, calls, live = false, onShowAll }: ToolGroupProps): React.JSX.Element {
   const counts = countTools(calls);
-  const [open, setOpen] = useState(false);
+  // A running turn shows its tools, so the user sees which tool works now.
+  const [open, setOpen] = useState(live);
   const listId = `tools-${id}`;
   const title = live ? CHAT_TEXTS.tools.using : CHAT_TEXTS.tools.used(calls.length);
   return (
@@ -35,6 +37,7 @@ export function ToolGroup({ id, calls, live = false, onShowAll }: ToolGroupProps
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {title}
         </Typography>
+        {counts.running > 0 ? <CircularProgress aria-hidden size="1rem" thickness={5} /> : null}
         <Typography variant="caption" color={counts.failed > 0 ? "error.main" : "text.secondary"} sx={{ ml: "auto" }}>
           {CHAT_TEXTS.tools.summary(counts)}
         </Typography>
