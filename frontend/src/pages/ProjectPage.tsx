@@ -15,12 +15,6 @@ export function ProjectPage(): React.JSX.Element {
   const project = useProject(projectId);
   const turn = useProjectTurn(projectId);
   const [chatOpen, setChatOpen] = useState(true);
-  const [chatFocus, setChatFocus] = useState(0);
-  // Open the chat and put the focus in its field, so the user sees where to write.
-  const openChat = (): void => {
-    setChatOpen(true);
-    setChatFocus((count) => count + 1);
-  };
   const retry = isProjectNotFound(project.error) ? undefined : () => void project.refetch();
 
   return (
@@ -34,9 +28,9 @@ export function ProjectPage(): React.JSX.Element {
         <main aria-label={PAGE_TEXTS.rightPane} className={`min-h-0 overflow-y-auto p-6 ${chatOpen ? "lg:col-start-2" : "lg:col-start-1"} lg:row-start-1 lg:p-8`}>
           {project.isPending ? <LoadingState /> : null}
           {project.isError ? <ErrorState error={project.error} onRetry={retry} /> : null}
-          {project.data ? <ProjectPane project={project.data} turn={turn} onOpenChat={openChat} /> : null}
+          {project.data ? <ProjectPane project={project.data} turn={turn} onAskAi={() => setChatOpen(true)} /> : null}
         </main>
-        <ChatSidebar projectId={projectId} turn={turn} unavailable={project.isError} open={chatOpen} focusRequest={chatFocus} />
+        <ChatSidebar projectId={projectId} turn={turn} unavailable={project.isError} open={chatOpen} />
       </div>
     </div>
   );

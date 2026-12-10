@@ -1,11 +1,10 @@
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
 import { ToolFieldView } from "@/features/chat/components/ToolFieldView";
 import { ToolStatusMark } from "@/features/chat/components/ToolStatusMark";
-import { toolLabel } from "@/features/chat/format";
 import { CHAT_TEXTS } from "@/features/chat/texts";
 import type { ToolCall, ToolField } from "@/features/chat/types";
 
@@ -14,40 +13,41 @@ interface ToolRowProps {
   onShowAll: (call: ToolCall, field: ToolField) => void;
 }
 
-/**
- * One tool call on one line: its status and its name. The input and the output stay hidden until
- * the user asks for them with "View".
- */
+/** One tool call: its name, summary, and status. It opens to show the fields. */
 export function ToolRow({ call, onShowAll }: ToolRowProps): React.JSX.Element {
   const [open, setOpen] = useState(call.status === "error");
   const panelId = `tool-${call.id}`;
-  const label = toolLabel(call.name);
   return (
     <Box component="li" sx={{ borderBottom: 1, borderColor: "divider", "&:last-child": { borderBottom: 0 } }}>
-      <Box className="flex min-w-0 items-center gap-2 px-3" sx={(t) => ({ minHeight: t.spacing(5.5) })}>
+      <ButtonBase
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        sx={{ display: "flex", width: "100%", gap: 1, px: 1.5, py: 0.5, minHeight: 44, textAlign: "left", alignItems: "center" }}
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <Typography variant="caption" sx={{ fontFamily: "ui-monospace, Menlo, monospace", fontWeight: 700 }}>
+            {call.name}
+          </Typography>
+          {call.summary ? (
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {call.summary}
+            </Typography>
+          ) : null}
+        </span>
         <ToolStatusMark status={call.status} />
-        <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 600 }}>
-          {label}
-        </Typography>
-        {call.fields.length > 0 ? (
-          <Button
-            size="small"
-            variant="text"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            aria-controls={panelId}
-            aria-label={open ? CHAT_TEXTS.tools.hideLabel(label) : CHAT_TEXTS.tools.viewLabel(label)}
-            sx={{ flex: "none", minWidth: 0, px: 1 }}
-          >
-            {open ? CHAT_TEXTS.tools.hide : CHAT_TEXTS.tools.view}
-          </Button>
-        ) : null}
-      </Box>
+      </ButtonBase>
       {open ? (
         <div id={panelId} className="flex flex-col gap-2 px-3 pb-3">
-          {call.fields.map((field) => (
-            <ToolFieldView key={field.key} field={field} onShowAll={(f) => onShowAll(call, f)} />
-          ))}
+          {call.fields.length === 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              {CHAT_TEXTS.tools.noDetails}
+            </Typography>
+          ) : (
+            call.fields.map((field) => (
+              <ToolFieldView key={field.key} field={field} onShowAll={(f) => onShowAll(call, f)} />
+            ))
+          )}
         </div>
       ) : null}
     </Box>

@@ -9,12 +9,12 @@ const INTERVIEW_PHASES: ReadonlySet<Project["phase"]> = new Set(["draft", "inter
 interface ProjectPaneProps {
   project: Project;
   turn: ChatTurn;
-  /** Open the chat and put the focus in its field. */
-  onOpenChat: () => void;
+  /** Opens the chat sidebar, so the user can ask the assistant. */
+  onAskAi: () => void;
 }
 
 /** The right pane: the interview before the plan is approved, the deck state after it. */
-export function ProjectPane({ project, turn, onOpenChat }: ProjectPaneProps): React.JSX.Element {
+export function ProjectPane({ project, turn, onAskAi }: ProjectPaneProps): React.JSX.Element {
   if (INTERVIEW_PHASES.has(project.phase)) {
     return (
       <InterviewPane
@@ -22,9 +22,8 @@ export function ProjectPane({ project, turn, onOpenChat }: ProjectPaneProps): Re
         busy={turn.busy}
         onSend={(message) => void turn.send(message)}
         onApproved={() => void turn.send(PAGE_TEXTS.buildDeckMessage)}
-        onOpenChat={onOpenChat}
       />
     );
   }
-  return <DeckPane projectId={project.id} phase={project.phase} progress={turn.live?.progress ?? null} locked={turn.busy} onAskAi={onOpenChat} />;
+  return <DeckPane projectId={project.id} phase={project.phase} progress={turn.live?.progress ?? null} locked={turn.busy} onAskAi={onAskAi} />;
 }

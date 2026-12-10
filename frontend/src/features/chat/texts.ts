@@ -14,7 +14,6 @@ export const CHAT_TEXTS = {
     send: "Send message",
     hint: "Enter sends. Shift and Enter add a line.",
   },
-  questionOpen: "Asked a question. Answer it in the question panel.",
   pictures: {
     attach: "Attach pictures",
     uploading: "Uploading the picture",
@@ -33,10 +32,7 @@ export const CHAT_TEXTS = {
       return parts.length > 0 ? parts.join(", ") : "All done";
     },
     status: { running: "Running", done: "Done", error: "Failed" } satisfies Record<ToolStatus, string>,
-    view: "View",
-    hide: "Hide",
-    viewLabel: (name: string): string => `View details of ${name}`,
-    hideLabel: (name: string): string => `Hide details of ${name}`,
+    noDetails: "No details for this call.",
   },
   field: {
     meta: (size: string, mime: string): string => `${size} · ${mime}`,

@@ -24,7 +24,7 @@ export const EDITOR_TEXTS = {
     polygon: "Polygon", line: "Line", group: "Group",
   } as Readonly<Record<string, string>>,
   bar: {
-    askAi: "Ask AI", saving: "Saving", saved: "Saved", paused: "Editing paused while the assistant works",
+    askAi: "Ask AI", saving: "Saving", saved: "Saved",
     kinds: { text: "Text", image: "Image", table: "Table", shape: "Shape", chart: "Chart" },
   },
   toolbar: {

@@ -1,7 +1,6 @@
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
-import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
@@ -37,7 +36,6 @@ export function ToolGroup({ id, calls, live = false, onShowAll }: ToolGroupProps
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {title}
         </Typography>
-        {counts.running > 0 ? <CircularProgress aria-hidden size="1rem" thickness={5} /> : null}
         <Typography variant="caption" color={counts.failed > 0 ? "error.main" : "text.secondary"} sx={{ ml: "auto" }}>
           {CHAT_TEXTS.tools.summary(counts)}
         </Typography>

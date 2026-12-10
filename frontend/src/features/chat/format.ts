@@ -19,9 +19,3 @@ export function countTools(calls: ToolCall[]): { running: number; failed: number
 export function isImage(mime: string): boolean {
   return mime.startsWith("image/");
 }
-
-/** A tool name for people: "update_plan" becomes "Update plan". */
-export function toolLabel(name: string): string {
-  const words = name.replace(/[_-]+/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}

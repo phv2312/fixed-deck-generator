@@ -23,13 +23,11 @@ interface HistoryProps {
 }
 
 function HistoryMessages({ messages, uploads, onShowAll }: HistoryProps): React.JSX.Element[] {
-  // Only the last message can hold a question that still waits for an answer.
-  const lastId = messages.at(-1)?.id;
   return messages.map((message) =>
     message.role === "user" ? (
       <UserMessage key={message.id} text={message.text} uploads={uploads} />
     ) : (
-      <AssistantMessage key={message.id} message={message} questionOpen={message.id === lastId} onShowAll={onShowAll} />
+      <AssistantMessage key={message.id} message={message} onShowAll={onShowAll} />
     ),
   );
 }

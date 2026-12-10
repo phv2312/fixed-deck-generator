@@ -33,32 +33,18 @@ function AssistantText({ text }: { text: string }): React.JSX.Element {
 
 interface AssistantMessageProps {
   message: ChatMessage;
-  /** True for the question that waits for an answer. The question panel shows it, so the chat only points there. */
-  questionOpen?: boolean;
   onShowAll: ShowAll;
 }
 
-/** The text of an assistant turn. An open question only points to the question panel. */
-function AssistantBody({ message, questionOpen }: { message: ChatMessage; questionOpen: boolean }): React.JSX.Element | null {
-  if (questionOpen && !message.text && message.question) {
-    return (
-      <Typography variant="body2" color="text.secondary">
-        {CHAT_TEXTS.questionOpen}
-      </Typography>
-    );
-  }
+/** One assistant turn. A question turn shows the question as its text. */
+export function AssistantMessage({ message, onShowAll }: AssistantMessageProps): React.JSX.Element {
   const text = message.text || message.question?.question || "";
-  return text ? <AssistantText text={text} /> : null;
-}
-
-/** One assistant turn: its tools, then its text. An answered question turn shows the question as its text. */
-export function AssistantMessage({ message, questionOpen = false, onShowAll }: AssistantMessageProps): React.JSX.Element {
   return (
     <div className="flex max-w-full flex-col gap-2">
       {message.tool_calls.length > 0 ? (
         <ToolGroup id={message.id} calls={message.tool_calls} onShowAll={onShowAll} />
       ) : null}
-      <AssistantBody message={message} questionOpen={questionOpen} />
+      {text ? <AssistantText text={text} /> : null}
     </div>
   );
 }

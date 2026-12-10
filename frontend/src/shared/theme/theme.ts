@@ -29,11 +29,6 @@ const TOUCH_TARGET = 44;
 
 export const theme = createTheme({
   spacing: 8,
-  /**
-   * Follow the reduced-motion setting of the system. Spinners then stop as an open ring, progress
-   * bars stop as a still bar, and transitions end at once. Both still read as "in progress".
-   */
-  motion: { reducedMotion: "system" },
   shape: { borderRadius: 8 },
   palette: {
     mode: "light",

@@ -10,7 +10,6 @@ export const INTERVIEW_TEXTS = {
   start: {
     title: "Tell the assistant about your deck",
     hint: "Describe the topic and the audience in the chat. The assistant asks what it still needs.",
-    action: "Write in the chat",
   },
   plan: {
     heading: "Review the plan",

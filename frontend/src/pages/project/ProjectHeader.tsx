@@ -31,7 +31,7 @@ export function ProjectHeader({ project, failed, working, chatOpen, onToggleChat
       </IconButton>
       <Typography variant="h3" component="h1" noWrap title={name} sx={{ minWidth: 0, flex: "0 1 auto" }}>{name}</Typography>
       {project ? <PhaseChip phase={project.phase} working={working} /> : null}
-      <IconButton size="small" aria-label={toggleLabel} title={toggleLabel} aria-pressed={chatOpen} onClick={onToggleChat}
+      <IconButton size="small" aria-label={toggleLabel} title={toggleLabel} onClick={onToggleChat}
         sx={{ ml: "auto", display: { xs: "none", lg: "inline-flex" } }}>
         {chatOpen ? <ChevronLeft /> : <ChatBubbleOutlined />}
       </IconButton>

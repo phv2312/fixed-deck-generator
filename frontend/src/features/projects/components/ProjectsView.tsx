@@ -18,25 +18,22 @@ export function ProjectsView(): React.JSX.Element {
   const create = useCreateProject();
   const onCreate = (): void => create.mutate({}, { onSuccess: (project) => void navigate(`/projects/${project.id}`) });
   const [deleting, setDeleting] = useState<Project | null>(null);
-  // With no decks, the empty state holds the only "New deck" action.
-  const hasDecks = (projects.data?.total ?? 0) > 0;
-  const createLabel = create.isPending ? PROJECT_TEXTS.creating : PROJECT_TEXTS.newDeck;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Typography variant="h1">{PROJECT_TEXTS.title}</Typography>
-        {hasDecks || projects.isError ? (
-          <div className="flex items-center gap-4">
-            <Typography color="text.secondary">{PROJECT_TEXTS.count(projects.data?.total ?? 0)}</Typography>
-            <Button variant="contained" disabled={create.isPending} onClick={onCreate}>
-              {createLabel}
-            </Button>
-          </div>
-        ) : null}
+        <div className="flex items-center gap-4">
+          {projects.data ? (
+            <Typography color="text.secondary">{PROJECT_TEXTS.count(projects.data.total)}</Typography>
+          ) : null}
+          <Button variant="contained" disabled={create.isPending} onClick={onCreate}>
+            {create.isPending ? PROJECT_TEXTS.creating : PROJECT_TEXTS.newDeck}
+          </Button>
+        </div>
       </div>
       {create.isError ? <Typography color="error" role="alert">{errorText(create.error)}</Typography> : null}
-      <Content createLabel={createLabel} creating={create.isPending} onCreate={onCreate} onDelete={setDeleting} query={projects} />
+      <Content onDelete={setDeleting} query={projects} />
       <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)} />
     </div>
   );
@@ -44,25 +41,14 @@ export function ProjectsView(): React.JSX.Element {
 
 interface ContentProps {
   query: ReturnType<typeof useProjects>;
-  createLabel: string;
-  creating: boolean;
-  onCreate: () => void;
   onDelete: (project: Project) => void;
 }
 
-function Content({ query, createLabel, creating, onCreate, onDelete }: ContentProps): React.JSX.Element {
+function Content({ query, onDelete }: ContentProps): React.JSX.Element {
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (query.data.items.length === 0) {
-    return (
-      <EmptyState
-        title={PROJECT_TEXTS.empty.title}
-        hint={PROJECT_TEXTS.empty.hint}
-        actionLabel={createLabel}
-        actionDisabled={creating}
-        onAction={onCreate}
-      />
-    );
+    return <EmptyState title={PROJECT_TEXTS.empty.title} hint={PROJECT_TEXTS.empty.hint} />;
   }
   return (
     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-6 p-0">

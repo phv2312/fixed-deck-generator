@@ -8,7 +8,6 @@ import WarningAmber from "@mui/icons-material/WarningAmber";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
@@ -56,11 +55,6 @@ function AddButtons({ editor }: { editor: DeckEditorState }): React.JSX.Element 
   );
 }
 
-function saveState({ locked, saving }: Pick<DeckEditorState, "locked" | "saving">): string {
-  if (locked) return B.paused;
-  return saving ? B.saving : B.saved;
-}
-
 interface EditorBarProps {
   editor: DeckEditorState;
   /** Opens the chat sidebar, so the user can ask the assistant. */
@@ -69,7 +63,7 @@ interface EditorBarProps {
 
 /** One short bar: add an element, ask the assistant. The save state and notes sit beside it. */
 export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Element {
-  const { issues, notice, saving, locked } = editor;
+  const { issues, notice, saving } = editor;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -78,13 +72,9 @@ export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Elemen
           <Divider orientation="vertical" flexItem />
           <Button startIcon={<AutoAwesome />} onClick={onAskAi} sx={{ borderRadius: 0.5 }}>{B.askAi}</Button>
         </Paper>
-        {/* The one place in the editor that says the assistant works. The chat and the header say it too. */}
-        <span role="status" className="flex items-center gap-1">
-          {locked ? <CircularProgress aria-hidden size="0.875rem" thickness={5} /> : null}
-          <Typography variant="caption" color="text.secondary">
-            {saveState({ locked, saving })}
-          </Typography>
-        </span>
+        <Typography variant="caption" color="text.secondary" role="status">
+          {saving ? B.saving : B.saved}
+        </Typography>
         {issues.length > 0 && (
           <Chip icon={<WarningAmber />} color="warning" variant="outlined" label={EDITOR_TEXTS.issues.label(issues.length)}
             title={issues.map((issue) => issue.suggestion).join("\n")} />
