@@ -1,6 +1,6 @@
 import asyncio
 from dataclasses import dataclass, field
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from agents import Agent, AgentOutputSchema, RunConfig, Runner
 from agents.exceptions import AgentsException
@@ -21,12 +21,15 @@ from decks.agents.exceptions import (
 from decks.agents.models import DeckProgress, DeckReady, LayoutIssue
 from decks.agents.services.checker import DeckChecker
 from decks.models.elements import Image
-from decks.models.plan import Plan, SlideDraft
+from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck, Slide
 from decks.repos import DeckRepository, ProjectRepository
 from decks.repos.assets import ASSET_DIR, AssetRepository
 from decks.repos.exceptions import SlideNotFoundError
 from decks.visuals.service import VisualService
+
+if TYPE_CHECKING:
+    pass
 
 DEFAULT_CONCURRENCY = 4  # slides filled in parallel
 MAX_FILL_ATTEMPTS = 2  # first try plus one retry with the error as feedback
@@ -36,7 +39,7 @@ FILL_MAX_TURNS = 1  # the filler agent answers in one turn
 
 @dataclass
 class FilledSlide:
-    draft: SlideDraft
+    draft: PlannedSlide
     slide: Slide | None
     warnings: list[str] = field(default_factory=list)
 
@@ -132,7 +135,7 @@ class DeckGenerator:
     async def _fill_all(self, plan: Plan) -> list[FilledSlide]:
         gate = asyncio.Semaphore(self._concurrency)
 
-        async def one(index: int, draft: SlideDraft) -> FilledSlide:
+        async def one(index: int, draft: PlannedSlide) -> FilledSlide:
             async with gate:
                 filled = await self._fill(draft, plan, "")
             await self._sink.emit(
@@ -144,13 +147,13 @@ class DeckGenerator:
 
         return list(await asyncio.gather(*(one(i, d) for i, d in enumerate(plan.slides, 1))))
 
-    async def _has_broken_asset(self, draft: SlideDraft) -> bool:
+    async def _has_broken_asset(self, draft: PlannedSlide) -> bool:
         image = draft.content.image
         if image is None or not image.startswith(f"{ASSET_DIR}/"):
             return False
         return self._visuals is None or (not await self._visuals.usable(image))
 
-    async def _fill(self, draft: SlideDraft, plan: Plan, feedback: str) -> FilledSlide:
+    async def _fill(self, draft: PlannedSlide, plan: Plan, feedback: str) -> FilledSlide:
         kind = self._valid(draft.kind)
 
         # Image exists but is broken
@@ -193,7 +196,7 @@ class DeckGenerator:
             return False
         return not any(isinstance(e, Image) and e.src == image for e in slide.flat)
 
-    def _picture_warnings(self, draft: SlideDraft, kind: str) -> list[str]:
+    def _picture_warnings(self, draft: PlannedSlide, kind: str) -> list[str]:
         if not draft.content.image or self._catalog.shows_picture(kind):
             return []
         return [f"slide {draft.id}: kind {kind} cannot show the picture {draft.content.image}"]
@@ -203,7 +206,7 @@ class DeckGenerator:
             f"{i.message} ({i.suggestion})" for i in issues
         )
 
-    async def _build(self, draft: SlideDraft, plan: Plan, kind: str, feedback: str) -> Slide:
+    async def _build(self, draft: PlannedSlide, plan: Plan, kind: str, feedback: str) -> Slide:
         builder = self._catalog.builder(kind)
         agent = Agent(
             name=f"fill-{kind}",
@@ -228,7 +231,7 @@ class DeckGenerator:
         )
         return slide
 
-    def _fill_prompt(self, draft: SlideDraft, plan: Plan, kind: str, feedback: str) -> str:
+    def _fill_prompt(self, draft: PlannedSlide, plan: Plan, kind: str, feedback: str) -> str:
         outline = "\n".join(f"{i}. {s.title}" for i, s in enumerate(plan.slides, 1))
         parts = [
             f"Deck audience: {plan.meta.get('audience', '')}",
@@ -242,6 +245,6 @@ class DeckGenerator:
             parts.append(f"Change request: {feedback}")
         return "\n\n".join(parts)
 
-    def _fallback(self, draft: SlideDraft, cause: str = "") -> FilledSlide:
+    def _fallback(self, draft: PlannedSlide, cause: str = "") -> FilledSlide:
         result = self._fallbacks.build(draft, cause=cause)
         return FilledSlide(draft, result.slide, result.warnings)

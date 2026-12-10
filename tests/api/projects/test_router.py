@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from decks.api.projects import router as projects
 from decks.api.projects.payloads import SLIDE_HTML_URL
 from decks.container import Container
-from decks.models.plan import Plan, SlideDraft
+from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck
 
 
@@ -118,7 +118,7 @@ async def test_unnamed_project_takes_the_title_of_its_first_plan_slide(
     assert created["name"] == ""
     container: Container = app.state.container
     plan = Plan(
-        slides=[SlideDraft(id="s1", purpose="Open", title="Rate Limit là gì?", kind="title")]
+        slides=[PlannedSlide(id="s1", purpose="Open", title="Rate Limit là gì?", kind="title")]
     )
     await (await container.repositories.for_project(created["id"])).plan.save(plan)
     body = (await client.get(f"/api/v1/projects/{created['id']}")).json()

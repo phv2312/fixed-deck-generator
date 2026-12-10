@@ -9,7 +9,7 @@ from decks.agents.exceptions import (
 )
 from decks.agents.interview.services.interview import InterviewService
 from decks.models.exceptions import InvalidSlideCountError, InvalidThemeError
-from decks.models.plan import ContentBlock, SlideDraftPatch, SlideInput
+from decks.models.plan import ContentBlock, PlannedSlideInput, PlannedSlidePatch
 from decks.repos import Repos
 from decks.repos.exceptions import SlideNotFoundError
 from tests.agents.conftest import make_context
@@ -95,7 +95,7 @@ async def test_slide_crud(ctx: ProjectContext) -> None:
         after_id=first.id, purpose="b", title="B", kind=None, content=ContentBlock()
     )
     assert [s.id for s in (await svc.read()).slides] == [first.id, second.id, third.id]
-    changed, _ = await svc.update_slide(second.id, SlideDraftPatch(title="B2", kind="statement"))
+    changed, _ = await svc.update_slide(second.id, PlannedSlidePatch(title="B2", kind="statement"))
     assert (changed.title, changed.kind) == ("B2", "statement")
     plan = await svc.remove_slide(first.id)
     assert [s.id for s in plan.slides] == [second.id, third.id]
@@ -110,8 +110,8 @@ async def test_unknown_slide_and_kind(ctx: ProjectContext) -> None:
         )
 
 
-def _slide(title: str, kind: str) -> SlideInput:
-    return SlideInput(purpose="p", title=title, kind=kind, content=ContentBlock())
+def _slide(title: str, kind: str) -> PlannedSlideInput:
+    return PlannedSlideInput(purpose="p", title=title, kind=kind, content=ContentBlock())
 
 
 async def test_set_metas_sets_all_keys_in_one_commit(ctx: ProjectContext) -> None:

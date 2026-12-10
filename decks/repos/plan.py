@@ -1,4 +1,4 @@
-from decks.models.plan import ContentBlock, Plan, SlideDraft, SlideDraftPatch, SlideInput
+from decks.models.plan import ContentBlock, Plan, PlannedSlide, PlannedSlideInput, PlannedSlidePatch
 from decks.repos.base import ModelRepository
 from decks.repos.exceptions import SlideNotFoundError
 from decks.storages.interface import FileStorage
@@ -32,20 +32,22 @@ class PlanRepository:
         title: str,
         kind: str | None,
         content: ContentBlock,
-    ) -> tuple[SlideDraft, Plan]:
+    ) -> tuple[PlannedSlide, Plan]:
         plan = await self.get()
         self._require_after(plan, after_id)
-        draft = SlideDraft(
+        draft = PlannedSlide(
             id=plan.next_slide_id, kind=kind, purpose=purpose, title=title, content=content
         )
         return draft, await self.commit(plan.with_slides_inserted([draft], after_id))
 
-    async def add_slides(self, slides: list[SlideInput], *, after_id: str | None) -> Plan:
+    async def add_slides(self, slides: list[PlannedSlideInput], *, after_id: str | None) -> Plan:
         plan = await self.get()
         self._require_after(plan, after_id)
         return await self.commit(plan.with_slides_inserted(plan.drafts_from(slides), after_id))
 
-    async def update_slide(self, slide_id: str, patch: SlideDraftPatch) -> tuple[SlideDraft, Plan]:
+    async def update_slide(
+        self, slide_id: str, patch: PlannedSlidePatch
+    ) -> tuple[PlannedSlide, Plan]:
         plan = await self.get()
         changed = self._slide(plan, slide_id).patched(patch)
         return changed, await self.commit(plan.with_slide_replaced(changed))
@@ -63,7 +65,7 @@ class PlanRepository:
             raise SlideNotFoundError(after_id)
         return await self.commit(plan.with_slide_moved(slide_id, after_id))
 
-    def _slide(self, plan: Plan, slide_id: str) -> SlideDraft:
+    def _slide(self, plan: Plan, slide_id: str) -> PlannedSlide:
         draft = plan.slide(slide_id)
         if draft is None:
             raise SlideNotFoundError(slide_id)

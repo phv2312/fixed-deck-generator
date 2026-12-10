@@ -40,7 +40,7 @@ class ContentBlock(BaseModel):
     source: str | None = Field(default=None, description="Source note for the data.")
 
 
-class SlideDraftPatch(BaseModel):
+class PlannedSlidePatch(BaseModel):
     """Fields of a slide draft to change. A field left as ``None`` stays as it is."""
 
     kind: str | None = None
@@ -49,7 +49,7 @@ class SlideDraftPatch(BaseModel):
     content: ContentBlock | None = None
 
 
-class SlideDraft(BaseModel):
+class PlannedSlide(BaseModel):
     """One slide of the plan: purpose, title, optional kind and semantic content."""
 
     id: str
@@ -67,14 +67,14 @@ class SlideDraft(BaseModel):
     def as_text(self) -> str:
         return self.model_dump_json(include={"kind", "title", "content"})
 
-    def patched(self, patch: SlideDraftPatch) -> Self:
+    def patched(self, patch: PlannedSlidePatch) -> Self:
         changes = patch.model_dump(exclude_none=True, exclude={"content"})
         if patch.content is not None:
             changes["content"] = patch.content
         return self.model_copy(update=changes)
 
 
-class SlideInput(BaseModel):
+class PlannedSlideInput(BaseModel):
     """One slide to add to the plan: purpose, title, kind from the catalog and content."""
 
     purpose: str = Field(description="Why the slide exists.")
@@ -90,7 +90,7 @@ class Plan(BaseModel):
     approved: bool = False
     theme: ThemeName | None = None
     meta: dict[str, str] = Field(default_factory=dict)
-    slides: list[SlideDraft] = Field(default_factory=list)
+    slides: list[PlannedSlide] = Field(default_factory=list)
 
     @property
     def effective_theme(self) -> ThemeName:
@@ -119,7 +119,7 @@ class Plan(BaseModel):
         sources = (ImageSource.of_path(s.content.image) for s in self.slides if s.content.image)
         return {source.id for source in sources if source is not None}
 
-    def slide(self, slide_id: str) -> SlideDraft | None:
+    def slide(self, slide_id: str) -> PlannedSlide | None:
         return next((s for s in self.slides if s.id == slide_id), None)
 
     @property
@@ -127,11 +127,11 @@ class Plan(BaseModel):
         numbers = [int(s.id[1:]) for s in self.slides if s.id[1:].isdigit()]
         return f"p{max(numbers, default=0) + 1}"
 
-    def drafts_from(self, items: list[SlideInput]) -> list[SlideDraft]:
+    def drafts_from(self, items: list[PlannedSlideInput]) -> list[PlannedSlide]:
         """Drafts with the next free ids, in order. The plan itself does not change."""
         first = int(self.next_slide_id[1:])
         return [
-            SlideDraft(
+            PlannedSlide(
                 id=f"p{first + offset}",
                 kind=item.kind,
                 purpose=item.purpose,
@@ -144,13 +144,13 @@ class Plan(BaseModel):
     # The four methods below expect that each id exists; the caller checks it first.
     # An unknown id raises ``ValueError`` from ``list.index``.
 
-    def with_slides_inserted(self, drafts: list[SlideDraft], after_id: str | None) -> Self:
+    def with_slides_inserted(self, drafts: list[PlannedSlide], after_id: str | None) -> Self:
         """Insert after ``after_id``, or at the end when it is ``None``."""
         position = len(self.slides) if after_id is None else self._position(after_id) + 1
         slides = [*self.slides[:position], *drafts, *self.slides[position:]]
         return self.model_copy(update={"slides": slides})
 
-    def with_slide_replaced(self, draft: SlideDraft) -> Self:
+    def with_slide_replaced(self, draft: PlannedSlide) -> Self:
         slides = [draft if s.id == draft.id else s for s in self.slides]
         return self.model_copy(update={"slides": slides})
 

@@ -7,7 +7,7 @@ from httpx import AsyncClient
 
 from decks.api.plan import router as plan_router
 from decks.models.build import Phase
-from decks.models.plan import ContentBlock, Plan, SlideDraft
+from decks.models.plan import ContentBlock, Plan, PlannedSlide
 from tests.api.chat.conftest import QUESTION_ARGS, call, output
 
 WriteChat = Callable[[str, list[dict[str, object]]], Awaitable[None]]
@@ -24,7 +24,7 @@ async def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase = "d
 
 
 def complete_plan() -> Plan:
-    slide = SlideDraft(
+    slide = PlannedSlide(
         id="p1",
         kind="title",
         purpose="Open",

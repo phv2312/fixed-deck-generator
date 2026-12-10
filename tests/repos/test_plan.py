@@ -2,12 +2,12 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from decks.models.plan import ContentBlock, Plan, SlideDraft, SlideDraftPatch, SlideInput
+from decks.models.plan import ContentBlock, Plan, PlannedSlide, PlannedSlideInput, PlannedSlidePatch
 from decks.repos import Repos
 from decks.repos.exceptions import SlideNotFoundError
 
 
-async def _add(repos: Repos, title: str, *, after_id: str | None = None) -> SlideDraft:
+async def _add(repos: Repos, title: str, *, after_id: str | None = None) -> PlannedSlide:
     draft, _ = await repos.plan.add_slide(
         after_id=after_id, purpose="why", title=title, kind="content", content=ContentBlock()
     )
@@ -49,7 +49,8 @@ async def test_add_slide_goes_after_the_given_slide(repos: Repos) -> None:
 async def test_add_slides_adds_many_in_order_with_one_revision(repos: Repos) -> None:
     await _add(repos, "A")
     items = [
-        SlideInput(purpose="why", title=t, kind="content", content=ContentBlock()) for t in "BC"
+        PlannedSlideInput(purpose="why", title=t, kind="content", content=ContentBlock())
+        for t in "BC"
     ]
     plan = await repos.plan.add_slides(items, after_id="p1")
     assert (_ids(plan), plan.revision) == (["p1", "p2", "p3"], 2)
@@ -57,7 +58,7 @@ async def test_add_slides_adds_many_in_order_with_one_revision(repos: Repos) -> 
 
 async def test_update_slide_changes_only_the_patch(repos: Repos) -> None:
     await _add(repos, "A")
-    draft, plan = await repos.plan.update_slide("p1", SlideDraftPatch(title="New"))
+    draft, plan = await repos.plan.update_slide("p1", PlannedSlidePatch(title="New"))
     assert (draft.title, draft.purpose) == ("New", "why")
     assert plan.slides[0] == draft
 
@@ -78,7 +79,7 @@ async def test_move_slide(repos: Repos) -> None:
 @pytest.mark.parametrize(
     ("operation", "missing_id"),
     [
-        (lambda r: r.plan.update_slide("p9", SlideDraftPatch(title="x")), "p9"),
+        (lambda r: r.plan.update_slide("p9", PlannedSlidePatch(title="x")), "p9"),
         (lambda r: r.plan.remove_slide("p9"), "p9"),
         (lambda r: r.plan.move_slide("p9", None), "p9"),
         (lambda r: r.plan.move_slide("p1", "p9"), "p9"),

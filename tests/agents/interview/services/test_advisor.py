@@ -10,7 +10,7 @@ from decks.agents.exceptions import NoSlidesError
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.interview.services.advisor import PlanAdvisor
 from decks.agents.interview.services.interview import InterviewService
-from decks.models.plan import ContentBlock, SlideInput
+from decks.models.plan import ContentBlock, PlannedSlideInput
 from decks.repos import Repos
 from tests.agents.conftest import make_context
 
@@ -23,8 +23,8 @@ def ctx(repos: Repos) -> ProjectContext:
     return make_context(repos)
 
 
-def _slide(title: str, kind: str) -> SlideInput:
-    return SlideInput(purpose="p", title=title, kind=kind, content=ContentBlock())
+def _slide(title: str, kind: str) -> PlannedSlideInput:
+    return PlannedSlideInput(purpose="p", title=title, kind=kind, content=ContentBlock())
 
 
 async def test_variety_advice_does_not_block_approval(ctx: ProjectContext) -> None:

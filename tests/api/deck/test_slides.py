@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from pytest_mock import MockerFixture
 
-from decks.models.plan import Plan, SlideDraft
+from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck
 from decks.repos import DeckRepository, Repos
 
@@ -12,7 +12,7 @@ from decks.repos import DeckRepository, Repos
 async def repos(client: AsyncClient, app: FastAPI, deck: Deck) -> Repos:
     created = (await client.post("/api/v1/projects", json={"name": "Add"})).json()
     repos = await app.state.container.repositories.for_project(created["id"])
-    drafts = [SlideDraft(id=s.id, kind=s.kind, purpose="p", title=s.id) for s in deck.slides]
+    drafts = [PlannedSlide(id=s.id, kind=s.kind, purpose="p", title=s.id) for s in deck.slides]
     await repos.plan.save(
         Plan(
             approved=True,

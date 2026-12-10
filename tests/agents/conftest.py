@@ -9,14 +9,14 @@ from decks.agents.deck.factories import build_deck_agent
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.models import StreamEvent
 from decks.agents.runner import ProjectRunner
-from decks.models.plan import ContentBlock, Plan, SlideDraft
+from decks.models.plan import ContentBlock, Plan, PlannedSlide
 from decks.repos import Repos
 
 
 @pytest.fixture
 def approved_plan() -> Plan:
     slides = [
-        SlideDraft(
+        PlannedSlide(
             id=f"p{i}",
             kind="content",
             purpose="explain",

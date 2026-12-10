@@ -8,7 +8,7 @@ from decks.agents.exceptions import (
     PictureNotFoundError,
 )
 from decks.agents.models import PlanUpdated
-from decks.models.plan import SlideDraft, SlideDraftPatch
+from decks.models.plan import PlannedSlide, PlannedSlidePatch
 from decks.repos import AssetRepository, PlanRepository
 from decks.repos.exceptions import SlideNotFoundError
 
@@ -32,7 +32,7 @@ class SlidePictures:
     def from_context(cls, ctx: ProjectContext) -> Self:
         return cls(ctx.repos.plan, ctx.repos.assets, ctx.catalog, ctx.sink)
 
-    async def set(self, slide_id: str, image: str, *, kind: str | None = None) -> SlideDraft:
+    async def set(self, slide_id: str, image: str, *, kind: str | None = None) -> PlannedSlide:
         """Change the picture, and the kind when given. The rest of the content stays."""
         draft = (await self._plan.get()).slide(slide_id)
         if draft is None:
@@ -44,7 +44,7 @@ class SlidePictures:
             allowed = ", ".join(self._catalog.picture_kinds)
             raise KindCannotShowPictureError(str(target), allowed)
         content = draft.content.model_copy(update={"image": image})
-        patch = SlideDraftPatch(kind=target, content=content)
+        patch = PlannedSlidePatch(kind=target, content=content)
         changed, saved = await self._plan.update_slide(slide_id, patch)
         await self._sink.emit(PlanUpdated.of(saved))
         return changed

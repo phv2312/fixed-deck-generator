@@ -31,7 +31,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 | Stage | Input | Output | Code |
 |---|---|---|---|
 | Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/` |
-| Fill | `SlideDraft` of the plan | Slide spec (one pydantic model per kind) | `decks/agents/deck/services/generator.py` |
+| Fill | `PlannedSlide` of the plan | Slide spec (one pydantic model per kind) | `decks/agents/deck/services/generator.py` |
 | Stage 1: build | `DeckSpec` | `Deck` (`deck.json`) | `decks/builders/` |
 | Stage 2: render | `Deck` | One HTML file | `decks/render/htmldoc/services.py` |
 

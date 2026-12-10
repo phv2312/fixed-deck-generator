@@ -6,7 +6,7 @@ from decks.agents.interview.services.advisor import PlanAdvisor
 from decks.agents.interview.services.interview import InterviewService
 from decks.agents.models import Question, QuestionEvent
 from decks.agents.tool_errors import tool_error
-from decks.models.plan import ContentBlock, Plan, SlideDraftPatch, SlideInput
+from decks.models.plan import ContentBlock, Plan, PlannedSlideInput, PlannedSlidePatch
 
 
 async def _view(ctx: RunContextWrapper[ProjectContext], plan: Plan) -> PlanView:
@@ -73,7 +73,9 @@ async def add_plan_slide(
 
 @function_tool(failure_error_function=tool_error)
 async def add_plan_slides(
-    ctx: RunContextWrapper[ProjectContext], slides: list[SlideInput], after_id: str | None = None
+    ctx: RunContextWrapper[ProjectContext],
+    slides: list[PlannedSlideInput],
+    after_id: str | None = None,
 ) -> str:
     """Add many slides in order after `after_id`, or at the end, in one call.
 
@@ -86,7 +88,7 @@ async def add_plan_slides(
 
 @function_tool(failure_error_function=tool_error)
 async def update_plan_slide(
-    ctx: RunContextWrapper[ProjectContext], slide_id: str, patch: SlideDraftPatch
+    ctx: RunContextWrapper[ProjectContext], slide_id: str, patch: PlannedSlidePatch
 ) -> str:
     """Change fields of a plan slide. Fields left empty stay as they are."""
     service = InterviewService.from_context(ctx.context)

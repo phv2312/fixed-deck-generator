@@ -2,7 +2,7 @@ import pytest
 
 from decks.agents.services.checker import DeckChecker
 from decks.models.elements import BULLET, Chart, Element, Group, Line, Shape, Text
-from decks.models.plan import ContentBlock, SlideDraft
+from decks.models.plan import ContentBlock, PlannedSlide
 from decks.models.slides import Slide
 
 
@@ -10,7 +10,7 @@ def _slide(*elements: Element) -> Slide:
     return Slide(id="p1", family="layout", kind="content", elements=list(elements))
 
 
-def _codes(slide: Slide, draft: SlideDraft | None = None) -> list[str]:
+def _codes(slide: Slide, draft: PlannedSlide | None = None) -> list[str]:
     return [i.code for i in DeckChecker().check_slide(slide, draft)]
 
 
@@ -63,8 +63,8 @@ def test_bulleted_text_loses_one_em_of_width() -> None:
     assert "text_overflow" in _codes(_slide(Text(text=BULLET + "x" * 20, **box)))
 
 
-def _draft(**content: object) -> SlideDraft:
-    return SlideDraft(id="p1", purpose="p", title="T", content=ContentBlock(**content))
+def _draft(**content: object) -> PlannedSlide:
+    return PlannedSlide(id="p1", purpose="p", title="T", content=ContentBlock(**content))
 
 
 @pytest.mark.parametrize(

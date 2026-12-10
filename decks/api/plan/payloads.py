@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from decks.api.payloads import QuestionResponse
 from decks.api.plan.models import PlanSnapshot
 from decks.models.build import Phase
-from decks.models.plan import SlideDraft
+from decks.models.plan import PlannedSlide
 
 
 class PlanSlideResponse(BaseModel):
@@ -19,7 +19,7 @@ class PlanSlideResponse(BaseModel):
     points: list[str] = Field(description="Key points of the slide. May be empty.")
 
     @classmethod
-    def from_draft(cls, draft: SlideDraft) -> Self:
+    def from_draft(cls, draft: PlannedSlide) -> Self:
         return cls(
             id=draft.id,
             kind=draft.kind,

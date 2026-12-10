@@ -13,9 +13,9 @@ from decks.agents.models import PlanUpdated
 from decks.models.plan import (
     ContentBlock,
     Plan,
-    SlideDraft,
-    SlideDraftPatch,
-    SlideInput,
+    PlannedSlide,
+    PlannedSlideInput,
+    PlannedSlidePatch,
 )
 from decks.repos import PlanRepository
 
@@ -58,7 +58,7 @@ class InterviewService:
         title: str,
         kind: str | None,
         content: ContentBlock,
-    ) -> tuple[SlideDraft, Plan]:
+    ) -> tuple[PlannedSlide, Plan]:
         self._check_kind(kind)
         self._require_meta(await self._plan.get())
         draft, saved = await self._plan.add_slide(
@@ -67,7 +67,7 @@ class InterviewService:
         await self._sink.emit(PlanUpdated.of(saved))
         return draft, saved
 
-    async def add_slides(self, slides: list[SlideInput], *, after_id: str | None) -> Plan:
+    async def add_slides(self, slides: list[PlannedSlideInput], *, after_id: str | None) -> Plan:
         for item in slides:
             self._check_kind(item.kind)
         self._require_meta(await self._plan.get())
@@ -80,7 +80,9 @@ class InterviewService:
         await self._sink.emit(PlanUpdated.of(saved))
         return saved
 
-    async def update_slide(self, slide_id: str, patch: SlideDraftPatch) -> tuple[SlideDraft, Plan]:
+    async def update_slide(
+        self, slide_id: str, patch: PlannedSlidePatch
+    ) -> tuple[PlannedSlide, Plan]:
         self._check_kind(patch.kind)
         draft, saved = await self._plan.update_slide(slide_id, patch)
         await self._sink.emit(PlanUpdated.of(saved))

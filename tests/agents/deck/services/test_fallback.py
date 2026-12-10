@@ -2,12 +2,12 @@ from decks.agents.catalog import SlideCatalog
 from decks.agents.deck.services.fallback import SlideFallback
 from decks.agents.deck.services.fitter import LayoutFitter
 from decks.models.elements import BULLET, Group, Image, Text
-from decks.models.plan import ContentBlock, ContentItem, ContentSeries, SlideDraft
+from decks.models.plan import ContentBlock, ContentItem, ContentSeries, PlannedSlide
 from decks.models.slides import Slide
 
 
-def _draft(**content: object) -> SlideDraft:
-    return SlideDraft(
+def _draft(**content: object) -> PlannedSlide:
+    return PlannedSlide(
         id="p1", kind="rows", purpose="why", title="T", content=ContentBlock(**content)
     )
 

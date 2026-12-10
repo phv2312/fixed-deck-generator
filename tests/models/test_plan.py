@@ -1,11 +1,11 @@
 import pytest
 
 from decks.models.build import Phase
-from decks.models.plan import ContentBlock, Plan, SlideDraft, SlideDraftPatch, SlideInput
+from decks.models.plan import ContentBlock, Plan, PlannedSlide, PlannedSlideInput, PlannedSlidePatch
 
 
-def _draft(slide_id: str, title: str = "T") -> SlideDraft:
-    return SlideDraft(id=slide_id, kind="content", purpose="why", title=title)
+def _draft(slide_id: str, title: str = "T") -> PlannedSlide:
+    return PlannedSlide(id=slide_id, kind="content", purpose="why", title=title)
 
 
 def _plan(*ids: str) -> Plan:
@@ -43,7 +43,7 @@ def test_inserted_after_an_unknown_id_raises() -> None:
 
 
 def test_drafts_continue_the_numbering() -> None:
-    item = SlideInput(purpose="why", title="A", kind="content", content=ContentBlock())
+    item = PlannedSlideInput(purpose="why", title="A", kind="content", content=ContentBlock())
     drafts = _plan("p1", "p4").drafts_from([item, item])
     assert [d.id for d in drafts] == ["p5", "p6"]
     assert drafts[0].title == "A"
@@ -76,7 +76,7 @@ def test_moved_goes_after_the_slide_or_to_the_start(
 def test_patched_changes_only_the_given_fields() -> None:
     draft = _draft("p1")
     content = ContentBlock(points=["x"])
-    changed = draft.patched(SlideDraftPatch(title="New", content=content))
+    changed = draft.patched(PlannedSlidePatch(title="New", content=content))
     assert (changed.title, changed.purpose, changed.kind) == ("New", "why", "content")
     assert changed.content == content
     assert draft.title == "T"
@@ -115,7 +115,7 @@ def test_first_title_is_trimmed_and_empty_without_slides() -> None:
 
 
 def test_image_ids_list_the_project_pictures_of_the_slides() -> None:
-    def with_image(slide_id: str, image: str | None) -> SlideDraft:
+    def with_image(slide_id: str, image: str | None) -> PlannedSlide:
         return _draft(slide_id).model_copy(update={"content": ContentBlock(image=image)})
 
     plan = Plan(
