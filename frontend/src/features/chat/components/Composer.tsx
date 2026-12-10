@@ -98,6 +98,7 @@ export function Composer({ projectId, busy, onSend }: ComposerProps): React.JSX.
         <TextField
           inputRef={field}
           label={CHAT_TEXTS.composer.label}
+          placeholder={CHAT_TEXTS.composer.placeholder}
           helperText={attach.isPending ? CHAT_TEXTS.pictures.uploading : CHAT_TEXTS.composer.hint}
           value={draft.text}
           onChange={(event) => setDraft({ text: event.target.value, caret: event.target.selectionStart ?? event.target.value.length })}

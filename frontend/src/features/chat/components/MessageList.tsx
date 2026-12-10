@@ -3,11 +3,10 @@ import { useEffect, useRef } from "react";
 
 import { AssistantMessage, LiveMessage, UserMessage } from "@/features/chat/components/Messages";
 import { useChat, useUploads } from "@/features/chat/queries";
-import { CHAT_TEXTS } from "@/features/chat/texts";
 import type { ChatMessage, ToolCall, ToolField, Upload } from "@/features/chat/types";
 import type { ChatTurn } from "@/features/chat/useChatTurn";
 import { ApiError, errorText } from "@/shared/api";
-import { EmptyState, ErrorState, LoadingState } from "@/shared/ui";
+import { ErrorState, LoadingState } from "@/shared/ui";
 
 type ShowAll = (call: ToolCall, field: ToolField) => void;
 
@@ -56,12 +55,12 @@ function TurnTail({ turn, pending, uploads, onShowAll }: TailProps): React.JSX.E
   );
 }
 
-function HistoryState({ history, empty }: { history: ReturnType<typeof useChat>; empty: boolean }): React.JSX.Element {
+/** An empty chat shows nothing: the workspace says how to start, and the composer has a placeholder. */
+function HistoryState({ history }: { history: ReturnType<typeof useChat> }): React.JSX.Element {
   return (
     <>
       {history.isPending ? <LoadingState /> : null}
       {history.isError ? <ErrorState error={history.error} onRetry={() => void history.refetch()} /> : null}
-      {history.data && empty ? <EmptyState title={CHAT_TEXTS.empty.title} hint={CHAT_TEXTS.empty.hint} /> : null}
     </>
   );
 }
@@ -80,7 +79,7 @@ export function MessageList({ projectId, turn, onShowAll }: MessageListProps): R
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      <HistoryState history={history} empty={messages.length === 0 && !pending} />
+      <HistoryState history={history} />
       <HistoryMessages messages={messages} uploads={uploads} onShowAll={onShowAll} />
       <TurnTail turn={turn} pending={pending} uploads={uploads} onShowAll={onShowAll} />
       <div ref={endRef} />

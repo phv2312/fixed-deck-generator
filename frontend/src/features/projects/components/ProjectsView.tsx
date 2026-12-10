@@ -33,7 +33,7 @@ export function ProjectsView(): React.JSX.Element {
         </div>
       </div>
       {create.isError ? <Typography color="error" role="alert">{errorText(create.error)}</Typography> : null}
-      <Content onCreate={onCreate} onDelete={setDeleting} query={projects} />
+      <Content onDelete={setDeleting} query={projects} />
       <DeleteProjectDialog project={deleting} onClose={() => setDeleting(null)} />
     </div>
   );
@@ -41,22 +41,14 @@ export function ProjectsView(): React.JSX.Element {
 
 interface ContentProps {
   query: ReturnType<typeof useProjects>;
-  onCreate: () => void;
   onDelete: (project: Project) => void;
 }
 
-function Content({ query, onCreate, onDelete }: ContentProps): React.JSX.Element {
+function Content({ query, onDelete }: ContentProps): React.JSX.Element {
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (query.data.items.length === 0) {
-    return (
-      <EmptyState
-        title={PROJECT_TEXTS.empty.title}
-        hint={PROJECT_TEXTS.empty.hint}
-        actionLabel={PROJECT_TEXTS.newDeck}
-        onAction={onCreate}
-      />
-    );
+    return <EmptyState title={PROJECT_TEXTS.empty.title} hint={PROJECT_TEXTS.empty.hint} />;
   }
   return (
     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-6 p-0">

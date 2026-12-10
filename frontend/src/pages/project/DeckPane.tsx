@@ -1,6 +1,7 @@
 import LinearProgress from "@mui/material/LinearProgress";
 import Typography from "@mui/material/Typography";
 
+import { BuildChecklist } from "@/features/interview";
 import type { Phase } from "@/features/projects";
 import { BuiltDeck } from "@/pages/project/BuiltDeck";
 import { PAGE_TEXTS } from "@/pages/texts";
@@ -8,7 +9,8 @@ import { PAGE_TEXTS } from "@/pages/texts";
 interface DeckPaneProps {
   projectId: string;
   phase: Phase;
-  progress: { index: number; total: number } | null;
+  /** The slides that are done while the deck builds, from the running turn. */
+  progress: { built: string[]; total: number } | null;
   /** True while the assistant works. The editor takes no edit. */
   locked: boolean;
   onAskAi: () => void;
@@ -26,7 +28,8 @@ export function DeckPane({ projectId, phase, progress, locked, onAskAi }: DeckPa
       </div>
     );
   }
-  const value = progress && progress.total > 0 ? (progress.index / progress.total) * 100 : undefined;
+  const built = progress?.built ?? [];
+  const value = progress && progress.total > 0 ? (built.length / progress.total) * 100 : undefined;
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 py-12">
       <Typography variant="h2">{texts.generating.title}</Typography>
@@ -36,8 +39,9 @@ export function DeckPane({ projectId, phase, progress, locked, onAskAi }: DeckPa
         aria-label={texts.generating.title}
       />
       <Typography color="text.secondary" role="status">
-        {progress ? texts.generating.progress(progress.index, progress.total) : texts.working}
+        {progress ? texts.generating.progress(built.length, progress.total) : texts.working}
       </Typography>
+      <BuildChecklist projectId={projectId} built={built} />
     </div>
   );
 }

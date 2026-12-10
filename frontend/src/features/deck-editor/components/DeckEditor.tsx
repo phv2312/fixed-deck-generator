@@ -26,8 +26,9 @@ export function DeckEditor({ projectId, locked, onAskAi, onAddSlide, focusSlide 
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!deck || !slide) return <EmptyState title={EDITOR_TEXTS.empty.title} hint={EDITOR_TEXTS.empty.body} />;
+  // On a wide screen the editor fills the workspace, so the slide list scrolls on its own.
   return (
-    <div className="flex flex-col gap-4 md:flex-row">
+    <div className="flex flex-col gap-4 md:flex-row lg:h-full">
       <SlideList projectId={projectId} deck={deck} current={editor.slideIndex} onPick={editor.selectSlide}
         disabled={locked || editor.saving || editor.aiBusy} onAdd={onAddSlide} />
       <div className="flex min-w-0 flex-1 flex-col gap-4">

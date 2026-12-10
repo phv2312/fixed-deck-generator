@@ -20,7 +20,8 @@ interface ToolGroupProps {
 /** All tool calls of one assistant turn behind one expander. */
 export function ToolGroup({ id, calls, live = false, onShowAll }: ToolGroupProps): React.JSX.Element {
   const counts = countTools(calls);
-  const [open, setOpen] = useState(false);
+  // A running turn shows its tools, so the user sees which tool works now.
+  const [open, setOpen] = useState(live);
   const listId = `tools-${id}`;
   const title = live ? CHAT_TEXTS.tools.using : CHAT_TEXTS.tools.used(calls.length);
   return (

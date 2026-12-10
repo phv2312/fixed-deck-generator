@@ -63,7 +63,7 @@ interface EditorBarProps {
 
 /** One short bar: add an element, ask the assistant. The save state and notes sit beside it. */
 export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Element {
-  const { issues, notice, saving, locked } = editor;
+  const { issues, notice, saving } = editor;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -80,7 +80,6 @@ export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Elemen
             title={issues.map((issue) => issue.suggestion).join("\n")} />
         )}
       </div>
-      {locked && <Alert severity="info" role="status">{EDITOR_TEXTS.locked}</Alert>}
       {notice && <Alert severity="info" onClose={editor.dismissNotice}>{notice}</Alert>}
     </div>
   );

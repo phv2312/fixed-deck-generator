@@ -1,8 +1,15 @@
 import type { StreamEvent, ToolCall } from "@/features/chat/types";
 
+/** The build of the deck so far. Slides build in parallel, so they finish in any order. */
 export interface Progress {
-  index: number;
+  /** The ids of the slides that are done, in the order they finished. */
+  built: string[];
   total: number;
+}
+
+function addBuilt(progress: Progress | null, slideId: string, total: number): Progress {
+  const built = progress?.built ?? [];
+  return { built: built.includes(slideId) ? built : [...built, slideId], total };
 }
 
 /** What the tab knows about a turn that is running now. History does not have it yet. */
@@ -52,7 +59,7 @@ function applyEvent(live: LiveTurn, event: StreamEvent): LiveTurn {
     case "tool_finished":
       return { ...live, tools: finishTool(live.tools, event.name, event.ok) };
     case "deck_progress":
-      return { ...live, progress: { index: event.index, total: event.total } };
+      return { ...live, progress: addBuilt(live.progress, event.slide_id, event.total) };
     default:
       return live;
   }

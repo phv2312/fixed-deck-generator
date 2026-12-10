@@ -7,7 +7,10 @@ export const INTERVIEW_TEXTS = {
     send: "Send answer",
   },
   working: { title: "The assistant is working", hint: "The next question or the plan shows here when it is ready." },
-  start: { title: "Tell the assistant about your deck", hint: "Describe the topic and the audience in the chat. The assistant asks what it still needs." },
+  start: {
+    title: "Tell the assistant about your deck",
+    hint: "Describe the topic and the audience in the chat. The assistant asks what it still needs.",
+  },
   plan: {
     heading: "Review the plan",
     summary: (count: number): string => (count === 1 ? "1 slide planned." : `${count} slides planned.`),
@@ -25,5 +28,9 @@ export const INTERVIEW_TEXTS = {
     approved: "Plan approved",
     kindUnknown: "Kind not chosen",
     waiting: "The assistant is working. You can answer when it is done.",
+  },
+  build: {
+    label: "Slides of the deck",
+    status: { built: "Built", waiting: "Waiting" },
   },
 } as const;

@@ -9,6 +9,7 @@ const INTERVIEW_PHASES: ReadonlySet<Project["phase"]> = new Set(["draft", "inter
 interface ProjectPaneProps {
   project: Project;
   turn: ChatTurn;
+  /** Opens the chat sidebar, so the user can ask the assistant. */
   onAskAi: () => void;
 }
 

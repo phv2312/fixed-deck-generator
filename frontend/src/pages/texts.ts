@@ -8,7 +8,7 @@ export const PAGE_TEXTS = {
   buildDeckMessage: "The plan is approved. Build the deck.",
   deck: {
     approved: { title: "Plan approved", hint: "The assistant builds the deck next. Follow it in the chat." },
-    generating: { title: "Building the deck", progress: (index: number, total: number): string => `Slide ${index} of ${total}` },
+    generating: { title: "Building the deck", progress: (built: number, total: number): string => `${built} of ${total} slides built` },
     generated: { title: "The deck is ready", hint: "The editor for the slides comes next.", slides: (count: number): string => (count === 1 ? "1 slide built." : `${count} slides built.`) },
     working: "Starting the build",
   },
