@@ -26,7 +26,7 @@ export function ProjectsView(): React.JSX.Element {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Typography variant="h1">{PROJECT_TEXTS.title}</Typography>
-        {hasDecks ? (
+        {hasDecks || projects.isError ? (
           <div className="flex items-center gap-4">
             <Typography color="text.secondary">{PROJECT_TEXTS.count(projects.data?.total ?? 0)}</Typography>
             <Button variant="contained" disabled={create.isPending} onClick={onCreate}>

@@ -19,7 +19,7 @@ interface ToolRowProps {
  * the user asks for them with "View".
  */
 export function ToolRow({ call, onShowAll }: ToolRowProps): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(call.status === "error");
   const panelId = `tool-${call.id}`;
   const label = toolLabel(call.name);
   return (
