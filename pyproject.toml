@@ -54,6 +54,8 @@ ban-relative-imports = "parents"
 "tests/test_examples.py" = ["E501"]
 # pytest parametrize passes booleans positionally.
 "tests/**" = ["FBT001"]
+# Scripts: a short exit message is clearer than an exception class.
+"examples/**" = ["TRY003"]
 
 [tool.ty.src]
 include = ["decks", "scripts"]
