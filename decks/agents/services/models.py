@@ -81,19 +81,33 @@ class SlideView(BaseModel):
     elements: list[ElementView]
 
 
+class TextFit(BaseModel):
+    """How a text edit fits its box."""
+
+    font_size: float = Field(description="The font size after the edit.")
+    suggested_font_size: float | None = Field(
+        description="The size that makes the text fit. None when the text already fits."
+    )
+
+
+class EditSummary(BaseModel):
+    """What an edit tool tells the model: the element that changed and the issues of its slide."""
+
+    element_id: str
+    issues: list[LayoutIssue]
+    fit: TextFit | None = None
+
+
 class ElementChange(BaseModel):
     """An element after an edit, with the issues of its slide."""
 
     element: ElementView
     issues: list[LayoutIssue]
+    fit: TextFit | None = None
 
-
-class TextFitResult(ElementChange):
-    """Result of a text edit: the change and the font fit outcome."""
-
-    overflow: bool
-    font_size: float
-    suggested_font_size: float | None
+    @property
+    def summary(self) -> EditSummary:
+        return EditSummary(element_id=self.element.id, issues=self.issues, fit=self.fit)
 
 
 @dataclass(frozen=True)

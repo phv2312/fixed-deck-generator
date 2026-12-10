@@ -7,6 +7,7 @@ from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
 from decks.agents.services.models import StylePatch
 from decks.agents.tool_errors import tool_error
+from decks.repos.exceptions import SlideNotFoundError
 
 
 # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
@@ -23,8 +24,11 @@ async def generate_deck(ctx: RunContextWrapper[ProjectContext]) -> str:
 async def check_deck(ctx: RunContextWrapper[ProjectContext], slide_id: str | None = None) -> str:
     """Check the deck, or one slide, for layout problems. It reports; it never fails."""
     repos = ctx.context.repos
-    issues = DeckChecker().check_deck(await repos.deck.get(), await repos.plan.get())
+    deck = await repos.deck.get()
+    issues = DeckChecker().check_deck(deck, await repos.plan.get())
     if slide_id is not None:
+        if deck.index_of(slide_id) is None:
+            raise SlideNotFoundError(slide_id)
         issues = [i for i in issues if i.slide_id == slide_id]
     return CheckReport.of(issues, ctx.context.repairs_remaining).model_dump_json()
 
@@ -54,7 +58,8 @@ async def update_element(
 ) -> str:
     """Change the style of one element: font, colour, bold, italic, underline, fill."""
     editor = DeckEditor.from_context(ctx.context)
-    return (await editor.update_element(slide_id, element_id, patch)).model_dump_json()
+    change = await editor.update_element(slide_id, element_id, patch)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
@@ -68,7 +73,8 @@ async def set_text(
 ) -> str:
     """Replace the text of one element. With autofit the font shrinks until the text fits."""
     editor = DeckEditor.from_context(ctx.context)
-    return (await editor.set_text(slide_id, element_id, text, autofit=autofit)).model_dump_json()
+    change = await editor.set_text(slide_id, element_id, text, autofit=autofit)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
@@ -84,7 +90,8 @@ async def set_table(
     first, with the same number of cells in each row.
     """
     editor = DeckEditor.from_context(ctx.context)
-    return (await editor.set_table(slide_id, element_id, rows)).model_dump_json()
+    change = await editor.set_table(slide_id, element_id, rows)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 DECK_TOOLS = [generate_deck, check_deck, fix_slide, read_slide, update_element, set_text, set_table]

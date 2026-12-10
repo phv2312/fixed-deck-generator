@@ -1,6 +1,7 @@
 from agents import RunContextWrapper, function_tool
 
 from decks.agents.context import ProjectContext
+from decks.agents.interview.models import PlanView
 from decks.agents.interview.services.advisor import PlanAdvisor
 from decks.agents.interview.services.interview import InterviewService
 from decks.agents.models import Question, QuestionEvent
@@ -8,9 +9,9 @@ from decks.agents.tool_errors import tool_error
 from decks.models.plan import ContentBlock, Plan, SlideDraftPatch, SlideInput
 
 
-async def _view(ctx: RunContextWrapper[ProjectContext], plan: Plan) -> str:
+async def _view(ctx: RunContextWrapper[ProjectContext], plan: Plan) -> PlanView:
     phase = plan.phase(await ctx.context.repos.project.phase())
-    return PlanAdvisor.from_context(ctx.context).view(plan, phase).model_dump_json()
+    return PlanAdvisor.from_context(ctx.context).view(plan, phase)
 
 
 # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
@@ -40,14 +41,16 @@ async def set_meta(
     The key `theme` accepts green or orange. Set every known fact in one call.
     """
     service = InterviewService.from_context(ctx.context)
-    return await _view(ctx, await service.set_metas(keys, values))
+    view = await _view(ctx, await service.set_metas(keys, values))
+    return view.meta_view.model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
 async def remove_meta(ctx: RunContextWrapper[ProjectContext], key: str) -> str:
     """Remove one plan fact."""
     service = InterviewService.from_context(ctx.context)
-    return await _view(ctx, await service.remove_meta(key))
+    view = await _view(ctx, await service.remove_meta(key))
+    return view.meta_view.model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
@@ -61,10 +64,11 @@ async def add_plan_slide(
 ) -> str:
     """Add one slide after `after_id`, or at the end. Prefer add_plan_slides for a draft."""
     service = InterviewService.from_context(ctx.context)
-    _, plan = await service.add_slide(
+    slide, plan = await service.add_slide(
         after_id=after_id, purpose=purpose, title=title, kind=kind, content=content
     )
-    return await _view(ctx, plan)
+    view = await _view(ctx, plan)
+    return view.slide_view(slide.id).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
@@ -76,7 +80,8 @@ async def add_plan_slides(
     Set content.image first for a slide that needs a picture.
     """
     service = InterviewService.from_context(ctx.context)
-    return await _view(ctx, await service.add_slides(slides, after_id=after_id))
+    view = await _view(ctx, await service.add_slides(slides, after_id=after_id))
+    return view.order_view.model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
@@ -85,15 +90,17 @@ async def update_plan_slide(
 ) -> str:
     """Change fields of a plan slide. Fields left empty stay as they are."""
     service = InterviewService.from_context(ctx.context)
-    _, plan = await service.update_slide(slide_id, patch)
-    return await _view(ctx, plan)
+    slide, plan = await service.update_slide(slide_id, patch)
+    view = await _view(ctx, plan)
+    return view.slide_view(slide.id).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
 async def remove_plan_slide(ctx: RunContextWrapper[ProjectContext], slide_id: str) -> str:
     """Remove a slide from the plan."""
     service = InterviewService.from_context(ctx.context)
-    return await _view(ctx, await service.remove_slide(slide_id))
+    view = await _view(ctx, await service.remove_slide(slide_id))
+    return view.order_view.model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
@@ -102,7 +109,8 @@ async def move_plan_slide(
 ) -> str:
     """Move a slide after `after_id`, or to the start when `after_id` is empty."""
     service = InterviewService.from_context(ctx.context)
-    return await _view(ctx, await service.move_slide(slide_id, after_id))
+    view = await _view(ctx, await service.move_slide(slide_id, after_id))
+    return view.order_view.model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)

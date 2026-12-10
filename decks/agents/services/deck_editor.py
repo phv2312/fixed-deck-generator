@@ -16,7 +16,7 @@ from decks.agents.services.models import (
     SlideView,
     StylePatch,
     TableView,
-    TextFitResult,
+    TextFit,
 )
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Element, Image, ImageSource, Polygon, Shape, Table, Text
@@ -88,7 +88,7 @@ class DeckEditor:
 
     async def set_text(
         self, slide_id: str, element_id: str, text: str, *, autofit: bool = True
-    ) -> TextFitResult:
+    ) -> ElementChange:
         location = await self._locate(slide_id)
         deck, slide, index = location.deck, location.slide, location.index
         element = slide.element(element_id)
@@ -100,17 +100,12 @@ class DeckEditor:
         ).size
         overflow = fitted < size
         changes: dict[str, object] = {"text": text}
+        final = size
         if autofit and overflow:
-            changes["font_size"] = fitted
+            changes["font_size"] = final = fitted
         change = await self._save(deck, slide, index, element_id, changes)
-        final = changes.get("font_size", size)
-        return TextFitResult(
-            element=change.element,
-            overflow=overflow,
-            font_size=float(final) if isinstance(final, int | float) else size,
-            suggested_font_size=fitted if overflow else None,
-            issues=change.issues,
-        )
+        fit = TextFit(font_size=final, suggested_font_size=fitted if overflow else None)
+        return change.model_copy(update={"fit": fit})
 
     async def set_table(
         self, slide_id: str, element_id: str, rows: list[list[str]]

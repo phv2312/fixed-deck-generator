@@ -2,14 +2,13 @@ import pytest
 
 from decks.agents.context import ProjectContext
 from decks.agents.exceptions import (
-    InvalidSlideCountError,
-    InvalidThemeError,
     MetaLengthMismatchError,
     PlanIncompleteError,
     PlanMetaMissingError,
     UnsupportedKindError,
 )
 from decks.agents.interview.services.interview import InterviewService
+from decks.models.exceptions import InvalidSlideCountError, InvalidThemeError
 from decks.models.plan import ContentBlock, SlideDraftPatch, SlideInput
 from decks.repos import Repos
 from decks.repos.exceptions import SlideNotFoundError

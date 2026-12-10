@@ -122,19 +122,6 @@ class ElementEditFailedError(DeckError):
 
 
 @dataclass
-class InvalidSlideCountError(PlanError):
-    TEMPLATE = "slide_count {value} is not a positive whole number, such as 8"
-    value: str
-
-
-@dataclass
-class InvalidThemeError(PlanError):
-    TEMPLATE = "theme {theme} is not available, use one of: {allowed}"
-    theme: str
-    allowed: list[str]
-
-
-@dataclass
 class MetaLengthMismatchError(PlanError):
     TEMPLATE = "set_meta got {keys} keys and {values} values; pass lists of equal length"
     keys: int

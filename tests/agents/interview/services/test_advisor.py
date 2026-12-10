@@ -92,7 +92,10 @@ async def test_view_lists_the_slides_and_the_next_step(ctx: ProjectContext) -> N
     )
     view = PlanAdvisor.from_context(ctx).view(plan, "review")
     assert (view.phase, view.revision, len(view.slides)) == ("review", 2, 1)
-    assert view.slides[0].startswith("p1 [title] Hi")
+    assert view.slides["p1"].startswith("p1 [title] Hi")
+    assert view.order_view.order == ["p1"]
+    assert view.slide_view("p1").id == "p1"
+    assert view.meta_view.theme == view.theme
 
 
 async def test_final_check_tool_counts_the_checks_of_the_turn(ctx: ProjectContext) -> None:

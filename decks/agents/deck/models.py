@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from decks.agents.models import LayoutIssue
 from decks.models.slides import Slide
@@ -26,7 +26,7 @@ class DeckReport(BaseModel):
     failed: list[str]
     issues: list[LayoutIssue]
     warnings: list[str]
-    revision: int
+    revision: int = Field(exclude=True)  # for callers; the model does not need it
 
 
 @dataclass(frozen=True)

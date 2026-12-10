@@ -44,8 +44,8 @@ async def test_editor_style_and_text(repos: Repos, approved_plan: Plan) -> None:
     change = await editor.update_element("p1", text_id, StylePatch(bold=True, underline=True))
     assert change.element.style["underline"] == "True"
     result = await editor.set_text("p1", text_id, "word " * 400)
-    assert result.overflow
-    assert result.suggested_font_size is not None
+    assert result.fit is not None
+    assert result.fit.suggested_font_size is not None
     assert (await repos.deck.get()).revision == 3
 
 

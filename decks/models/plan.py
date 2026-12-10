@@ -1,9 +1,10 @@
-from typing import Self
+from typing import Self, get_args
 
 from pydantic import BaseModel, Field
 
 from decks.models.build import BUILD_PHASES, Phase
 from decks.models.elements import ImageSource
+from decks.models.exceptions import InvalidSlideCountError, InvalidThemeError
 from decks.models.theme import DEFAULT_THEME, ThemeName
 
 REQUIRED_META = ("audience", "slide_count", "theme")
@@ -176,3 +177,18 @@ class Plan(BaseModel):
         if self.revision == 0:
             return "draft"
         return "interviewing" if self.missing else "review"
+
+    def add_meta(self, key: str, value: str) -> Self:
+        if key == "theme":
+            allowed = list(get_args(ThemeName))
+            if value not in allowed:
+                raise InvalidThemeError(value, allowed)
+            return self.model_copy(update={"theme": value})
+        if key == "slide_count" and not (value.isdecimal() and int(value) > 0):
+            raise InvalidSlideCountError(value)
+        return self.model_copy(update={"meta": {**self.meta, key: value}})
+
+    def remove_meta(self, key: str) -> Self:
+        if key == "theme":
+            return self.model_copy(update={"theme": None})
+        return self.model_copy(update={"meta": {k: v for k, v in self.meta.items() if k != key}})

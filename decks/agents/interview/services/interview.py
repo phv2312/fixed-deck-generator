@@ -1,11 +1,9 @@
-from typing import Self, get_args
+from typing import Self
 
 from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
 from decks.agents.events import EventSink
 from decks.agents.exceptions import (
-    InvalidSlideCountError,
-    InvalidThemeError,
     MetaLengthMismatchError,
     PlanIncompleteError,
     PlanMetaMissingError,
@@ -19,7 +17,6 @@ from decks.models.plan import (
     SlideDraftPatch,
     SlideInput,
 )
-from decks.models.theme import ThemeName
 from decks.repos import PlanRepository
 
 
@@ -46,28 +43,12 @@ class InterviewService:
             raise MetaLengthMismatchError(len(keys), len(values))
         plan = await self._plan.get()
         for key, value in zip(keys, values, strict=True):
-            plan = self._with_meta(plan, key, value)
+            plan = plan.add_meta(key, value)
         return await self._commit(plan)
-
-    def _with_meta(self, plan: Plan, key: str, value: str) -> Plan:
-        if key == "theme":
-            allowed = list(get_args(ThemeName))
-            if value not in allowed:
-                raise InvalidThemeError(value, allowed)
-            return plan.model_copy(update={"theme": value})
-        if key == "slide_count" and not (value.isdecimal() and int(value) > 0):
-            raise InvalidSlideCountError(value)
-        return plan.model_copy(update={"meta": {**plan.meta, key: value}})
 
     async def remove_meta(self, key: str) -> Plan:
         plan = await self._plan.get()
-        if key == "theme":
-            edit = plan.model_copy(update={"theme": None})
-        else:
-            edit = plan.model_copy(
-                update={"meta": {k: v for k, v in plan.meta.items() if k != key}}
-            )
-        return await self._commit(edit)
+        return await self._commit(plan.remove_meta(key))
 
     async def add_slide(
         self,

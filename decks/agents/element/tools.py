@@ -2,7 +2,7 @@ from agents import FunctionToolResult, RunContextWrapper, ToolsToFinalOutputResu
 from pydantic import BaseModel, Field
 
 from decks.agents.element.context import ElementContext
-from decks.agents.services.models import ElementChange
+from decks.agents.services.models import EditSummary
 from decks.agents.tool_errors import tool_error
 from decks.agents.tool_outputs import parse_output
 from decks.models.chart import ChartSpec, ChartType
@@ -31,21 +31,24 @@ async def read_table(ctx: RunContextWrapper[ElementContext]) -> str:
 async def insert_row(ctx: RunContextWrapper[ElementContext], index: int, cells: list[str]) -> str:
     """Insert a row before row `index`. Row 0 is the header. `cells` has one text per column."""
     c = ctx.context
-    return (await c.editor.insert_row(c.slide_id, c.element_id, index, cells)).model_dump_json()
+    change = await c.editor.insert_row(c.slide_id, c.element_id, index, cells)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
 async def delete_row(ctx: RunContextWrapper[ElementContext], index: int) -> str:
     """Delete row `index`. Row 0 is the header. The header cannot be deleted."""
     c = ctx.context
-    return (await c.editor.delete_row(c.slide_id, c.element_id, index)).model_dump_json()
+    change = await c.editor.delete_row(c.slide_id, c.element_id, index)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
 async def update_cell(ctx: RunContextWrapper[ElementContext], row: int, col: int, text: str) -> str:
     """Replace the text of one cell. `row` counts the header as row 0."""
     c = ctx.context
-    return (await c.editor.update_cell(c.slide_id, c.element_id, row, col, text)).model_dump_json()
+    change = await c.editor.update_cell(c.slide_id, c.element_id, row, col, text)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
@@ -56,7 +59,8 @@ async def set_table(ctx: RunContextWrapper[ElementContext], rows: list[list[str]
     clears the highlight, so use insert_row, delete_row or update_cell for a small change.
     """
     c = ctx.context
-    return (await c.editor.set_table(c.slide_id, c.element_id, rows)).model_dump_json()
+    change = await c.editor.set_table(c.slide_id, c.element_id, rows)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
@@ -92,7 +96,8 @@ async def set_chart(
         totals=totals,
     )
     c = ctx.context
-    return (await c.editor.set_chart(c.slide_id, c.element_id, spec)).model_dump_json()
+    change = await c.editor.set_chart(c.slide_id, c.element_id, spec)
+    return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(name_override=SAVE_IMAGE, failure_error_function=tool_error)
@@ -114,7 +119,7 @@ def stop_when_saved(
 ) -> ToolsToFinalOutputResult:
     for result in results:
         if result.tool.name == SET_CHART:
-            saved = parse_output(result.output, ElementChange) is not None
+            saved = parse_output(result.output, EditSummary) is not None
         elif result.tool.name == SAVE_IMAGE:
             image = parse_output(result.output, VisualResult)
             saved = image is not None and image.ok
