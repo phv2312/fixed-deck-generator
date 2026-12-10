@@ -12,10 +12,12 @@ interface InterviewPaneProps {
   /** Send a message to the chat. The interview never talks to the chat feature itself. */
   onSend: (message: string) => void;
   onApproved: () => void;
+  /** Take the user to the chat field, where the deck starts. */
+  onOpenChat: () => void;
 }
 
 /** The right pane before the deck exists: one question, the plan to review, or a first hint. */
-export function InterviewPane({ projectId, busy, onSend, onApproved }: InterviewPaneProps): React.JSX.Element {
+export function InterviewPane({ projectId, busy, onSend, onApproved, onOpenChat }: InterviewPaneProps): React.JSX.Element {
   const plan = usePlan(projectId);
   const approve = useApprovePlan(projectId);
 
@@ -27,7 +29,14 @@ export function InterviewPane({ projectId, busy, onSend, onApproved }: Interview
   }
   if (data.slides.length === 0 && busy) return <WorkingNotice />;
   if (data.slides.length === 0) {
-    return <EmptyState title={INTERVIEW_TEXTS.start.title} hint={INTERVIEW_TEXTS.start.hint} />;
+    return (
+      <EmptyState
+        title={INTERVIEW_TEXTS.start.title}
+        hint={INTERVIEW_TEXTS.start.hint}
+        actionLabel={INTERVIEW_TEXTS.start.action}
+        onAction={onOpenChat}
+      />
+    );
   }
   return (
     <PlanReview

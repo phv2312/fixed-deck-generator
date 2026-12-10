@@ -19,10 +19,12 @@ interface ChatPanelProps {
   turn: ChatTurn;
   /** True when the project cannot be opened. The panel then shows a notice instead of history and composer. */
   unavailable: boolean;
+  /** Each new value puts the focus in the message field. */
+  focusRequest: number;
 }
 
 /** The chat of one project: messages, the running turn, the composer, and the full-value viewer. */
-export function ChatPanel({ projectId, turn, unavailable }: ChatPanelProps): React.JSX.Element {
+export function ChatPanel({ projectId, turn, unavailable, focusRequest }: ChatPanelProps): React.JSX.Element {
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const showAll = (call: ToolCall, field: ToolField): void => setViewing({ title: `${call.name} · ${field.key}`, field });
 
@@ -39,7 +41,7 @@ export function ChatPanel({ projectId, turn, unavailable }: ChatPanelProps): Rea
       ) : (
         <>
           <MessageList projectId={projectId} turn={turn} onShowAll={showAll} />
-          <Composer projectId={projectId} busy={turn.busy} onSend={(message) => void turn.send(message)} />
+          <Composer projectId={projectId} busy={turn.busy} focusRequest={focusRequest} onSend={(message) => void turn.send(message)} />
         </>
       )}
       {viewing && !unavailable ? <FieldViewer title={viewing.title} field={viewing.field} onClose={() => setViewing(null)} /> : null}

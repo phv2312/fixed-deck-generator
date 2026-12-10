@@ -1,6 +1,7 @@
 import Add from "@mui/icons-material/Add";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
 import Typography from "@mui/material/Typography";
 import { Fragment } from "react";
 
@@ -29,23 +30,23 @@ interface ThumbProps {
 function Thumb({ projectId, deck, slide, current, onPick }: ThumbProps): React.JSX.Element {
   const label = EDITOR_TEXTS.slideLabel(slide.index + 1, slide.title);
   return (
-    <Box
-      component="button"
-      type="button"
+    <ButtonBase
       onClick={onPick}
       aria-label={label}
       aria-current={current ? "true" : undefined}
-      sx={{ display: "flex", alignItems: "flex-start", gap: 1, p: 0, flex: "none", cursor: "pointer",
-        bgcolor: "transparent", border: 0, width: { xs: "10rem", md: "100%" },
-        "&:hover > div": { borderColor: "primary.light" } }}
+      sx={{ display: "flex", alignItems: "flex-start", gap: 1, p: 0.5, flex: "none", borderRadius: 1,
+        width: { xs: "10rem", md: "100%" }, "&:hover > div": { borderColor: "primary.light" } }}
     >
-      <Typography variant="caption" color="text.secondary" component="span" sx={{ minWidth: 16 }}>
+      {/* The current slide has a bold number and a ring, so it does not depend on color alone. */}
+      <Typography variant="caption" component="span"
+        sx={{ minWidth: (t) => t.spacing(2), color: current ? "primary.main" : "text.secondary", fontWeight: current ? 700 : 400 }}>
         {slide.index + 1}
       </Typography>
-      <Box sx={{ flex: 1, borderStyle: "solid", borderWidth: current ? 2 : 1, borderColor: current ? "primary.main" : "divider", bgcolor: "background.paper" }}>
+      <Box sx={(t) => ({ flex: 1, border: 1, borderColor: current ? "primary.main" : "divider", bgcolor: "background.paper",
+        outline: current ? `${t.spacing(0.25)} solid ${t.palette.primary.main}` : "none", outlineOffset: t.spacing(0.25) })}>
         <ScaledFrame src={slideUrl(projectId, deck, slide)} title={label} width={deck.width} height={deck.height} lazy />
       </Box>
-    </Box>
+    </ButtonBase>
   );
 }
 

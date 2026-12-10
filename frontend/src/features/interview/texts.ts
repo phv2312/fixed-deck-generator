@@ -7,7 +7,11 @@ export const INTERVIEW_TEXTS = {
     send: "Send answer",
   },
   working: { title: "The assistant is working", hint: "The next question or the plan shows here when it is ready." },
-  start: { title: "Tell the assistant about your deck", hint: "Describe the topic and the audience in the chat. The assistant asks what it still needs." },
+  start: {
+    title: "Tell the assistant about your deck",
+    hint: "Describe the topic and the audience in the chat. The assistant asks what it still needs.",
+    action: "Write in the chat",
+  },
   plan: {
     heading: "Review the plan",
     summary: (count: number): string => (count === 1 ? "1 slide planned." : `${count} slides planned.`),

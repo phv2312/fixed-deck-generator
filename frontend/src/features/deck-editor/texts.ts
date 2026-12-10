@@ -19,7 +19,6 @@ export const EDITOR_TEXTS = {
   slideCount: (n: number, total: number): string => `Slide ${n} of ${total}`,
   stageLabel: "Slide editor",
   textEditor: "Text of the element",
-  locked: "The assistant is working on this deck. Editing is paused until it is done.",
   stageHint: "Click an element to edit it. Double-click text to change the words.",
   elementLabel: (type: string, id: string): string => `${type} ${id}`,
   types: {
@@ -27,7 +26,7 @@ export const EDITOR_TEXTS = {
     polygon: "Polygon", line: "Line", group: "Group",
   } as Readonly<Record<string, string>>,
   bar: {
-    askAi: "Ask AI", saving: "Saving", saved: "Saved",
+    askAi: "Ask AI", saving: "Saving", saved: "Saved", paused: "Editing paused while the assistant works",
     kinds: { text: "Text", image: "Image", table: "Table", shape: "Shape", chart: "Chart" },
   },
   toolbar: {

@@ -8,8 +8,13 @@ interface ToolCounts {
 /** User-facing text of the chat feature. Each string lives here. */
 export const CHAT_TEXTS = {
   panelLabel: "Chat",
-  empty: { title: "Start the conversation", hint: "Describe the deck you want. The assistant asks what it needs." },
-  composer: { label: "Message", send: "Send message", hint: "Enter sends. Shift and Enter add a line." },
+  composer: {
+    label: "Message",
+    placeholder: "Describe the deck you want, or ask for a change",
+    send: "Send message",
+    hint: "Enter sends. Shift and Enter add a line.",
+  },
+  questionOpen: "Asked a question. Answer it in the question panel.",
   pictures: {
     attach: "Attach pictures",
     uploading: "Uploading the picture",

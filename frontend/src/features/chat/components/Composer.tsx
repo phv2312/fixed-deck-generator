@@ -15,12 +15,15 @@ import { CHAT_TEXTS } from "@/features/chat/texts";
 import type { Upload } from "@/features/chat/types";
 import { useMentionMenu, type Draft } from "@/features/chat/useMentionMenu";
 import { errorText } from "@/shared/api";
+import { useFocusRequest } from "@/shared/hooks";
 
 interface ComposerProps {
   projectId: string;
   /** True while a turn runs. Sending and uploading stop; the field stays open for a draft. */
   busy: boolean;
   onSend: (message: string) => void;
+  /** Each new value moves the focus to the field and scrolls it into view. Zero asks for nothing. */
+  focusRequest: number;
 }
 
 const MAX_ROWS = 5;
@@ -49,9 +52,10 @@ function AttachButton({ disabled, onFiles }: { disabled: boolean; onFiles: (file
 }
 
 /** The message field. Pictures come in by the attach button or by a drop, and `@` mentions one. */
-export function Composer({ projectId, busy, onSend }: ComposerProps): React.JSX.Element {
+export function Composer({ projectId, busy, onSend, focusRequest }: ComposerProps): React.JSX.Element {
   const [draft, setDraft] = useState<Draft>({ text: "", caret: 0 });
   const field = useRef<HTMLTextAreaElement>(null);
+  useFocusRequest(field, focusRequest);
   const uploads = useUploads(projectId).data ?? [];
   const add = (upload: Upload): void =>
     setDraft(({ text }) => {
@@ -98,6 +102,7 @@ export function Composer({ projectId, busy, onSend }: ComposerProps): React.JSX.
         <TextField
           inputRef={field}
           label={CHAT_TEXTS.composer.label}
+          placeholder={CHAT_TEXTS.composer.placeholder}
           helperText={attach.isPending ? CHAT_TEXTS.pictures.uploading : CHAT_TEXTS.composer.hint}
           value={draft.text}
           onChange={(event) => setDraft({ text: event.target.value, caret: event.target.selectionStart ?? event.target.value.length })}
