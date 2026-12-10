@@ -30,4 +30,8 @@ export const INTERVIEW_TEXTS = {
     kindUnknown: "Kind not chosen",
     waiting: "The assistant is working. You can answer when it is done.",
   },
+  build: {
+    label: "Slides of the deck",
+    status: { built: "Built", waiting: "Waiting" },
+  },
 } as const;
