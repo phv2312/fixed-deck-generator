@@ -69,7 +69,7 @@ export function SlideList({ projectId, deck, current, onPick, onAdd, disabled }:
     if (index === current) onPick(Math.min(current, deck.slides.length - 2));
   };
   return (
-    <nav aria-label={EDITOR_TEXTS.slides} className="flex min-w-0 flex-col gap-2 md:w-48 md:flex-none md:max-h-[80vh]">
+    <nav aria-label={EDITOR_TEXTS.slides} className="flex min-w-0 flex-col gap-2 md:w-48 md:flex-none md:max-h-[80vh] lg:max-h-none">
       <div className="flex gap-2 overflow-auto md:min-h-0 md:flex-col md:pr-1">
         {deck.slides.map((slide) => (
           <Fragment key={slide.id}>

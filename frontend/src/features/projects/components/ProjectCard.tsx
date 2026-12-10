@@ -16,9 +16,20 @@ interface ProjectCardProps {
   onDelete: (project: Project) => void;
 }
 
+/**
+ * On a screen with hover, the delete button shows on hover and on keyboard focus only, so it does not
+ * sit on every thumbnail. A touch screen always shows it.
+ */
+const DELETE_REVEAL = {
+  "@media (hover: hover)": {
+    "& .card-delete": { opacity: 0 },
+    "&:hover .card-delete, & .card-delete.Mui-focusVisible": { opacity: 1 },
+  },
+} as const;
+
 export function ProjectCard({ project, onDelete }: ProjectCardProps): React.JSX.Element {
   return (
-    <Card component="li" className="relative flex flex-col">
+    <Card component="li" className="relative flex flex-col" sx={DELETE_REVEAL}>
       <CardActionArea component={Link} to={`/projects/${project.id}`}>
         <SlideThumbnail name={projectTitle(project)} url={project.thumbnail_url} />
         <div className="flex flex-col gap-2 p-4">
@@ -34,6 +45,7 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps): React.JSX.
         </div>
       </CardActionArea>
       <IconButton
+        className="card-delete"
         aria-label={PROJECT_TEXTS.delete.action(projectTitle(project))}
         onClick={() => onDelete(project)}
         sx={{ position: "absolute", top: 1, right: 1, bgcolor: "background.paper", "&:hover": { bgcolor: "background.paper", color: "error.main" } }}

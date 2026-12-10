@@ -29,6 +29,11 @@ const TOUCH_TARGET = 44;
 
 export const theme = createTheme({
   spacing: 8,
+  /**
+   * Follow the reduced-motion setting of the system. Spinners then stop as an open ring, progress
+   * bars stop as a still bar, and transitions end at once. Both still read as "in progress".
+   */
+  motion: { reducedMotion: "system" },
   shape: { borderRadius: 8 },
   palette: {
     mode: "light",
@@ -65,17 +70,6 @@ export const theme = createTheme({
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: { root: { minHeight: TOUCH_TARGET } },
-    },
-    /** With reduced motion a spinner stops and stays an open ring, which still reads as "in progress". */
-    MuiCircularProgress: {
-      styleOverrides: {
-        root: {
-          "@media (prefers-reduced-motion: reduce)": {
-            animation: "none",
-            "& .MuiCircularProgress-circle": { animation: "none", strokeDasharray: "60, 200", strokeDashoffset: 0 },
-          },
-        },
-      },
     },
     MuiIconButton: { styleOverrides: { root: { minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET } } },
     MuiToggleButton: { styleOverrides: { root: { minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET } } },
