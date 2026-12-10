@@ -102,6 +102,44 @@ class ReportService:
         self._formatter = formatter or Formatter()
 ```
 
+### A helper that nobody replaces
+
+A class can also create a helper in its constructor, without a parameter, when all these conditions are true:
+
+- The helper has no state, no settings, no network, and no file access.
+- It holds no resource that must be closed.
+- No caller and no test replaces it.
+
+```python
+class DeckEditor:
+    def __init__(self, repos: Repos) -> None:
+        self._repos = repos
+        self._checker = DeckChecker()
+```
+
+When a test must replace the helper, use the keyword-only parameter of the previous form.
+
+## Least privilege
+
+Give a class only what it uses.
+
+- Take the repositories that the class reads or writes, not the bundle of all repositories. A class that needs the plan and the deck takes `plan: PlanRepository` and `deck: DeckRepository`.
+- Take a value, not the object that holds it. A class that needs the phase takes a `Phase`, and the caller reads it.
+- Take a client or a service only when the class calls it.
+- Do not give a class the run context or the Container. The `from_context` class method of a service is the one place that reads a wide object. It gives the constructor only what the class needs.
+- A method that needs one more repository takes it as a parameter. Do not widen the constructor for one method.
+
+```python
+class DeckEditor:
+    def __init__(self, plan: PlanRepository, deck: DeckRepository) -> None:
+        self._plan = plan
+        self._deck = deck
+
+    @classmethod
+    def from_context(cls, ctx: ProjectContext) -> Self:
+        return cls(ctx.repos.plan, ctx.repos.deck)
+```
+
 ## Use at the edge
 
 - Build the Container only at an entry point or in a test fixture.

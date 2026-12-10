@@ -88,14 +88,12 @@ class ElementChange(BaseModel):
     issues: list[LayoutIssue]
 
 
-class TextFitResult(BaseModel):
-    """Result of a text edit, with the font fit outcome."""
+class TextFitResult(ElementChange):
+    """Result of a text edit: the change and the font fit outcome."""
 
-    element: ElementView
     overflow: bool
     font_size: float
     suggested_font_size: float | None
-    issues: list[LayoutIssue]
 
 
 @dataclass(frozen=True)

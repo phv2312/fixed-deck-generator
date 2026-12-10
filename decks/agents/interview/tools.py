@@ -1,10 +1,16 @@
 from agents import RunContextWrapper, function_tool
 
 from decks.agents.context import ProjectContext
-from decks.agents.interview.models import PlanMetaView, PlanView, SlideRef
+from decks.agents.interview.services.advisor import PlanAdvisor
+from decks.agents.interview.services.interview import InterviewService
 from decks.agents.models import Question, QuestionEvent
 from decks.agents.tool_errors import tool_error
-from decks.models.plan import ContentBlock, SlideDraftPatch, SlideInput
+from decks.models.plan import ContentBlock, Plan, SlideDraftPatch, SlideInput
+
+
+async def _view(ctx: RunContextWrapper[ProjectContext], plan: Plan) -> str:
+    phase = plan.phase(await ctx.context.repos.project.phase())
+    return PlanAdvisor.from_context(ctx.context).view(plan, phase).model_dump_json()
 
 
 # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
@@ -33,21 +39,15 @@ async def set_meta(
 
     The key `theme` accepts green or orange. Set every known fact in one call.
     """
-    service = ctx.context.interview
-    plan = await service.set_metas(keys, values)
-    return PlanMetaView.of(
-        plan, await ctx.context.phase(), service.next_action(plan)
-    ).model_dump_json()
+    service = InterviewService.from_context(ctx.context)
+    return await _view(ctx, await service.set_metas(keys, values))
 
 
 @function_tool(failure_error_function=tool_error)
 async def remove_meta(ctx: RunContextWrapper[ProjectContext], key: str) -> str:
     """Remove one plan fact."""
-    service = ctx.context.interview
-    plan = await service.remove_meta(key)
-    return PlanMetaView.of(
-        plan, await ctx.context.phase(), service.next_action(plan)
-    ).model_dump_json()
+    service = InterviewService.from_context(ctx.context)
+    return await _view(ctx, await service.remove_meta(key))
 
 
 @function_tool(failure_error_function=tool_error)
@@ -60,18 +60,11 @@ async def add_plan_slide(
     after_id: str | None = None,
 ) -> str:
     """Add one slide after `after_id`, or at the end. Prefer add_plan_slides for a draft."""
-    service = ctx.context.interview
-    change = await service.add_slide(
+    service = InterviewService.from_context(ctx.context)
+    _, plan = await service.add_slide(
         after_id=after_id, purpose=purpose, title=title, kind=kind, content=content
     )
-    plan = change.plan
-    return SlideRef.of(
-        plan,
-        change.draft,
-        await ctx.context.phase(),
-        service.variety(plan),
-        service.next_action(plan),
-    ).model_dump_json()
+    return await _view(ctx, plan)
 
 
 @function_tool(failure_error_function=tool_error)
@@ -82,9 +75,8 @@ async def add_plan_slides(
 
     Set content.image first for a slide that needs a picture.
     """
-    service = ctx.context.interview
-    plan = await service.add_slides(slides, after_id=after_id)
-    return PlanView.of(plan, service.variety(plan), service.next_action(plan)).model_dump_json()
+    service = InterviewService.from_context(ctx.context)
+    return await _view(ctx, await service.add_slides(slides, after_id=after_id))
 
 
 @function_tool(failure_error_function=tool_error)
@@ -92,24 +84,16 @@ async def update_plan_slide(
     ctx: RunContextWrapper[ProjectContext], slide_id: str, patch: SlideDraftPatch
 ) -> str:
     """Change fields of a plan slide. Fields left empty stay as they are."""
-    service = ctx.context.interview
-    change = await service.update_slide(slide_id, patch)
-    plan = change.plan
-    return SlideRef.of(
-        plan,
-        change.draft,
-        await ctx.context.phase(),
-        service.variety(plan),
-        service.next_action(plan),
-    ).model_dump_json()
+    service = InterviewService.from_context(ctx.context)
+    _, plan = await service.update_slide(slide_id, patch)
+    return await _view(ctx, plan)
 
 
 @function_tool(failure_error_function=tool_error)
 async def remove_plan_slide(ctx: RunContextWrapper[ProjectContext], slide_id: str) -> str:
     """Remove a slide from the plan."""
-    service = ctx.context.interview
-    plan = await service.remove_slide(slide_id)
-    return PlanView.of(plan, service.variety(plan), service.next_action(plan)).model_dump_json()
+    service = InterviewService.from_context(ctx.context)
+    return await _view(ctx, await service.remove_slide(slide_id))
 
 
 @function_tool(failure_error_function=tool_error)
@@ -117,15 +101,16 @@ async def move_plan_slide(
     ctx: RunContextWrapper[ProjectContext], slide_id: str, after_id: str | None = None
 ) -> str:
     """Move a slide after `after_id`, or to the start when `after_id` is empty."""
-    service = ctx.context.interview
-    plan = await service.move_slide(slide_id, after_id)
-    return PlanView.of(plan, service.variety(plan), service.next_action(plan)).model_dump_json()
+    service = InterviewService.from_context(ctx.context)
+    return await _view(ctx, await service.move_slide(slide_id, after_id))
 
 
 @function_tool(failure_error_function=tool_error)
 async def final_check(ctx: RunContextWrapper[ProjectContext]) -> str:
     """Check the whole plan. It lists issues with the slide to change and the fix."""
-    return (await ctx.context.interview.final_check()).model_dump_json()
+    advisor = PlanAdvisor.from_context(ctx.context)
+    plan = await ctx.context.repos.plan.get()
+    return advisor.final_check(plan, ctx.context.count_plan_check()).model_dump_json()
 
 
 INTERVIEW_TOOLS = [

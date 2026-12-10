@@ -1,4 +1,7 @@
+from typing import Self
+
 from decks.agents.catalog import SlideCatalog
+from decks.agents.context import ProjectContext
 from decks.agents.models import VarietyViolation
 from decks.models.plan import Plan
 
@@ -14,6 +17,10 @@ class VarietyPolicy:
     def __init__(self, catalog: SlideCatalog, *, visuals_available: bool = True) -> None:
         self._catalog = catalog
         self._visuals_available = visuals_available
+
+    @classmethod
+    def from_context(cls, ctx: ProjectContext) -> Self:
+        return cls(ctx.catalog, visuals_available=ctx.visuals.available)
 
     def violations(self, plan: Plan, *, complete: bool) -> list[VarietyViolation]:
         found = [

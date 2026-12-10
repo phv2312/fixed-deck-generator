@@ -96,6 +96,18 @@ source_modules = [
 forbidden_modules = ["agents"]
 
 [[tool.importlinter.contracts]]
+name = "The run context is a leaf of the agent layer"
+type = "forbidden"
+source_modules = ["decks.agents.context"]
+forbidden_modules = [
+    "decks.agents.services",
+    "decks.agents.deck",
+    "decks.agents.interview",
+    "decks.agents.element",
+    "decks.agents.visual",
+]
+
+[[tool.importlinter.contracts]]
 name = "Models do not import the builders"
 type = "forbidden"
 source_modules = ["decks.models"]

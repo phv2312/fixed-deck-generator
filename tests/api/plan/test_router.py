@@ -17,12 +17,10 @@ async def create(client: AsyncClient) -> str:
     return (await client.post("/api/v1/projects", json={"name": "Demo"})).json()["id"]
 
 
-async def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase) -> None:
+async def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase = "draft") -> None:
     repos = await app.state.container.repositories.for_project(project_id)
     await repos.plan.save(plan)
-    await repos.project.save_state(
-        (await repos.project.load_state()).model_copy(update={"phase": phase})
-    )
+    await repos.project.set_phase(phase)
 
 
 def complete_plan() -> Plan:
@@ -52,7 +50,7 @@ async def test_plan_of_a_new_project_is_empty(client: AsyncClient) -> None:
 
 async def test_plan_has_meta_and_slides_with_key_info(client: AsyncClient, app: FastAPI) -> None:
     project = await create(client)
-    await save_plan(app, project, complete_plan(), "review")
+    await save_plan(app, project, complete_plan())
     body = (await client.get(f"/api/v1/projects/{project}/plan")).json()
     assert (body["phase"], body["revision"], body["approved"]) == ("review", 3, False)
     assert body["meta"] == {"audience": "Sales", "slide_count": "2"}
@@ -91,7 +89,7 @@ async def test_plan_shows_the_pending_question(
 
 async def test_approve_moves_the_project_to_approved(client: AsyncClient, app: FastAPI) -> None:
     project = await create(client)
-    await save_plan(app, project, complete_plan(), "review")
+    await save_plan(app, project, complete_plan())
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
     assert response.status_code == 200
     body = response.json()
@@ -102,7 +100,7 @@ async def test_approve_moves_the_project_to_approved(client: AsyncClient, app: F
 async def test_approve_without_a_plan_is_409(client: AsyncClient) -> None:
     project = await create(client)
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
-    assert (response.status_code, response.json()["code"]) == (409, "PlanMissingError")
+    assert (response.status_code, response.json()["code"]) == (409, "PlanIncompleteError")
 
 
 async def test_approve_an_incomplete_plan_is_409(client: AsyncClient, app: FastAPI) -> None:
@@ -110,8 +108,7 @@ async def test_approve_an_incomplete_plan_is_409(client: AsyncClient, app: FastA
     await save_plan(
         app,
         project,
-        Plan(meta={"audience": "Sales", "slide_count": "2"}, theme="green"),
-        "interviewing",
+        Plan(revision=1, meta={"audience": "Sales", "slide_count": "2"}, theme="green"),
     )
     response = await client.post(f"/api/v1/projects/{project}/plan/approve")
     assert (response.status_code, response.json()["code"]) == (409, "PlanIncompleteError")

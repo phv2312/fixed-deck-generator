@@ -6,13 +6,11 @@ from uuid import uuid4
 from pydantic import TypeAdapter, ValidationError
 
 from decks.agents.catalog import SlideCatalog
+from decks.agents.context import ProjectContext
 from decks.agents.element.services import ElementAiEditor
-from decks.agents.events import EventSink
-from decks.agents.interview.services.interview import InterviewService
+from decks.agents.exceptions import DeckNotReadyError
 from decks.agents.interview.services.variety import VarietyPolicy
-from decks.agents.services.checker import DeckChecker
 from decks.agents.services.deck_editor import DeckEditor
-from decks.agents.services.revisions import DeckRevisions
 from decks.agents.services.slide_ops import NewSlide, OpsResult, SlideOps
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
@@ -34,7 +32,7 @@ from decks.api.deck.models import (
 )
 from decks.api.pages import EMBEDDED_PAGE
 from decks.builders.templates import TemplateLibrary
-from decks.models.elements import Element, Image, ImageSource, Table
+from decks.models.elements import Element, Image, Table
 from decks.models.slides import Deck, Slide, ZMove
 from decks.render.htmldoc.services import HtmlRenderer
 from decks.repos import ProjectRepositories, Repos
@@ -183,10 +181,13 @@ class DeckService:
     async def _slide_ops(self, repos: Repos, base_revision: int | None) -> SlideOps:
         if base_revision is not None:
             await self._current(repos, base_revision)
-        visuals = VisualService(repos.assets)
-        variety = VarietyPolicy(self._catalog, visuals_available=visuals.available)
-        interview = InterviewService(repos, EventSink(), self._catalog, variety=variety)
-        return SlideOps(repos, interview, DeckRevisions(repos.deck, repos.project), self._templates)
+        phase = (await repos.plan.get()).phase(await repos.project.phase())
+        if phase != "generated":
+            raise DeckNotReadyError(phase)
+        context = ProjectContext.create(repos, slide_catalog=self._catalog)
+        return SlideOps(
+            repos.plan, repos.deck, VarietyPolicy.from_context(context), self._templates
+        )
 
     async def _edit(
         self,
@@ -207,9 +208,7 @@ class DeckService:
     ) -> EditResult:
         deck = await self._current(repos, base_revision)
         updated, element_id = change(self._slide(repos, deck, index))
-        revision = await DeckRevisions(repos.deck, repos.project).commit(
-            deck.with_slide(index, updated), edited=updated.id
-        )
+        revision = await repos.deck.commit(deck.with_slide(index, updated))
         return await self._result(repos, revision, updated, element_id)
 
     async def _ai_edit(
@@ -223,13 +222,13 @@ class DeckService:
         deck = await self._current(repos, base_revision)
         slide = self._slide(repos, deck, index)
         self._require(slide, index, element_id)
-        revisions = DeckRevisions(repos.deck, repos.project)
-        snapshot = await revisions.snapshot(deck)
         try:
-            await self._element_ai.edit(repos, slide.id, element_id, instruction)
+            await self._element_ai.edit(
+                repos.plan, repos.deck, repos.assets, slide.id, element_id, instruction
+            )
             return await self._finish_ai_edit(repos, index, element_id)
         except BaseException:
-            await revisions.restore(snapshot)
+            await repos.deck.save(deck)
             await self._prune_pictures(repos, deck)
             raise
 
@@ -244,13 +243,8 @@ class DeckService:
         return await self._result(repos, deck.revision, deck.slides[index], element_id)
 
     async def _prune_pictures(self, repos: Repos, deck: Deck) -> None:
-        plan = await repos.plan.load()
-        planned = {
-            s.id
-            for d in (plan.slides if plan else [])
-            if d.content.image and (s := ImageSource.of_path(d.content.image))
-        }
-        await VisualService(repos.assets).prune(deck.visual_ids | planned)
+        plan = await repos.plan.get()
+        await VisualService(repos.assets).prune(deck.visual_ids | plan.image_ids)
 
     async def _result(
         self,
@@ -262,7 +256,7 @@ class DeckService:
         return EditResult(
             revision=revision,
             element=self._element(slide, element_id),
-            issues=await DeckEditor(repos, DeckChecker()).check_slide(slide),
+            issues=await DeckEditor(repos.plan, repos.deck).check_slide(slide),
         )
 
     async def _current(self, repos: Repos, base_revision: int | None) -> Deck:
@@ -278,11 +272,11 @@ class DeckService:
 
     async def _info(self, repos: Repos) -> DeckInfo:
         deck = await repos.deck.get()
-        plan = await repos.plan.load()
+        plan = await repos.plan.get()
         digest = SlideDigest(deck)
         slides = []
         for index, slide in enumerate(deck.slides):
-            draft = plan.slide(slide.id) if plan else None
+            draft = plan.slide(slide.id)
             title = draft.title if draft else None
             slides.append(SlideInfo.of(index, slide, title, digest.of(slide)))
         return DeckInfo(

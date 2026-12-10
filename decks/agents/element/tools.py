@@ -1,7 +1,7 @@
 from agents import FunctionToolResult, RunContextWrapper, ToolsToFinalOutputResult, function_tool
 from pydantic import BaseModel, Field
 
-from decks.agents.context import ElementContext
+from decks.agents.element.context import ElementContext
 from decks.agents.services.models import ElementChange
 from decks.agents.tool_errors import tool_error
 from decks.agents.tool_outputs import parse_output
@@ -99,7 +99,7 @@ async def set_chart(
 async def save_image(ctx: RunContextWrapper[ElementContext], svg: str, alt: str) -> str:
     """Check and save the new SVG. It returns issues to fix, or saves it as the new picture."""
     c = ctx.context
-    manifest = await c.repos.assets.manifest(c.parent_visual or "")
+    manifest = await c.assets.manifest(c.parent_visual or "")
     kind: VisualKind = manifest.kind if manifest is not None else "diagram"
     result = await c.visuals.save(kind, alt, svg, c.theme, parent=c.parent_visual)
     if result.ok and result.id and result.path:

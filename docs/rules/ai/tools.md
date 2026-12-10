@@ -7,7 +7,7 @@ The examples omit imports.
 ## A tool is an entry point
 
 - A tool is a framework callback. It is exempt from [oop.md](../python/oop.md), like a CLI command.
-- Keep a tool thin. Read the collaborators from `ctx.context` and call one service method. Put the logic in the service. See [context.md](./context.md).
+- Keep a tool thin. Build the service with `Service.from_context(ctx.context)` and call one service method. Put the logic in the service. See [context.md](./context.md).
 - A tool that changes state tells the client through the event sink, when the client must know. See [streaming.md](./streaming.md).
 
 ```python
@@ -66,11 +66,15 @@ def tool_error(ctx: RunContextWrapper[Any], error: Exception) -> str:
 
 ## Budgets
 
-A tool can be expensive, for example when it calls another model or an external service. You can then limit its use. Keep the budget in the stored state. Return the remaining budget in the result. Raise a feature error when the budget is empty.
+A tool can be expensive, for example when it calls another model or an external service. You can then limit its use. Return the remaining budget in the result. Raise a feature error when the budget is empty.
+
+- A budget for one run is a field of the context. The tool calls a method of the context that counts the use and raises. See "State of one run" in [context.md](./context.md).
+- A budget for all runs of one project is stored state. Keep it in a repository.
+- A call that fails still counts, because the model call has a cost.
 
 ## Checklist
 
-- [ ] Does each tool call one service method?
+- [ ] Does each tool build its service with `from_context` and call one method?
 - [ ] Does each tool set `failure_error_function` to the shared function?
 - [ ] Does each tool return small JSON text, not a model object?
 - [ ] Does the model get the message of each error that its input caused?

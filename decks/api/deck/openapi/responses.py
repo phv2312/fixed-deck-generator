@@ -6,7 +6,6 @@ from decks.agents.exceptions import (
     ElementEditFailedError,
     ElementNotEditableError,
     LastSlideError,
-    SlideNotFoundError,
     TurnInProgressError,
 )
 from decks.api.deck.exceptions import (
@@ -18,7 +17,7 @@ from decks.api.deck.exceptions import (
 from decks.api.deck.openapi.examples import DeckExamples
 from decks.api.openapi import ErrorResponse, ExampleResponse, Responses
 from decks.builders.exceptions import TemplateNotFoundError
-from decks.repos.exceptions import DeckMissingError, ProjectNotFoundError
+from decks.repos.exceptions import DeckMissingError, ProjectNotFoundError, SlideNotFoundError
 
 NOT_FOUND = ErrorResponse(
     ProjectNotFoundError, DeckMissingError, SlideIndexNotFoundError, ElementIdNotFoundError

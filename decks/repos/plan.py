@@ -1,0 +1,74 @@
+from decks.models.plan import ContentBlock, Plan, SlideDraft, SlideDraftPatch, SlideInput
+from decks.repos.base import ModelRepository
+from decks.repos.exceptions import SlideNotFoundError
+from decks.storages.interface import FileStorage
+
+
+class PlanRepository:
+    """The plan of one project. Each change counts one revision of the plan.
+
+    It checks only that a slide exists. The caller checks the kind and the meta facts.
+    """
+
+    def __init__(self, storage: FileStorage, key: str) -> None:
+        self._plans = ModelRepository(Plan, storage, key)
+
+    async def get(self) -> Plan:
+        return (await self._plans.load()) or Plan()
+
+    async def save(self, plan: Plan) -> None:
+        await self._plans.save(plan)
+
+    async def commit(self, plan: Plan) -> Plan:
+        saved = plan.model_copy(update={"revision": plan.revision + 1})
+        await self.save(saved)
+        return saved
+
+    async def add_slide(
+        self,
+        *,
+        after_id: str | None,
+        purpose: str,
+        title: str,
+        kind: str | None,
+        content: ContentBlock,
+    ) -> tuple[SlideDraft, Plan]:
+        plan = await self.get()
+        self._require_after(plan, after_id)
+        draft = SlideDraft(
+            id=plan.next_slide_id, kind=kind, purpose=purpose, title=title, content=content
+        )
+        return draft, await self.commit(plan.with_slides_inserted([draft], after_id))
+
+    async def add_slides(self, slides: list[SlideInput], *, after_id: str | None) -> Plan:
+        plan = await self.get()
+        self._require_after(plan, after_id)
+        return await self.commit(plan.with_slides_inserted(plan.drafts_from(slides), after_id))
+
+    async def update_slide(self, slide_id: str, patch: SlideDraftPatch) -> tuple[SlideDraft, Plan]:
+        plan = await self.get()
+        changed = self._slide(plan, slide_id).patched(patch)
+        return changed, await self.commit(plan.with_slide_replaced(changed))
+
+    async def remove_slide(self, slide_id: str) -> Plan:
+        plan = await self.get()
+        self._slide(plan, slide_id)
+        return await self.commit(plan.without_slide(slide_id))
+
+    async def move_slide(self, slide_id: str, after_id: str | None) -> Plan:
+        plan = await self.get()
+        self._slide(plan, slide_id)
+        self._require_after(plan, after_id)
+        if after_id == slide_id:  # the slide cannot go after itself
+            raise SlideNotFoundError(after_id)
+        return await self.commit(plan.with_slide_moved(slide_id, after_id))
+
+    def _slide(self, plan: Plan, slide_id: str) -> SlideDraft:
+        draft = plan.slide(slide_id)
+        if draft is None:
+            raise SlideNotFoundError(slide_id)
+        return draft
+
+    def _require_after(self, plan: Plan, after_id: str | None) -> None:
+        if after_id is not None:
+            self._slide(plan, after_id)

@@ -78,6 +78,8 @@ If the turn fails, the client gets an error event, and then `Done`.
 | `generating` | The generation runs. | Deck | Success: `generated`. Failure: the phase before. |
 | `generated` | The deck is ready. | Deck | The deck agent repairs or edits it. |
 
+The phase is not one field that each step writes. Until the build starts, the caller derives it with `Plan.phase(stored)`, where `stored` comes from `ProjectRepository.phase()`: `draft` before the first edit, then `interviewing` or `review` by what is missing, and `approved` when the plan is approved. Only the build writes a phase, `generating` or `generated`, to `state.json`. A plan edit does not touch the state, so the plan has no dependency on it.
+
 The user approves with a button of the client, not with a chat message. The API call is `POST …/plan/approve`.
 
 After the approval, the chat can change only the picture of a plan slide. The deck agent has no other plan tool. In `generated`, the user can still add a slide from a template or remove a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved.
@@ -104,7 +106,7 @@ One folder holds one project.
 | File | Content |
 |---|---|
 | `project.json` | Name and creation time. |
-| `state.json` | Phase, and how each slide of the deck was built. |
+| `state.json` | The phase of a build (`generating`, `generated`). |
 | `plan.json` | The plan. |
 | `deck.json` | The built deck and its revision, a number that grows with each change. |
 | `chat.json` | The full chat history. A turn loads only the newest part. |
@@ -114,7 +116,7 @@ One folder holds one project.
 
 A user uploads a picture and mentions it in a message, for example `@u1`. The instructions of the interview agent and the deck agent list each upload: its id, path, size, and description. The agent cannot see the picture itself.
 
-Both agents have the tool `set_slide_image`. It changes the picture of one plan slide and keeps the other content. It keeps the phase and the approval.
+Both agents have the tool `set_slide_image`. It changes the picture of one plan slide and keeps the other content. A plan edit never changes the approval or the phase of a built deck: `PlanRepository` only counts the revision of the plan, and no caller passes a flag.
 
 ```mermaid
 sequenceDiagram
@@ -125,11 +127,11 @@ sequenceDiagram
     U->>D: Use @u1 on the title slide
     D->>P: set_slide_image
     D->>G: generate_deck
-    G->>G: build only the changed slide
+    G->>G: build every slide
     D-->>U: what changed
 ```
 
-A rebuild replaces the manual edits of that slide. The instructions mark such a slide, and the agent must ask the user first. Only the prompt enforces this.
+A rebuild replaces all slides and so all manual edits. The agent must ask the user first. Only the prompt enforces this.
 
 The description of a picture comes from a model that read an untrusted file. Thus it is one short line, and the prompt says that it is data.
 
@@ -151,8 +153,8 @@ This is not a chat turn. It has no chat history and no phase.
 | Set the model only in the run settings (`RunConfig`), not in an agent. | An agent that a tool starts then uses the same model. |
 | Lock the project before you call `ProjectRunner`. The runner does not lock. Over HTTP, `lock_project` does it. | Two turns must not write at the same time. |
 | A stream always ends with `Done`. An error is an event. | The client has one way to finish. |
-| Write `deck.json` only through `DeckRevisions`. | Each change gets the next revision number. |
-| `SlideOps` changes the plan, the deck, and the state together. If a step fails, it restores all three. | The three must not disagree. |
+| Change `deck.json` only with `DeckRepository.commit`. | Each change gets the next revision number. |
+| `SlideOps` changes the plan and the deck together. If a step fails, it restores both. | The two must not disagree. |
 
 ## Read more
 

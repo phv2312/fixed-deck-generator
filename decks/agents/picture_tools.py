@@ -1,6 +1,7 @@
 from agents import RunContextWrapper, function_tool
 
 from decks.agents.context import ProjectContext
+from decks.agents.services.slide_pictures import SlidePictures
 from decks.agents.tool_errors import tool_error
 
 
@@ -14,5 +15,5 @@ async def set_slide_image(
     `image` is the path of a picture of this project, such as assets/u1.jpg. Give `kind` only
     when the slide needs another kind to show a picture. It does not rebuild a built deck.
     """
-    draft = await ctx.context.pictures.set(slide_id, image, kind=kind)
+    draft = await SlidePictures.from_context(ctx.context).set(slide_id, image, kind=kind)
     return draft.model_dump_json(include={"id", "kind", "title"})

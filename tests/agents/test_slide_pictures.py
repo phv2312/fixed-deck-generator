@@ -6,18 +6,22 @@ from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks.agents.catalog import SlideCatalog
 from decks.agents.deck.factories import build_deck_agent
+from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.exceptions import (
     KindCannotShowPictureError,
     PictureNotFoundError,
-    SlideNotFoundError,
 )
 from decks.agents.interview.factories import build_interview_agent
+from decks.agents.interview.services.interview import InterviewService
 from decks.agents.interview.services.variety import VarietyPolicy
+from decks.agents.services.slide_pictures import SlidePictures
 from decks.models.elements import Image
 from decks.models.plan import ContentBlock, Plan
 from decks.models.upload import UploadManifest
 from decks.repos import Repos
+from decks.repos.exceptions import SlideNotFoundError
 from tests.agents.conftest import make_context
+from tests.conftest import phase_of
 
 PATH = "assets/u1.jpg"
 
@@ -53,10 +57,11 @@ async def test_set_changes_only_the_picture_and_keeps_the_approval(
     await repos.plan.save(approved_plan)
     ctx = make_context(repos)
 
-    await ctx.pictures.set("p1", PATH, kind="title")
+    await SlidePictures.from_context(ctx).set("p1", PATH, kind="title")
 
-    plan = await ctx.interview.read()
+    plan = await InterviewService.from_context(ctx).read()
     assert plan.approved
+    assert await phase_of(ctx.repos) == "approved"
     assert plan.slides[0].kind == "title"
     assert plan.slides[0].content == ContentBlock(points=["Revenue grew 42%"], image=PATH)
 
@@ -82,17 +87,18 @@ async def test_set_refuses(
     await repos.plan.save(approved_plan)
 
     with pytest.raises(error):
-        await make_context(repos).pictures.set(slide_id, image, kind=kind)
+        await SlidePictures.from_context(make_context(repos)).set(slide_id, image, kind=kind)
 
 
 async def test_deck_agent_puts_a_picture_on_a_built_deck(
     repos: Repos, approved_plan: Plan, uploaded: UploadManifest
 ) -> None:
     await repos.plan.save(approved_plan)
-    await make_context(
-        repos, ScriptedModel([_content("One"), _content("Two")])
-    ).generator.generate()
-    filler = ScriptedModel([_fill("title", PATH)])
+    await DeckGenerator.from_context(
+        make_context(repos, ScriptedModel([_content("One"), _content("Two")]))
+    ).generate(await repos.plan.get())
+    # p1 awaits its asset check first, so p2 asks the model first
+    filler = ScriptedModel([_content("Two"), _fill("title", PATH)])
     agent_model = ScriptedModel(
         [
             [
@@ -117,7 +123,7 @@ async def test_deck_agent_puts_a_picture_on_a_built_deck(
     deck = await repos.deck.get()
     assert [e.src for e in deck.slides[0].flat if isinstance(e, Image)] == [PATH]
     assert deck.visual_ids == set()
-    filler.assert_complete()  # only the changed slide was filled
+    filler.assert_complete()  # every slide was filled
     instructions = agent_model.calls[0].system_instructions or ""
     assert "p1 [content] Slide 1" in instructions
     assert f"@u1 path={PATH} size=1600x900" in instructions
@@ -146,7 +152,7 @@ async def test_a_fill_that_drops_the_picture_is_retried(
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide]}))
     model = ScriptedModel([_fill("title", None), _fill("title", PATH)])
 
-    await make_context(repos, model).generator.generate()
+    await DeckGenerator.from_context(make_context(repos, model)).generate(await repos.plan.get())
 
     deck = await repos.deck.get()
     assert [e.src for e in deck.slides[0].flat if isinstance(e, Image)] == [PATH]

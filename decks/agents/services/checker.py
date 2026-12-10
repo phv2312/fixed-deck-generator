@@ -117,7 +117,7 @@ class DeckChecker:
     def _numbers(self, sid: str, slide: Slide, draft: SlideDraft | None) -> list[LayoutIssue]:
         if draft is None:
             return []
-        known = {self._normal(n) for n in NUMBER.findall(draft.fingerprint)}
+        known = {self._normal(n) for n in NUMBER.findall(draft.as_text)}
         issues = []
         for element in slide.flat:
             if isinstance(element, Table):

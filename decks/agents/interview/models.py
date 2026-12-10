@@ -1,49 +1,15 @@
-from dataclasses import dataclass
-
 from pydantic import BaseModel
 
 from decks.agents.models import VarietyViolation
 from decks.models.build import Phase
-from decks.models.plan import Plan, SlideDraft
-
-
-class SlideRef(BaseModel):
-    """Short reference to a plan slide, returned by the plan-slide tools."""
-
-    id: str
-    kind: str | None
-    title: str
-    plan_revision: int
-    missing: list[str]
-    variety: list[str]
-    phase: Phase
-    next_action: str
-
-    @classmethod
-    def of(
-        cls,
-        plan: Plan,
-        draft: SlideDraft,
-        phase: Phase,
-        variety: list[VarietyViolation],
-        next_action: str,
-    ) -> "SlideRef":
-        return cls(
-            id=draft.id,
-            kind=draft.kind,
-            title=draft.title,
-            plan_revision=plan.revision,
-            missing=plan.missing,
-            variety=[v.line for v in variety],
-            phase=phase,
-            next_action=next_action,
-        )
+from decks.models.plan import Plan
 
 
 class PlanView(BaseModel):
     """Plan summary for the model: one line per meta key and per slide."""
 
     revision: int
+    phase: Phase
     theme: str | None
     meta: list[str]
     slides: list[str]
@@ -53,35 +19,18 @@ class PlanView(BaseModel):
     next_action: str
 
     @classmethod
-    def of(cls, plan: Plan, variety: list[VarietyViolation], next_action: str) -> "PlanView":
+    def of(
+        cls, plan: Plan, phase: Phase, variety: list[VarietyViolation], next_action: str
+    ) -> "PlanView":
         return cls(
             revision=plan.revision,
+            phase=phase,
             theme=plan.theme,
             meta=[f"{k}={v}" for k, v in plan.meta.items()],
             slides=[s.summary for s in plan.slides],
             missing=plan.missing,
             variety=[v.line for v in variety],
             approved=plan.approved,
-            next_action=next_action,
-        )
-
-
-class PlanMetaView(BaseModel):
-    """Meta keys of the plan after a meta change."""
-
-    meta: list[str]
-    theme: str | None
-    missing: list[str]
-    phase: Phase
-    next_action: str
-
-    @classmethod
-    def of(cls, plan: Plan, phase: Phase, next_action: str) -> "PlanMetaView":
-        return cls(
-            meta=[f"{k}={v}" for k, v in plan.meta.items()],
-            theme=plan.theme,
-            missing=plan.missing,
-            phase=phase,
             next_action=next_action,
         )
 
@@ -101,9 +50,3 @@ class PlanCheck(BaseModel):
     issues: list[CheckIssue]
     checks_remaining: int
     next_action: str
-
-
-@dataclass(frozen=True)
-class PlanSlideChange:
-    plan: Plan
-    draft: SlideDraft

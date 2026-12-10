@@ -4,10 +4,10 @@ from agents import ModelBehaviorError, RunContextWrapper
 from pydantic import ValidationError
 from structlog.testing import capture_logs
 
-from decks.agents.exceptions import SlideNotFoundError
 from decks.agents.tool_errors import GENERIC_TOOL_ERROR, tool_error
 from decks.models.chart import ChartSpec
 from decks.models.exceptions import TableRowIndexError
+from decks.repos.exceptions import SlideNotFoundError
 
 CTX: RunContextWrapper[Any] = RunContextWrapper(None)
 

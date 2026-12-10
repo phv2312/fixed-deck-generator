@@ -26,6 +26,30 @@ When only the third condition is false, move the function to the module of the o
 
 When a method takes only `self`, does no I/O, and derives its value from the instance, make it a `@property`.
 
+### Models build and search themselves
+
+Put the logic that only reads or builds model data in the model. A service does the I/O and calls the model.
+
+- Build a derived object with a `@classmethod`: `Deck.from_plan(plan, slides, revision)`.
+- Search and derive inside the model: `deck.index_of(slide_id)`, `plan.image_ids`, `plan.first_title`.
+- Give a changed copy with a `with_` method: `plan.with_slide_moved(slide_id, after_id)`.
+- A model never imports an error of a higher layer. When an item does not exist, the method returns `None`. The caller raises the feature error.
+
+```python
+class Deck(BaseModel):
+    def index_of(self, slide_id: str) -> int | None:
+        return next((i for i, s in enumerate(self.slides) if s.id == slide_id), None)
+```
+
+```python
+class SlideService:
+    async def remove(self, slide_id: str) -> None:
+        deck = await self._decks.get()
+        index = deck.index_of(slide_id)
+        if index is None:
+            raise SlideNotFoundError(slide_id)
+```
+
 ### Dangling modules
 
 When all functions of a module take the same owned class as their first parameter, move each function into that class. Delete the module. Do not keep a re-export shim.

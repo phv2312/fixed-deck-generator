@@ -15,12 +15,6 @@ class PlanError(AgentsError):
 
 
 @dataclass
-class PlanMissingError(PlanError):
-    TEMPLATE = "the project has no plan yet"
-    STATUS_CODE = HTTPStatus.CONFLICT
-
-
-@dataclass
 class PlanIncompleteError(PlanError):
     TEMPLATE = "the plan is incomplete, missing: {missing}"
     STATUS_CODE = HTTPStatus.CONFLICT
@@ -30,13 +24,6 @@ class PlanIncompleteError(PlanError):
 @dataclass
 class PlanNotApprovedError(PlanError):
     TEMPLATE = "the plan is not approved"
-
-
-@dataclass
-class SlideNotFoundError(PlanError):
-    TEMPLATE = "slide {slide_id} does not exist"
-    STATUS_CODE = HTTPStatus.NOT_FOUND
-    slide_id: str
 
 
 @dataclass

@@ -1,8 +1,9 @@
-import hashlib
+from typing import Self
 
 from pydantic import BaseModel, Field
 
-from decks.models.build import Phase
+from decks.models.build import BUILD_PHASES, Phase
+from decks.models.elements import ImageSource
 from decks.models.theme import DEFAULT_THEME, ThemeName
 
 REQUIRED_META = ("audience", "slide_count", "theme")
@@ -38,6 +39,15 @@ class ContentBlock(BaseModel):
     source: str | None = Field(default=None, description="Source note for the data.")
 
 
+class SlideDraftPatch(BaseModel):
+    """Fields of a slide draft to change. A field left as ``None`` stays as it is."""
+
+    kind: str | None = None
+    purpose: str | None = None
+    title: str | None = None
+    content: ContentBlock | None = None
+
+
 class SlideDraft(BaseModel):
     """One slide of the plan: purpose, title, optional kind and semantic content."""
 
@@ -53,12 +63,14 @@ class SlideDraft(BaseModel):
         return f"{self.id} [{self.kind or '?'}] {self.title} - {self.purpose}{picture}"
 
     @property
-    def fingerprint(self) -> str:
+    def as_text(self) -> str:
         return self.model_dump_json(include={"kind", "title", "content"})
 
-    @property
-    def content_hash(self) -> str:
-        return hashlib.sha256(self.fingerprint.encode()).hexdigest()[:16]
+    def patched(self, patch: SlideDraftPatch) -> Self:
+        changes = patch.model_dump(exclude_none=True, exclude={"content"})
+        if patch.content is not None:
+            changes["content"] = patch.content
+        return self.model_copy(update=changes)
 
 
 class SlideInput(BaseModel):
@@ -68,15 +80,6 @@ class SlideInput(BaseModel):
     title: str = Field(description="Slide title, a statement.")
     kind: str = Field(description="Slide kind from the catalog.")
     content: ContentBlock = Field(description="Semantic content of the slide.")
-
-
-class SlideDraftPatch(BaseModel):
-    """Fields of a slide draft to change. A field left as ``None`` stays as it is."""
-
-    kind: str | None = None
-    purpose: str | None = None
-    title: str | None = None
-    content: ContentBlock | None = None
 
 
 class Plan(BaseModel):
@@ -105,18 +108,71 @@ class Plan(BaseModel):
             gaps.append("slides")
         return gaps
 
+    @property
+    def first_title(self) -> str:
+        return self.slides[0].title.strip() if self.slides else ""
+
+    @property
+    def image_ids(self) -> set[str]:
+        """Ids of the project pictures that the slides use."""
+        sources = (ImageSource.of_path(s.content.image) for s in self.slides if s.content.image)
+        return {source.id for source in sources if source is not None}
+
     def slide(self, slide_id: str) -> SlideDraft | None:
         return next((s for s in self.slides if s.id == slide_id), None)
-
-    def index_of(self, slide_id: str) -> int | None:
-        return next((i for i, s in enumerate(self.slides) if s.id == slide_id), None)
 
     @property
     def next_slide_id(self) -> str:
         numbers = [int(s.id[1:]) for s in self.slides if s.id[1:].isdigit()]
         return f"p{max(numbers, default=0) + 1}"
 
-    def phase_after_edit(self, current: Phase) -> Phase:
-        if current == "generating":
-            return "generating"
+    def drafts_from(self, items: list[SlideInput]) -> list[SlideDraft]:
+        """Drafts with the next free ids, in order. The plan itself does not change."""
+        first = int(self.next_slide_id[1:])
+        return [
+            SlideDraft(
+                id=f"p{first + offset}",
+                kind=item.kind,
+                purpose=item.purpose,
+                title=item.title,
+                content=item.content,
+            )
+            for offset, item in enumerate(items)
+        ]
+
+    # The four methods below expect that each id exists; the caller checks it first.
+    # An unknown id raises ``ValueError`` from ``list.index``.
+
+    def with_slides_inserted(self, drafts: list[SlideDraft], after_id: str | None) -> Self:
+        """Insert after ``after_id``, or at the end when it is ``None``."""
+        position = len(self.slides) if after_id is None else self._position(after_id) + 1
+        slides = [*self.slides[:position], *drafts, *self.slides[position:]]
+        return self.model_copy(update={"slides": slides})
+
+    def with_slide_replaced(self, draft: SlideDraft) -> Self:
+        slides = [draft if s.id == draft.id else s for s in self.slides]
+        return self.model_copy(update={"slides": slides})
+
+    def without_slide(self, slide_id: str) -> Self:
+        return self.model_copy(update={"slides": [s for s in self.slides if s.id != slide_id]})
+
+    def with_slide_moved(self, slide_id: str, after_id: str | None) -> Self:
+        """Move after ``after_id``, or to the start when it is ``None``."""
+        moved = self.slides[self._position(slide_id)]
+        rest = self.without_slide(slide_id)
+        if after_id is None:
+            return rest.model_copy(update={"slides": [moved, *rest.slides]})
+        return rest.with_slides_inserted([moved], after_id)
+
+    def _position(self, slide_id: str) -> int:
+        return [s.id for s in self.slides].index(slide_id)
+
+    def phase(self, stored: Phase) -> Phase:
+        """The phase of the project. ``stored`` is the phase that the build wrote."""
+        if stored in BUILD_PHASES:
+            return stored
+        if self.approved:
+            return "approved"
+        if self.revision == 0:
+            return "draft"
         return "interviewing" if self.missing else "review"
