@@ -14,6 +14,7 @@ WRITES = [
     ("POST", ELEMENT + "/order", {"move": "front"}),
     ("POST", ELEMENT + "/ai-edit", {"instruction": "shorter"}),
     ("POST", "/plan/approve", None),
+    ("PUT", "/usage/budget", {"budget": 1000}),
     ("DELETE", "", None),
 ]
 

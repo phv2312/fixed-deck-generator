@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from decks.models.build import BuildState, ProjectInfo
+from decks.models.usage import DEFAULT_TOKEN_BUDGET, ProjectUsage
 from decks.repos.assets import AssetRepository
 from decks.repos.base import ModelRepository
 from decks.repos.chat import ChatRepository
@@ -10,12 +11,14 @@ from decks.repos.deck import DeckRepository
 from decks.repos.exceptions import ProjectNotFoundError
 from decks.repos.plan import PlanRepository
 from decks.repos.project import ProjectRepository
+from decks.repos.usage import UsageRepository
 from decks.storages.interface import FileStorage
 
 PROJECT_FILE = "project.json"
 STATE_FILE = "state.json"
 PLAN_FILE = "plan.json"
 DECK_FILE = "deck.json"
+USAGE_FILE = "usage.json"
 
 
 @dataclass(frozen=True)
@@ -27,12 +30,20 @@ class Repos:
     deck: DeckRepository
     chat: ChatRepository
     assets: AssetRepository
+    usage: UsageRepository
 
 
 class ProjectRepositories:
-    def __init__(self, root: FileStorage, open_storage: Callable[[str], FileStorage]) -> None:
+    def __init__(
+        self,
+        root: FileStorage,
+        open_storage: Callable[[str], FileStorage],
+        *,
+        token_budget: int = DEFAULT_TOKEN_BUDGET,
+    ) -> None:
         self._root = root
         self._open_storage = open_storage
+        self._token_budget = token_budget
 
     async def for_project(self, project_id: str, *, must_exist: bool = True) -> Repos:
         if not project_id or project_id.startswith(".") or {"/", "\\"} & set(project_id):
@@ -51,6 +62,9 @@ class ProjectRepositories:
             deck=DeckRepository(storage, DECK_FILE),
             chat=ChatRepository(project_id, storage),
             assets=AssetRepository(storage),
+            usage=UsageRepository(
+                project_id, ModelRepository(ProjectUsage, storage, USAGE_FILE), self._token_budget
+            ),
         )
 
     async def create(self, project_id: str, name: str) -> Repos:

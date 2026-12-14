@@ -16,6 +16,7 @@ from decks.api.uploads.deps import get_upload_service
 from decks.api.uploads.models import UploadLimits
 from decks.api.uploads.services import UploadService
 from decks.container import Container
+from decks.models.usage import TokenUsage
 from decks.settings import Settings
 
 
@@ -158,3 +159,22 @@ def test_every_route_is_documented() -> None:
         assert route.summary, route.path
         assert route.description != inspect.cleandoc(route.endpoint.__doc__ or ""), route.path
         assert route.responses, route.path
+
+
+async def test_upload_counts_the_description_and_a_used_up_project_skips_it(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    use_model(app, "A red box", "never asked")
+    project_id = await make_project(client)
+    repos = await app.state.container.repositories.for_project(project_id)
+
+    first = await upload(client, project_id, picture(), "a.png")
+    assert first.json()["alt"] == "A red box"
+    assert (await repos.usage.get()).used.requests == 1  # the description was one model call
+
+    await repos.usage.set_budget(10)
+    await repos.usage.add(TokenUsage(input=10, requests=1))
+    second = await upload(client, project_id, picture(), "b.png")
+
+    assert second.status_code == 201
+    assert second.json()["alt"] == "b.png"

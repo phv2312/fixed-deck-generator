@@ -4,7 +4,7 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
-import TextField from "@mui/material/TextField";
+import InputBase from "@mui/material/InputBase";
 import { useRef, useState } from "react";
 
 import { MENTION_LIST_ID, MentionList, mentionOptionId } from "@/features/chat/components/MentionList";
@@ -21,6 +21,10 @@ interface ComposerProps {
   /** True while a turn runs. Sending and uploading stop; the field stays open for a draft. */
   busy: boolean;
   onSend: (message: string) => void;
+  /** A warning above the field, for example why sending stops. */
+  notice?: string | null;
+  /** Shown in the toolbar under the field, before the send button. */
+  meter?: React.ReactNode;
 }
 
 const MAX_ROWS = 5;
@@ -48,8 +52,105 @@ function AttachButton({ disabled, onFiles }: { disabled: boolean; onFiles: (file
   );
 }
 
+interface ToolbarProps {
+  blocked: boolean;
+  uploading: boolean;
+  sendDisabled: boolean;
+  meter?: React.ReactNode;
+  onFiles: (files: File[]) => void;
+}
+
+/** The row under the field: attach on the left, the token meter and the send button on the right. */
+function Toolbar({ blocked, uploading, sendDisabled, meter, onFiles }: ToolbarProps): React.JSX.Element {
+  return (
+    <div className="flex items-center gap-1 p-1">
+      <AttachButton disabled={blocked} onFiles={onFiles} />
+      {uploading ? <CircularProgress size="1.25rem" aria-label={CHAT_TEXTS.pictures.uploading} /> : null}
+      <div className="ml-auto flex items-center gap-2">
+        {meter}
+        <IconButton
+          type="submit"
+          aria-label={CHAT_TEXTS.composer.send}
+          title={`${CHAT_TEXTS.composer.send}. ${CHAT_TEXTS.composer.hint}`}
+          disabled={sendDisabled}
+          sx={{
+            bgcolor: "primary.main",
+            color: "primary.contrastText",
+            borderRadius: 1.5,
+            "&:hover": { bgcolor: "primary.dark" },
+            "&.Mui-disabled": { bgcolor: "action.disabledBackground", color: "action.disabled" },
+          }}
+        >
+          <SendIcon fontSize="small" />
+        </IconButton>
+      </div>
+    </div>
+  );
+}
+
+interface MessageFieldProps {
+  field: React.RefObject<HTMLTextAreaElement | null>;
+  draft: Draft;
+  setDraft: React.Dispatch<React.SetStateAction<Draft>>;
+  menu: ReturnType<typeof useMentionMenu>;
+  /** The id of the mention that the menu highlights, or undefined. */
+  chosenId: string | undefined;
+  onSubmit: () => void;
+}
+
+/** The text area, without a frame. Enter sends, Shift and Enter add a line, and `@` opens the mention menu. */
+function MessageField({ field, draft, setDraft, menu, chosenId, onSubmit }: MessageFieldProps): React.JSX.Element {
+  return (
+    <InputBase
+      inputRef={field}
+      placeholder={CHAT_TEXTS.composer.placeholder}
+      value={draft.text}
+      onChange={(event) => setDraft({ text: event.target.value, caret: event.target.selectionStart ?? event.target.value.length })}
+      onSelect={(event) => {
+        const { selectionStart } = event.target as HTMLTextAreaElement;
+        setDraft((now) => ({ ...now, caret: selectionStart }));
+      }}
+      onKeyDown={(event) => {
+        if (menu.onKeyDown(event)) return;
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          onSubmit();
+        }
+      }}
+      slotProps={{
+        input: {
+          "aria-label": CHAT_TEXTS.composer.label,
+          "aria-controls": chosenId !== undefined ? MENTION_LIST_ID : undefined,
+          "aria-activedescendant": chosenId !== undefined ? mentionOptionId(chosenId ?? "") : undefined,
+        },
+      }}
+      multiline
+      minRows={2}
+      maxRows={MAX_ROWS}
+      fullWidth
+      sx={{ px: 1.5, pt: 1, pb: 0, minHeight: 0, alignItems: "flex-start" }}
+    />
+  );
+}
+
+interface NoticesProps {
+  notice: string | null;
+  /** The text of a failed upload, or null. */
+  failure: string | null;
+  onDismiss: () => void;
+}
+
+function Notices({ notice, failure, onDismiss }: NoticesProps): React.JSX.Element {
+  return (
+    <>
+      {notice !== null ? <Alert severity="warning">{notice}</Alert> : null}
+      {failure !== null ? <Alert severity="error" onClose={onDismiss}>{failure}</Alert> : null}
+    </>
+  );
+}
+
 /** The message field. Pictures come in by the attach button or by a drop, and `@` mentions one. */
-export function Composer({ projectId, busy, onSend }: ComposerProps): React.JSX.Element {
+export function Composer({ projectId, busy, onSend, notice = null, meter }: ComposerProps): React.JSX.Element {
   const [draft, setDraft] = useState<Draft>({ text: "", caret: 0 });
   const field = useRef<HTMLTextAreaElement>(null);
   const uploads = useUploads(projectId).data ?? [];
@@ -79,7 +180,7 @@ export function Composer({ projectId, busy, onSend }: ComposerProps): React.JSX.
   return (
     <Box
       component="form"
-      sx={{ display: "flex", flexDirection: "column", gap: 1, p: 1.5, borderTop: 1, borderColor: "divider" }}
+      sx={{ display: "flex", flexDirection: "column", gap: 1, p: 1.5 }}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -90,40 +191,29 @@ export function Composer({ projectId, busy, onSend }: ComposerProps): React.JSX.
         upload([...event.dataTransfer.files]);
       }}
     >
-      {attach.isError ? <Alert severity="error" onClose={() => attach.reset()}>{errorText(attach.error)}</Alert> : null}
+      <Notices notice={notice} failure={attach.isError ? errorText(attach.error) : null} onDismiss={() => attach.reset()} />
       <PictureStrip uploads={uploads} onMention={add} />
       <MentionList menu={menu} />
-      <div className="flex items-start gap-2">
-        <AttachButton disabled={blocked} onFiles={upload} />
-        <TextField
-          inputRef={field}
-          label={CHAT_TEXTS.composer.label}
-          placeholder={CHAT_TEXTS.composer.placeholder}
-          helperText={attach.isPending ? CHAT_TEXTS.pictures.uploading : CHAT_TEXTS.composer.hint}
-          value={draft.text}
-          onChange={(event) => setDraft({ text: event.target.value, caret: event.target.selectionStart ?? event.target.value.length })}
-          onSelect={(event) => {
-            const { selectionStart } = event.target as HTMLTextAreaElement;
-            setDraft((now) => ({ ...now, caret: selectionStart }));
-          }}
-          onKeyDown={(event) => {
-            if (menu.onKeyDown(event)) return;
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              submit();
-            }
-          }}
-          slotProps={{ htmlInput: { "aria-controls": chosen ? MENTION_LIST_ID : undefined, "aria-activedescendant": chosen ? mentionOptionId(chosen.id) : undefined } }}
-          multiline
-          maxRows={MAX_ROWS}
-          size="small"
-          fullWidth
+      <Box
+        sx={{
+          border: 1,
+          borderColor: "divider",
+          borderRadius: 2,
+          bgcolor: "background.paper",
+          transition: "border-color 120ms, box-shadow 120ms",
+          "&:focus-within": { borderColor: "primary.main", boxShadow: (t) => `0 0 0 1px ${t.palette.primary.main}` },
+        }}
+      >
+        <MessageField
+          field={field}
+          draft={draft}
+          setDraft={setDraft}
+          menu={menu}
+          chosenId={chosen?.id}
+          onSubmit={submit}
         />
-        {attach.isPending ? <CircularProgress size="1.5rem" aria-label={CHAT_TEXTS.pictures.uploading} /> : null}
-        <IconButton type="submit" color="primary" aria-label={CHAT_TEXTS.composer.send} disabled={blocked || message === ""}>
-          <SendIcon />
-        </IconButton>
-      </div>
+        <Toolbar blocked={blocked} uploading={attach.isPending} sendDisabled={blocked || message === ""} meter={meter} onFiles={upload} />
+      </Box>
     </Box>
   );
 }

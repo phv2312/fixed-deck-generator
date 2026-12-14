@@ -1,0 +1,42 @@
+from typing import Self
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from decks.models.usage import ProjectUsage
+
+
+class BudgetUpdate(BaseModel):
+    """Request body to change the token budget of a project."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    budget: int = Field(
+        gt=0, le=1_000_000_000, description="Tokens that the project may use, input plus output."
+    )
+
+
+class UsageResponse(BaseModel):
+    """The tokens that a project used, and its budget."""
+
+    budget: int = Field(description="Tokens that the project may use, input plus output.")
+    input: int = Field(description="Input tokens used.")
+    cached_input: int = Field(description="A part of `input` that the model read from its cache.")
+    output: int = Field(description="Output tokens used.")
+    total: int = Field(description="Tokens used: `input` plus `output`.")
+    remaining: int = Field(description="Tokens left. 0 when the budget is used up.")
+    percent: float = Field(description="Share of the budget that is used, from 0 to 100.")
+    exceeded: bool = Field(description="True when the project cannot start new AI work.")
+
+    @classmethod
+    def from_usage(cls, usage: ProjectUsage) -> Self:
+        used = usage.used
+        return cls(
+            budget=usage.budget,
+            input=used.input,
+            cached_input=used.cached_input,
+            output=used.output,
+            total=used.total,
+            remaining=usage.remaining,
+            percent=usage.percent,
+            exceeded=usage.exceeded,
+        )

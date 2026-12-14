@@ -8,7 +8,7 @@ from decks.agents.context import ProjectContext
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.models import StreamEvent
-from decks.agents.runner import ProjectRunner
+from decks.agents.runner import DEFAULT_MAX_TURNS, ProjectRunner
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
 from decks.repos import Repos
 
@@ -41,11 +41,13 @@ def make_runner(
     run_config: RunConfig,
     *,
     runner_class: type[ProjectRunner] = ProjectRunner,
+    max_turns: int = DEFAULT_MAX_TURNS,
 ) -> ProjectRunner:
     return runner_class(
         build_interview_agent(SlideCatalog().prompt),
         build_deck_agent(),
         run_config=run_config,
+        max_turns=max_turns,
     )
 
 

@@ -12,6 +12,7 @@ from decks.agents.exceptions import DeckNotReadyError
 from decks.agents.interview.services.variety import VarietyPolicy
 from decks.agents.services.deck_editor import DeckEditor
 from decks.agents.services.slide_ops import NewSlide, OpsResult, SlideOps
+from decks.agents.usage import UsageMeter
 from decks.api.deck.exceptions import (
     ElementIdNotFoundError,
     InvalidElementChangeError,
@@ -222,15 +223,19 @@ class DeckService:
         deck = await self._current(repos, base_revision)
         slide = self._slide(repos, deck, index)
         self._require(slide, index, element_id)
+        await repos.usage.ensure_available()
+        meter = UsageMeter()
         try:
             await self._element_ai.edit(
-                repos.plan, repos.deck, repos.assets, slide.id, element_id, instruction
+                repos.plan, repos.deck, repos.assets, slide.id, element_id, instruction, meter
             )
             return await self._finish_ai_edit(repos, index, element_id)
         except BaseException:
             await repos.deck.save(deck)
             await self._prune_pictures(repos, deck)
             raise
+        finally:
+            await repos.usage.record(meter.total)  # the tokens are used, also when the edit failed
 
     async def _finish_ai_edit(
         self,

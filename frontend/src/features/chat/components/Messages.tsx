@@ -12,7 +12,7 @@ import type { LiveTurn } from "@/features/chat/turnReducer";
 export function UserMessage({ text, uploads }: { text: string; uploads: Upload[] }): React.JSX.Element {
   return (
     <Box
-      sx={{ alignSelf: "flex-end", maxWidth: "85%", px: 2, py: 1.5, borderRadius: 1, bgcolor: "primary.main", color: "primary.contrastText", whiteSpace: "pre-wrap" }}
+      sx={{ alignSelf: "flex-end", maxWidth: "85%", px: 2, py: 1, borderRadius: 2, borderBottomRightRadius: (t) => t.spacing(0.5), bgcolor: "primary.main", color: "primary.contrastText", whiteSpace: "pre-wrap" }}
     >
       <Typography variant="body2">
         <MessageText text={text} uploads={uploads} />
@@ -23,7 +23,7 @@ export function UserMessage({ text, uploads }: { text: string; uploads: Upload[]
 
 function AssistantText({ text }: { text: string }): React.JSX.Element {
   return (
-    <Box sx={{ fontSize: "0.875rem", lineHeight: 1.5, "& p": { m: 0 }, "& p + p": { mt: 1 }, "& ul, & ol": { my: 1, pl: 3 }, wordBreak: "break-word" }}>
+    <Box sx={{ fontSize: "0.9375rem", lineHeight: 1.6, "& p": { m: 0 }, "& p + p": { mt: 1 }, "& ul, & ol": { my: 1, pl: 3 }, wordBreak: "break-word" }}>
       <Markdown>{text}</Markdown>
     </Box>
   );

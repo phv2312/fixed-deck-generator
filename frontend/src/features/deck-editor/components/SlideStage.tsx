@@ -37,12 +37,13 @@ export function SlideStage({ projectId, deck, slide, editor }: SlideStageProps):
       <ElementToolbar element={selected} target={target} editor={editor} hidden={gesture || editingText} docked={docked} onModal={setModal} />
     ) : null;
   return (
-    <div className="flex flex-col gap-2">
+    // 3rem is the room of the hint under the slide. The slide takes the largest 16:9 size that fits the box.
+    <div className="flex w-full flex-col gap-2 lg:w-[min(100cqw,calc((100cqh_-_3rem)*16/9))]">
       <Box
         ref={ref}
         role="group"
         aria-label={EDITOR_TEXTS.stageLabel}
-        sx={{ position: "relative", width: "100%", aspectRatio: "16 / 9", border: 1, borderColor: "divider",
+        sx={{ position: "relative", width: "100%", aspectRatio: "16 / 9",
           bgcolor: "background.paper", boxShadow: 1,
           "& .moveable-control-box": { "--moveable-color": (theme) => theme.palette.primary.main } }}
       >

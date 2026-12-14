@@ -17,7 +17,12 @@ from decks.api.deck.exceptions import (
 from decks.api.deck.openapi.examples import DeckExamples
 from decks.api.openapi import ErrorResponse, ExampleResponse, Responses
 from decks.builders.exceptions import TemplateNotFoundError
-from decks.repos.exceptions import DeckMissingError, ProjectNotFoundError, SlideNotFoundError
+from decks.repos.exceptions import (
+    DeckMissingError,
+    ProjectNotFoundError,
+    SlideNotFoundError,
+    TokenBudgetExceededError,
+)
 
 NOT_FOUND = ErrorResponse(
     ProjectNotFoundError, DeckMissingError, SlideIndexNotFoundError, ElementIdNotFoundError
@@ -40,7 +45,9 @@ class DeckResponses:
     AI_EDIT: ClassVar[Responses] = {
         HTTPStatus.OK: ExampleResponse(DeckExamples.EDIT).to_openapi(),
         HTTPStatus.NOT_FOUND: NOT_FOUND,
-        HTTPStatus.CONFLICT: EDIT_CONFLICT,
+        HTTPStatus.CONFLICT: ErrorResponse(
+            StaleDeckRevisionError, TurnInProgressError, TokenBudgetExceededError
+        ).to_openapi(),
         HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse(
             ElementNotEditableError, ElementEditFailedError
         ).to_openapi(),

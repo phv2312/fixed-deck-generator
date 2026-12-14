@@ -1,15 +1,15 @@
 /** User-facing text of the pages layer. Each string lives here. */
 export const PAGE_TEXTS = {
-  backToDecks: "All decks",
-  unknownProject: "Project not found",
-  openChat: "Open the chat",
-  collapseChat: "Collapse the chat",
-  rightPane: "Deck workspace",
-  buildDeckMessage: "The plan is approved. Build the deck.",
+  backToDecks: "Tất cả bộ slide",
+  unknownProject: "Không tìm thấy bộ slide",
+  openChat: "Mở khung trò chuyện",
+  collapseChat: "Thu gọn khung trò chuyện",
+  rightPane: "Không gian làm việc",
+  buildDeckMessage: "Kế hoạch đã được duyệt. Hãy tạo bộ slide.",
   deck: {
-    approved: { title: "Plan approved", hint: "The assistant builds the deck next. Follow it in the chat." },
-    generating: { title: "Building the deck", progress: (built: number, total: number): string => `${built} of ${total} slides built` },
-    generated: { title: "The deck is ready", hint: "The editor for the slides comes next.", slides: (count: number): string => (count === 1 ? "1 slide built." : `${count} slides built.`) },
-    working: "Starting the build",
+    approved: { title: "Đã duyệt kế hoạch", hint: "Trợ lý sẽ tạo bộ slide tiếp theo. Theo dõi trong khung trò chuyện." },
+    generating: { title: "Đang tạo bộ slide", progress: (built: number, total: number): string => `Đã tạo ${built}/${total} slide` },
+    generated: { title: "Bộ slide đã sẵn sàng", hint: "Trình chỉnh sửa slide sẽ có ở bước tiếp theo.", slides: (count: number): string => `Đã tạo ${count} slide.` },
+    working: "Đang bắt đầu tạo",
   },
 } as const;

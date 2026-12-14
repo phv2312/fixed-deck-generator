@@ -13,6 +13,7 @@ from decks.agents.exceptions import (
     ElementNotEditableError,
 )
 from decks.agents.services.deck_editor import DeckEditor
+from decks.agents.usage import UsageMeter
 from decks.models.elements import Element, Image
 from decks.models.theme import ThemeName
 from decks.repos import AssetRepository, DeckRepository, PlanRepository
@@ -128,6 +129,7 @@ class ElementAiEditor:
         slide_id: str,
         element_id: str,
         instruction: str,
+        meter: UsageMeter,
     ) -> str:
         editor = DeckEditor(plan, deck)
         element = await editor.element(slide_id, element_id)
@@ -141,7 +143,7 @@ class ElementAiEditor:
         # Only the errors that the edit brings are the agent's to fix.
         known = {i.code for i in await editor.element_issues(slide_id, element_id)}
         for _ in range(1 + MAX_FIX_ROUNDS):
-            reply = await self._run(agent, message, context, element_id)
+            reply = await self._run(agent, message, context, element_id, meter)
             issues = await editor.element_issues(slide_id, element_id)
             errors = [i for i in issues if i.severity == "error" and i.code not in known]
             if not errors:
@@ -156,7 +158,12 @@ class ElementAiEditor:
         return reply
 
     async def _run(
-        self, agent: Agent[ElementContext], message: str, context: ElementContext, element_id: str
+        self,
+        agent: Agent[ElementContext],
+        message: str,
+        context: ElementContext,
+        element_id: str,
+        meter: UsageMeter,
     ) -> str:
         try:
             result = await Runner.run(
@@ -167,8 +174,10 @@ class ElementAiEditor:
                 max_turns=MAX_TURNS,
             )
         except Exception as error:  # a failed model call is a failed edit, not a server fault
+            meter.add_failed(error)
             logger.warning("element_ai_edit_failed", element_id=element_id, exc_info=True)
             raise ElementEditFailedError(element_id, type(error).__name__) from error
+        meter.add(result.context_wrapper.usage)
         return str(result.final_output or "")
 
     def _handler(self, element: Element) -> ElementHandler:

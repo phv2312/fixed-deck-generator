@@ -110,7 +110,27 @@ One folder holds one project.
 | `plan.json` | The plan. |
 | `deck.json` | The built deck and its revision, a number that grows with each change. |
 | `chat.json` | The full chat history. A turn loads only the newest part. |
+| `usage.json` | The tokens that the project used, and its budget. |
 | `assets/` | Pictures from the visual agent (`v<n>`) and uploads of the user (`u<n>`). |
+
+## Token budget
+
+Each project has a budget of tokens, input plus output. The default is `DECKS_TOKEN_BUDGET` (512,000), and the API can change it for one project. `ProjectUsage` in `usage.json` holds the budget and the tokens used. `cached_input` is a part of the input that the model read from its cache. It is shown, and it is not subtracted from the budget.
+
+| Work | Where the tokens are counted | When they are stored |
+|---|---|---|
+| A chat turn, with the visual agent | `ProjectRunner`, from the usage of the SDK run. | At the end of the turn, also when it failed or the client left. |
+| The slides of a build, and `fix_slide` | `UsageMeter` of the `ProjectContext`. A run that a tool starts has its own SDK usage. | With the turn. |
+| An AI edit of an element | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
+| The description of an upload | `UploadService`, with a `UsageMeter`. | At the end of the upload. |
+
+The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the runs that are done, and the main run so far. `generate_deck` and `fix_slide` call it, and the build calls it again before each slide. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
+
+A run that raises still costs tokens. `UsageMeter.add_failed` reads them from the exception of the SDK. Only a timeout leaves no count, so the 20 seconds of a picture description can lose the tokens of that one call.
+
+The check cannot cut a model call that runs, because the tokens are known only when it ends. Thus one turn can pass the budget, and the slides of a build that already run in parallel can pass it by a few calls.
+
+The writes hold the lock of the project, so `UsageRepository.add` can read and write without a second lock. A turn that used tokens sends a `usage` event before `done`.
 
 ## Uploaded pictures
 
