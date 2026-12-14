@@ -3,6 +3,7 @@ import json
 import pytest
 from agents import RunConfig, Runner
 from agents.testing import ScriptedModel, assistant_message, function_call
+from agents.usage import Usage
 
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.deck.services.generator import DeckGenerator
@@ -11,6 +12,7 @@ from decks.agents.exceptions import (
 )
 from decks.models.plan import Plan
 from decks.repos import Repos
+from decks.repos.exceptions import TokenBudgetExceededError
 from tests.agents.conftest import make_context
 
 
@@ -215,3 +217,40 @@ async def test_overflow_is_shrunk_instead_of_retried(repos: Repos, approved_plan
     )
     assert report.warnings == []
     assert len(model.calls) == 1
+
+
+async def test_generate_adds_the_tokens_of_each_slide_to_the_meter(
+    repos: Repos, approved_plan: Plan
+) -> None:
+    await repos.plan.save(approved_plan)
+    model = ScriptedModel(
+        [_content("One"), _content("Two")],
+        default_usage=Usage(requests=1, input_tokens=100, output_tokens=20, total_tokens=120),
+    )
+    context = make_context(repos, model)
+    await DeckGenerator.from_context(context).generate(await repos.plan.get())
+    assert context.meter.total.requests == 2
+    assert context.meter.total.total == 240
+
+
+async def test_the_context_stops_work_when_pending_tokens_use_the_budget(repos: Repos) -> None:
+    await repos.usage.set_budget(100)
+    context = make_context(repos)
+    await context.ensure_budget()
+    context.meter.add(Usage(requests=1, input_tokens=100))
+    with pytest.raises(TokenBudgetExceededError):
+        await context.ensure_budget()
+
+
+async def test_a_build_stops_before_a_slide_when_the_budget_is_used_up(
+    repos: Repos, approved_plan: Plan
+) -> None:
+    await repos.plan.save(approved_plan)
+    await repos.usage.set_budget(100)
+    model = ScriptedModel([_content("One"), _content("Two")])
+    context = make_context(repos, model)
+    context.meter.add(Usage(requests=1, input_tokens=100))
+    with pytest.raises(TokenBudgetExceededError):
+        await DeckGenerator.from_context(context).generate(await repos.plan.get())
+    assert await repos.deck.find() is None
+    assert await repos.project.phase() == "draft"

@@ -2,7 +2,7 @@
 
 Goal: upload a picture, mention it in the chat, and see it on a slide.
 
-You need a deck. A new deck works for steps 1 to 4. Step 5 needs a deck with the state **Ready**.
+You need a deck. A new deck works for steps 1 to 4. Step 5 needs a deck with the state **Sẵn sàng**.
 
 ## Steps
 

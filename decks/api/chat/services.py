@@ -36,10 +36,11 @@ class ChatTurnService:
     async def start(self, project_id: str, message: str) -> AsyncIterator[StreamEvent]:
         """Check the project, then return the events of the turn for ``message``.
 
-        Raise ``ProjectNotFoundError`` before any event is sent, so
-        that the caller can answer with an error status. The last event is always ``done``.
+        Raise ``ProjectNotFoundError`` or ``TokenBudgetExceededError`` before any event is sent,
+        so that the caller can answer with an error status. The last event is always ``done``.
         """
         repos = await self._repositories.for_project(project_id)
+        await repos.usage.ensure_available()
         context = ProjectContext.create(
             repos,
             sink=EventSink(),

@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from decks.models.build import Phase
 from decks.models.plan import Plan
+from decks.models.usage import ProjectUsage
 
 
 class LayoutIssue(BaseModel):
@@ -125,6 +126,32 @@ class DeckReady(_Event):
     warnings: list[str]
 
 
+class UsageUpdated(_Event):
+    """The tokens of the project after the turn. ``cached_input`` is a part of ``input``."""
+
+    type: Literal["usage"] = "usage"
+    budget: int
+    input: int
+    cached_input: int
+    output: int
+    total: int
+    remaining: int
+    percent: float
+
+    @classmethod
+    def of(cls, usage: ProjectUsage) -> "UsageUpdated":
+        used = usage.used
+        return cls(
+            budget=usage.budget,
+            input=used.input,
+            cached_input=used.cached_input,
+            output=used.output,
+            total=used.total,
+            remaining=usage.remaining,
+            percent=usage.percent,
+        )
+
+
 class ErrorEvent(_Event):
     """The turn failed. ``code`` is the error class name."""
 
@@ -149,6 +176,7 @@ type StreamEvent = Annotated[
     | PlanUpdated
     | DeckProgress
     | DeckReady
+    | UsageUpdated
     | ErrorEvent
     | Done,
     Field(discriminator="type"),

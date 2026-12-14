@@ -1,0 +1,10 @@
+{
+  "budget": 512000,
+  "input": 118400,
+  "cached_input": 64000,
+  "output": 9600,
+  "total": 128000,
+  "remaining": 384000,
+  "percent": 25.0,
+  "exceeded": false
+}

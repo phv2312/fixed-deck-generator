@@ -15,6 +15,7 @@ from decks.repos.exceptions import SlideNotFoundError
 async def generate_deck(ctx: RunContextWrapper[ProjectContext]) -> str:
     """Build every slide of the plan."""
     context = ctx.context
+    await context.ensure_budget()
     context.reset_repairs()
     report = await DeckGenerator.from_context(context).generate(await context.repos.plan.get())
     return report.model_dump_json()
@@ -40,6 +41,7 @@ async def fix_slide(
     """Rebuild one slide with the given instructions. It uses one repair."""
     context = ctx.context
     async with context.edit_lock:
+        await context.ensure_budget()
         left = context.use_repair()
         generator = DeckGenerator.from_context(context)
         issues = await generator.fix_slide(await context.repos.plan.get(), slide_id, instructions)

@@ -1,9 +1,11 @@
 import Alert from "@mui/material/Alert";
+import Typography from "@mui/material/Typography";
 import { useEffect, useRef } from "react";
 
 import { AssistantMessage, LiveMessage, UserMessage } from "@/features/chat/components/Messages";
 import { useChat, useUploads } from "@/features/chat/queries";
 import type { ChatMessage, Upload } from "@/features/chat/types";
+import { CHAT_TEXTS } from "@/features/chat/texts";
 import type { ChatTurn } from "@/features/chat/useChatTurn";
 import { ApiError, errorText } from "@/shared/api";
 import { ErrorState, LoadingState } from "@/shared/ui";
@@ -50,7 +52,21 @@ function TurnTail({ turn, pending, uploads }: TailProps): React.JSX.Element {
   );
 }
 
-/** An empty chat shows nothing: the workspace says how to start, and the composer has a placeholder. */
+/** A new chat says what to write first, so the white space has a use. */
+function EmptyChat(): React.JSX.Element {
+  return (
+    <div className="m-auto flex max-w-64 flex-col gap-1 text-center">
+      <Typography variant="h3" component="p">
+        {CHAT_TEXTS.empty.title}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {CHAT_TEXTS.empty.body}
+      </Typography>
+    </div>
+  );
+}
+
+/** The state of the history request: loading or failed. */
 function HistoryState({ history }: { history: ReturnType<typeof useChat> }): React.JSX.Element {
   return (
     <>
@@ -75,6 +91,7 @@ export function MessageList({ projectId, turn }: MessageListProps): React.JSX.El
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       <HistoryState history={history} />
+      {history.isSuccess && messages.length === 0 && !pending && !turn.live ? <EmptyChat /> : null}
       <HistoryMessages messages={messages} uploads={uploads} />
       <TurnTail turn={turn} pending={pending} uploads={uploads} />
       <div ref={endRef} />

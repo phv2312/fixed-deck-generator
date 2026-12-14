@@ -5,6 +5,8 @@ import structlog
 from agents import Agent, RunConfig, Runner
 from agents.items import TResponseInputItem
 
+from decks.agents.usage import UsageMeter
+
 DESCRIBE_MAX_TURNS = 1  # the answer is one text reply
 DESCRIBE_TIMEOUT_SECONDS = 20.0
 logger = structlog.get_logger()
@@ -22,7 +24,7 @@ class ImageDescriber:
         self._run_config = run_config
         self._timeout = timeout
 
-    async def describe(self, data: bytes, mime: str) -> str | None:
+    async def describe(self, data: bytes, mime: str, meter: UsageMeter) -> str | None:
         """Say what the picture shows, or ``None`` when the model cannot. It never raises."""
         url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
         message: list[TResponseInputItem] = [
@@ -40,6 +42,8 @@ class ImageDescriber:
                     max_turns=DESCRIBE_MAX_TURNS,
                 )
         except Exception as error:  # the upload must not fail because the model did
+            meter.add_failed(error)
             logger.warning("picture_description_failed", error_type=type(error).__name__)
             return None
+        meter.add(result.context_wrapper.usage)
         return str(result.final_output or "").strip() or None

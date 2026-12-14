@@ -4,8 +4,10 @@ from pathlib import Path
 import pytest
 from agents import RunConfig
 from agents.testing import ScriptedModel, assistant_message, function_call
+from agents.usage import Usage
 from fastapi import FastAPI
 from httpx import AsyncClient
+from openai.types.responses.response_usage import InputTokensDetails, OutputTokensDetails
 
 from decks.agents.element.services import ElementAiEditor
 from decks.container import Container
@@ -13,6 +15,7 @@ from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Image, ImageSource, Table, Text
 from decks.models.slides import Deck, Slide
 from decks.models.theme import FONT, THEMES
+from decks.models.usage import TokenUsage
 from decks.visuals.models import VisualManifest, VisualResult
 from decks.visuals.service import VisualService
 
@@ -42,6 +45,14 @@ CHART = Chart(
 TEXT = Text(id="t1", x=64, y=40, w=600, h=60, text="Title")
 SVG = '<svg viewBox="0 0 1152 440"><rect width="10" height="10"/></svg>'
 URL = "/api/v1/projects/{}/deck"
+PER_CALL = Usage(
+    requests=1,
+    input_tokens=100,
+    input_tokens_details=InputTokensDetails(cached_tokens=40, cache_write_tokens=0),
+    output_tokens=20,
+    output_tokens_details=OutputTokensDetails(reasoning_tokens=0),
+    total_tokens=120,
+)
 
 
 class FakeVisuals(VisualService):
@@ -279,3 +290,33 @@ async def test_slide_html_inlines_an_asset(client: AsyncClient, app: FastAPI, pr
     page = await client.get(f"{URL.format(project)}/slides/0/html")
 
     assert "data:image/png;base64,cA==" in page.text
+
+
+async def test_an_ai_edit_stores_its_tokens(
+    client: AsyncClient, project: str, install: Callable[[list], None], app: FastAPI
+) -> None:
+    model = ScriptedModel(insert(2, ["A", "1"]), default_usage=PER_CALL)
+    container: Container = app.state.container
+    container.__dict__["element_ai"] = ElementAiEditor(
+        RunConfig(model=model, tracing_disabled=True), visuals=FakeVisuals
+    )
+
+    assert (await ai_edit(client, project, "tb1"))["status"] == 200
+
+    repos = await container.repositories.for_project(project)
+    used = (await repos.usage.get()).used
+    assert (used.requests, used.input, used.cached_input, used.output) == (3, 300, 120, 60)
+
+
+async def test_an_ai_edit_is_blocked_when_the_budget_is_used_up(
+    client: AsyncClient, project: str, install: Callable[[list], None], app: FastAPI
+) -> None:
+    install(insert(2, ["A", "1"]))
+    repos = await app.state.container.repositories.for_project(project)
+    await repos.usage.set_budget(10)
+    await repos.usage.add(TokenUsage(input=10, requests=1))
+
+    body = await ai_edit(client, project, "tb1")
+
+    assert (body["status"], body["code"]) == (409, "TokenBudgetExceededError")
+    assert props(await read(client, project), "tb1")["rows"][-1] == ["RNN-T", "14"]

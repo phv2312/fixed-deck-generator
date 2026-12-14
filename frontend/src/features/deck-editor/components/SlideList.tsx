@@ -30,16 +30,17 @@ function Thumb({ projectId, deck, slide, current, onPick }: ThumbProps): React.J
       onClick={onPick}
       aria-label={label}
       aria-current={current ? "true" : undefined}
-      sx={{ display: "flex", alignItems: "flex-start", gap: 1, p: 0.5, flex: "none", borderRadius: 1,
-        width: { xs: "10rem", md: "100%" }, "&:hover > div": { borderColor: "primary.light" } }}
+      sx={{ display: "flex", alignItems: "flex-start", gap: 1, p: 0.75, flex: "none", borderRadius: 2,
+        width: { xs: "10rem", md: "100%" }, "&:hover > div": { boxShadow: 2 } }}
     >
       {/* The current slide has a bold number and a ring, so it does not depend on color alone. */}
-      <Typography variant="caption" component="span"
+      <Typography variant="body2" component="span"
         sx={{ minWidth: (t) => t.spacing(2), color: current ? "primary.main" : "text.secondary", fontWeight: current ? 700 : 400 }}>
         {slide.index + 1}
       </Typography>
-      <Box sx={(t) => ({ flex: 1, border: 1, borderColor: current ? "primary.main" : "divider", bgcolor: "background.paper",
-        outline: current ? `${t.spacing(0.25)} solid ${t.palette.primary.main}` : "none", outlineOffset: t.spacing(0.25) })}>
+      <Box sx={(t) => ({ flex: 1, overflow: "hidden", borderRadius: 1.5, boxShadow: 1,
+        bgcolor: "background.paper", outline: current ? `${t.spacing(0.375)} solid ${t.palette.primary.main}` : "none",
+        outlineOffset: t.spacing(0.25) })}>
         <ScaledFrame src={slideUrl(projectId, deck, slide)} title={label} width={deck.width} height={deck.height} lazy />
       </Box>
     </ButtonBase>
@@ -65,9 +66,9 @@ export function SlideList({ projectId, deck, current, onPick, onAdd, disabled }:
     if (index === current) onPick(Math.min(current, deck.slides.length - 2));
   };
   return (
-    <nav aria-label={EDITOR_TEXTS.slides} className="flex min-w-0 flex-col gap-2 md:w-48 md:flex-none md:max-h-[80vh] lg:max-h-none">
+    <nav aria-label={EDITOR_TEXTS.slides} className="flex min-w-0 flex-col gap-2 md:w-48 md:flex-none md:max-h-[80vh] lg:h-full lg:max-h-none">
       {/* Each slide menu holds "Add slide after", the one way to add a slide. */}
-      <div className="flex gap-2 overflow-auto md:min-h-0 md:flex-col md:pr-1">
+      <div className="flex gap-3 overflow-auto p-1 md:min-h-0 md:flex-col">
         {deck.slides.map((slide) => (
           <Box key={slide.id} className="relative flex-none" sx={MENU_REVEAL}>
             <Thumb projectId={projectId} deck={deck} slide={slide}

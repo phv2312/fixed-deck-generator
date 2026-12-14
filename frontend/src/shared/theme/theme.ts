@@ -11,13 +11,13 @@
  *   line     #DDE1E8  borders and dividers
  *   amber    #7A4A00  warning: the agent waits for the user
  *   green    #16643B  success;  red #9B2C2C  error
- * Type: one system font stack, about five sizes, one scale.
+ * Type: Be Vietnam Pro (drawn for Vietnamese diacritics) with a system fallback, about five sizes, one scale.
  * Layout: a bar on top, a content column, cards in a grid. One strong button per screen.
  * Principles: quiet neutrals, one teal action, state shown by shape and text, not by color alone.
  *
  * This file is the only place for colors, fonts, spacing, radius and shadow.
  */
-import { createTheme } from "@mui/material/styles";
+import { createTheme, type Shadows } from "@mui/material/styles";
 
 const INK = "#1F2430";
 const INK_SOFT = "#5A6272";
@@ -26,10 +26,15 @@ const SURFACE = "#FFFFFF";
 const LINE = "#DDE1E8";
 const TEAL = "#0F5F66";
 const TOUCH_TARGET = 44;
+/** The lowest raised level: a slide on a tinted surface. Lighter than the MUI default, which sits heavy under a small thumbnail. */
+const SHADOW_LOW = "0 1px 2px rgba(31, 36, 48, 0.14)";
+const SHADOWS: Shadows = [...createTheme().shadows] as Shadows;
+SHADOWS[1] = SHADOW_LOW;
 
 export const theme = createTheme({
   spacing: 8,
   shape: { borderRadius: 8 },
+  shadows: SHADOWS,
   palette: {
     mode: "light",
     primary: { main: TEAL, contrastText: SURFACE },
@@ -42,7 +47,7 @@ export const theme = createTheme({
     divider: LINE,
   },
   typography: {
-    fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    fontFamily: '"Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     fontSize: 16,
     h1: { fontSize: "1.75rem", fontWeight: 700, lineHeight: 1.3 },
     h2: { fontSize: "1.5rem", fontWeight: 700, lineHeight: 1.3 },

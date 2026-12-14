@@ -14,12 +14,13 @@ interface DeckPaneProps {
   /** True while the assistant works. The editor takes no edit. */
   locked: boolean;
   onAskAi: () => void;
+  chatToggle: React.ReactNode;
 }
 
 /** The deck editor once the deck is built; before that, the state of the build. */
-export function DeckPane({ projectId, phase, progress, locked, onAskAi }: DeckPaneProps): React.JSX.Element {
+export function DeckPane({ projectId, phase, progress, locked, onAskAi, chatToggle }: DeckPaneProps): React.JSX.Element {
   const texts = PAGE_TEXTS.deck;
-  if (phase === "generated") return <BuiltDeck projectId={projectId} locked={locked} onAskAi={onAskAi} />;
+  if (phase === "generated") return <BuiltDeck projectId={projectId} locked={locked} onAskAi={onAskAi} chatToggle={chatToggle} />;
   if (phase === "approved") {
     return (
       <div className="mx-auto flex max-w-xl flex-col gap-2 py-12 text-center">

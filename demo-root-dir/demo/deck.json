@@ -1,0 +1,197 @@
+{
+  "width": 1280,
+  "height": 720,
+  "unit": "px",
+  "revision": 9,
+  "theme": "orange",
+  "palette": {
+    "bg": "#FFFFFF",
+    "text": "#1F2933",
+    "muted": "#667085",
+    "primary": "#1F2933",
+    "accent": "#D9480F",
+    "light": "#FFC8A2",
+    "ink": "#0F1419",
+    "tint": "#F4F1EE",
+    "grid": "#D9D5D0"
+  },
+  "font": "'Helvetica Neue', Helvetica, Arial, sans-serif",
+  "slides": [
+    {
+      "id": "p1",
+      "family": "layout",
+      "kind": "content",
+      "elements": [
+        {
+          "id": "s1e1",
+          "x": 64.0,
+          "y": 40.0,
+          "w": 1152.0,
+          "h": 60.0,
+          "type": "text",
+          "text": "Revenue2",
+          "font_size": 36.0,
+          "bold": true,
+          "color": "primary",
+          "align": "left",
+          "valign": "middle",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        },
+        {
+          "id": "s1e2",
+          "x": 64.0,
+          "y": 140.0,
+          "w": 1152.0,
+          "h": 500.0,
+          "type": "text",
+          "text": "Point of Revenue",
+          "font_size": 28.0,
+          "bold": false,
+          "color": "text",
+          "align": "left",
+          "valign": "top",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "family": "layout",
+      "kind": "content",
+      "elements": [
+        {
+          "id": "s2e1",
+          "x": 64.0,
+          "y": 40.0,
+          "w": 1152.0,
+          "h": 60.0,
+          "type": "text",
+          "text": "Costs, cut by 10%",
+          "font_size": 36.0,
+          "bold": true,
+          "color": "primary",
+          "align": "left",
+          "valign": "middle",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        },
+        {
+          "id": "s2e2",
+          "x": 64.0,
+          "y": 140.0,
+          "w": 1152.0,
+          "h": 500.0,
+          "type": "text",
+          "text": "Point of Costs, cut by 10%",
+          "font_size": 28.0,
+          "bold": false,
+          "color": "text",
+          "align": "left",
+          "valign": "top",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "family": "layout",
+      "kind": "content",
+      "elements": [
+        {
+          "id": "s3e1",
+          "x": 64.0,
+          "y": 40.0,
+          "w": 1152.0,
+          "h": 60.0,
+          "type": "text",
+          "text": "Outlook",
+          "font_size": 36.0,
+          "bold": true,
+          "color": "primary",
+          "align": "left",
+          "valign": "middle",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        },
+        {
+          "id": "s3e2",
+          "x": 64.0,
+          "y": 140.0,
+          "w": 1152.0,
+          "h": 500.0,
+          "type": "text",
+          "text": "Point of Outlook",
+          "font_size": 28.0,
+          "bold": false,
+          "color": "text",
+          "align": "left",
+          "valign": "top",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "family": "layout",
+      "kind": "content",
+      "elements": [
+        {
+          "id": "s4e1",
+          "x": 64.0,
+          "y": 40.0,
+          "w": 1152.0,
+          "h": 60.0,
+          "type": "text",
+          "text": "Risks",
+          "font_size": 36.0,
+          "bold": true,
+          "color": "primary",
+          "align": "left",
+          "valign": "middle",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        },
+        {
+          "id": "s4e2",
+          "x": 64.0,
+          "y": 140.0,
+          "w": 1152.0,
+          "h": 500.0,
+          "type": "text",
+          "text": "Point of Risks",
+          "font_size": 28.0,
+          "bold": false,
+          "color": "text",
+          "align": "left",
+          "valign": "top",
+          "mono": false,
+          "italic": false,
+          "underline": false,
+          "font_family": null
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "kind": "content"
+    }
+  ]
+}

@@ -11,10 +11,12 @@ interface ProjectPaneProps {
   turn: ChatTurn;
   /** Opens the chat sidebar, so the user can ask the assistant. */
   onAskAi: () => void;
+  /** The button that folds the chat. The deck editor shows it in its top bar. */
+  chatToggle: React.ReactNode;
 }
 
 /** The right pane: the interview before the plan is approved, the deck state after it. */
-export function ProjectPane({ project, turn, onAskAi }: ProjectPaneProps): React.JSX.Element {
+export function ProjectPane({ project, turn, onAskAi, chatToggle }: ProjectPaneProps): React.JSX.Element {
   if (INTERVIEW_PHASES.has(project.phase)) {
     return (
       <InterviewPane
@@ -25,5 +27,5 @@ export function ProjectPane({ project, turn, onAskAi }: ProjectPaneProps): React
       />
     );
   }
-  return <DeckPane projectId={project.id} phase={project.phase} progress={turn.live?.progress ?? null} locked={turn.busy} onAskAi={onAskAi} />;
+  return <DeckPane projectId={project.id} phase={project.phase} progress={turn.live?.progress ?? null} locked={turn.busy} onAskAi={onAskAi} chatToggle={chatToggle} />;
 }

@@ -50,5 +50,15 @@ export type StreamEvent =
   | { type: "plan_updated"; revision: number; slide_count: number; missing: string[] }
   | { type: "deck_progress"; index: number; total: number; slide_id: string; kind: string }
   | { type: "deck_ready"; built: number; failed: string[]; warnings: string[] }
+  | {
+      type: "usage";
+      budget: number;
+      input: number;
+      cached_input: number;
+      output: number;
+      total: number;
+      remaining: number;
+      percent: number;
+    }
   | { type: "error"; code: string; message: string }
   | { type: "done" };

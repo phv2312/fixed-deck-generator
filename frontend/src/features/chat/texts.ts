@@ -7,30 +7,34 @@ interface ToolCounts {
 
 /** User-facing text of the chat feature. Each string lives here. */
 export const CHAT_TEXTS = {
-  panelLabel: "Chat",
+  panelLabel: "Trò chuyện",
   composer: {
-    label: "Message",
-    placeholder: "Describe the deck you want, or ask for a change",
-    send: "Send message",
-    hint: "Enter sends. Shift and Enter add a line.",
+    label: "Tin nhắn",
+    placeholder: "Mô tả bộ slide bạn muốn, hoặc yêu cầu chỉnh sửa",
+    send: "Gửi tin nhắn",
+    hint: "Enter để gửi. Shift + Enter để xuống dòng.",
   },
   pictures: {
-    attach: "Attach pictures",
-    uploading: "Uploading the picture",
-    listLabel: "Pictures of this deck",
-    mentionLabel: "Pictures to mention",
-    mention: (id: string, name: string): string => `Mention ${name} as @${id}`,
+    attach: "Đính kèm ảnh",
+    uploading: "Đang tải ảnh lên",
+    listLabel: "Ảnh của bộ slide này",
+    mentionLabel: "Ảnh để nhắc đến",
+    mention: (id: string, name: string): string => `Nhắc đến ${name} bằng @${id}`,
   },
-  assistantWorking: "The assistant is working",
-  unavailable: "This chat is not available. Go back to All decks and open a deck that exists.",
-  turnFailed: "The last message failed. Send it again.",
+  empty: {
+    title: "Bộ slide này dùng để làm gì?",
+    body: "Cho trợ lý biết chủ đề và người sẽ xem. Gõ @ để dùng ảnh bạn đã đính kèm.",
+  },
+  assistantWorking: "Trợ lý đang làm việc",
+  unavailable: "Không mở được cuộc trò chuyện này. Quay lại Tất cả bộ slide và mở một bộ slide còn tồn tại.",
+  turnFailed: "Tin nhắn vừa rồi gửi không được. Hãy gửi lại.",
   tools: {
-    used: (count: number): string => `Used ${count} ${count === 1 ? "tool" : "tools"}`,
-    using: "Using tools",
+    used: (count: number): string => `Đã dùng ${count} công cụ`,
+    using: "Đang dùng công cụ",
     summary: ({ running, failed }: ToolCounts): string => {
-      const parts = [running > 0 ? `${running} running` : "", failed > 0 ? `${failed} failed` : ""].filter(Boolean);
-      return parts.length > 0 ? parts.join(", ") : "All done";
+      const parts = [running > 0 ? `${running} đang chạy` : "", failed > 0 ? `${failed} lỗi` : ""].filter(Boolean);
+      return parts.length > 0 ? parts.join(", ") : "Đã xong";
     },
-    status: { running: "Running", done: "Done", error: "Failed" } satisfies Record<ToolStatus, string>,
+    status: { running: "Đang chạy", done: "Xong", error: "Lỗi" } satisfies Record<ToolStatus, string>,
   },
 } as const;

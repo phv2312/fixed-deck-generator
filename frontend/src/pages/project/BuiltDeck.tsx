@@ -7,17 +7,18 @@ interface BuiltDeckProps {
   projectId: string;
   locked: boolean;
   onAskAi: () => void;
+  chatToggle: React.ReactNode;
 }
 
 /** The deck editor with the template library that adds slides to it. */
-export function BuiltDeck({ projectId, locked, onAskAi }: BuiltDeckProps): React.JSX.Element {
+export function BuiltDeck({ projectId, locked, onAskAi, chatToggle }: BuiltDeckProps): React.JSX.Element {
   const [insert, setInsert] = useState<{ afterId: string | null } | null>(null);
   const [added, setAdded] = useState<{ id: string } | null>(null);
   const refresh = useRefreshDeck(projectId);
   const deck = useDeck(projectId).data;
   return (
     <>
-      <DeckEditor projectId={projectId} locked={locked} onAskAi={onAskAi} focusSlide={added}
+      <DeckEditor projectId={projectId} locked={locked} onAskAi={onAskAi} leading={chatToggle} focusSlide={added}
         onAddSlide={(afterId) => setInsert({ afterId })} />
       {insert && deck ? (
         <TemplateDialog

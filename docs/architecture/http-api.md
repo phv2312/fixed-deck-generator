@@ -41,6 +41,7 @@ Each feature is one folder in `decks/api/`.
 | `deck/` | Read the built deck, edit elements, add and delete slides. |
 | `templates/` | List and preview sample slides. It needs no project. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
+| `usage/` | Read the token usage of a project, and change its budget. |
 
 A feature has these layers. A layer can import the layers below it, not the layers above it. `uv run lint-imports` checks this.
 
@@ -94,6 +95,13 @@ A chat turn holds the lock until its stream ends. See [one chat turn](agent-laye
 - The history does not store tool failures or timing. A failed call that the agent corrected shows as `done`.
 - The answer to a question is the next chat message.
 
+**Token budget**
+
+- `GET …/usage` gives the budget, the tokens used and left, and `exceeded`. `PUT …/usage/budget` changes the budget of one project. It takes the project lock.
+- A chat turn that used tokens ends with a `usage` event before `done`. A client can also read the usage again after an AI edit or an upload, which use tokens outside the chat.
+- A project that used its budget answers a chat message and an AI edit with 409 `TokenBudgetExceededError`. A change of the budget is also refused with 409 `TurnInProgressError` while a chat turn, an upload or an AI edit runs. A client branches on `code`. A new budget removes the block at once.
+- `cached_input` is a part of `input`. `total` is `input` plus `output`.
+
 **Pictures**
 
 - Upload one PNG, JPEG, or WebP file for each request. An upload takes the project lock, so upload files one at a time and not during a chat turn.
@@ -134,4 +142,4 @@ Do not remove these.
 
 ## Settings
 
-`Settings` has `title`, `cors_origins`, `json_logs`, `upload_max_bytes` (10 MB) and `upload_max_count` (20 for each project). Variables use the prefix `DECKS_`. The default of `cors_origins` is the Vite dev server, `http://localhost:5173`.
+`Settings` has `title`, `cors_origins`, `json_logs`, `token_budget` (512,000 tokens for each new project), `upload_max_bytes` (10 MB) and `upload_max_count` (20 for each project). Variables use the prefix `DECKS_`. The default of `cors_origins` is the Vite dev server, `http://localhost:5173`.

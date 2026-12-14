@@ -6,6 +6,7 @@ from pathlib import PurePosixPath
 from PIL import Image, ImageOps
 
 from decks.agents.upload.services import ImageDescriber
+from decks.agents.usage import UsageMeter
 from decks.api.uploads.exceptions import (
     UnsupportedMediaError,
     UploadLimitError,
@@ -14,7 +15,7 @@ from decks.api.uploads.exceptions import (
 )
 from decks.api.uploads.models import Picture, UploadLimits
 from decks.models.upload import UploadManifest
-from decks.repos import ProjectRepositories
+from decks.repos import ProjectRepositories, Repos
 
 MAX_PIXELS = 40_000_000  # checked from the header, before the pixels are decoded
 MAX_SIDE = 1920  # longest side of a stored picture
@@ -85,7 +86,7 @@ class UploadService:
             raise UploadLimitError(self._limits.max_count)
         picture = await asyncio.to_thread(self._normalizer.normalize, data)
         name = PurePosixPath(filename.replace("\\", "/")).name or "picture"
-        alt = await self._describer.describe(picture.data, picture.mime)
+        alt = await self._describe(repos, picture)
         upload_id = await repos.assets.next_upload_id()
         manifest = UploadManifest(
             id=upload_id,
@@ -98,6 +99,16 @@ class UploadService:
         )
         await repos.assets.save_upload(manifest, picture.data)
         return manifest
+
+    async def _describe(self, repos: Repos, picture: Picture) -> str | None:
+        """Describe the picture. A project without tokens left gets the file name instead."""
+        if (await repos.usage.get()).exceeded:
+            return None
+        meter = UsageMeter()
+        try:
+            return await self._describer.describe(picture.data, picture.mime, meter)
+        finally:
+            await repos.usage.record(meter.total)
 
     async def pictures(self, project_id: str) -> list[UploadManifest]:
         repos = await self._repositories.for_project(project_id)

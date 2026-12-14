@@ -47,5 +47,7 @@ class ChatExamples:
         'event: run_started\ndata: {"type":"run_started","agent":"interview","phase":"draft"}\n\n'
         'event: tool_started\ndata: {"type":"tool_started","name":"set_meta"}\n\n'
         'event: token\ndata: {"type":"token","text":"The plan is ready."}\n\n'
+        'event: usage\ndata: {"type":"usage","budget":512000,"input":8200,"cached_input":3100,'
+        '"output":640,"total":8840,"remaining":503160,"percent":1.7}\n\n'
         'event: done\ndata: {"type":"done"}\n\n'
     )

@@ -33,3 +33,12 @@ class SlideNotFoundError(RepositoryError):
     TEMPLATE = "slide {slide_id} does not exist"
     STATUS_CODE = HTTPStatus.NOT_FOUND
     slide_id: str
+
+
+@dataclass(eq=False)
+class TokenBudgetExceededError(RepositoryError):
+    TEMPLATE = "project {project_id} used {used} of its {budget} tokens"
+    STATUS_CODE = HTTPStatus.CONFLICT
+    project_id: str
+    used: int
+    budget: int

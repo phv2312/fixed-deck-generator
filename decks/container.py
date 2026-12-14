@@ -107,7 +107,9 @@ class Container:
     def repositories(self) -> ProjectRepositories:
         root = self._settings.projects_root
         return ProjectRepositories(
-            LocalStorage(root), lambda project_id: LocalStorage(root / project_id)
+            LocalStorage(root),
+            lambda project_id: LocalStorage(root / project_id),
+            token_budget=self._settings.token_budget,
         )
 
     @cached_property

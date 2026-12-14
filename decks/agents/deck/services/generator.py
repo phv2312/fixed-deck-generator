@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Self
 
@@ -20,6 +21,7 @@ from decks.agents.exceptions import (
 )
 from decks.agents.models import DeckProgress, DeckReady, LayoutIssue
 from decks.agents.services.checker import DeckChecker
+from decks.agents.usage import UsageMeter
 from decks.models.elements import Image
 from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck, Slide
@@ -55,6 +57,8 @@ class DeckGenerator:
         run_config: RunConfig | None = None,
         concurrency: int = DEFAULT_CONCURRENCY,
         visuals: VisualService | None = None,
+        meter: UsageMeter | None = None,
+        budget_check: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._project = project
         self._deck = deck
@@ -64,6 +68,8 @@ class DeckGenerator:
         self._run_config = run_config or RunConfig()
         self._concurrency = concurrency
         self._visuals = visuals
+        self._meter = meter or UsageMeter()
+        self._budget_check = budget_check
         self._fallbacks = SlideFallback(catalog)
         self._fitter = LayoutFitter()
 
@@ -76,6 +82,8 @@ class DeckGenerator:
             ctx.catalog,
             run_config=ctx.run_config,
             visuals=ctx.visuals,
+            meter=ctx.meter,
+            budget_check=ctx.ensure_budget,
         )
 
     async def generate(self, plan: Plan) -> DeckReport:
@@ -215,13 +223,20 @@ class DeckGenerator:
                 builder.SPEC, strict_json_schema=self._catalog.strict(kind)
             ),
         )
-        result = await Runner.run(
-            agent,
-            self._fill_prompt(draft, plan, kind, feedback),
-            max_turns=FILL_MAX_TURNS,
-            run_config=self._run_config,
-            session=None,
-        )
+        if self._budget_check is not None:
+            await self._budget_check()  # each slide is a model call: stop the build at the budget
+        try:
+            result = await Runner.run(
+                agent,
+                self._fill_prompt(draft, plan, kind, feedback),
+                max_turns=FILL_MAX_TURNS,
+                run_config=self._run_config,
+                session=None,
+            )
+        except AgentsException as error:
+            self._meter.add_failed(error)
+            raise
+        self._meter.add(result.context_wrapper.usage)
         spec = builder.SPEC.model_validate(result.final_output)
         slide = Slide(
             id=draft.id,

@@ -8,7 +8,7 @@ from agents import Agent, RunConfig, Runner
 from decks.agents.context import ProjectContext
 from decks.agents.events import SdkEventMapper
 from decks.agents.exceptions import AgentsError
-from decks.agents.models import ErrorEvent, RunStarted, StreamEvent, Token
+from decks.agents.models import ErrorEvent, RunStarted, StreamEvent, Token, UsageUpdated
 from decks.models.build import Phase
 from decks.repos.exceptions import RepositoryError
 
@@ -71,7 +71,16 @@ class ProjectRunner:
                 ErrorEvent(code="InternalServerError", message="internal server error")
             )
         finally:
-            await context.sink.close()
+            try:
+                await self._settle_usage(context)
+            finally:
+                await context.sink.close()
+
+    async def _settle_usage(self, context: ProjectContext) -> None:
+        """Store the tokens of the turn, also when it failed, and tell the client."""
+        stored = await context.repos.usage.record(context.meter.total)
+        if stored is not None and context.meter.total.requests:
+            await context.sink.emit(UsageUpdated.of(stored))
 
     async def _run_turn(self, query: str, context: ProjectContext) -> None:
         repos = context.repos
@@ -86,11 +95,19 @@ class ProjectRunner:
             run_config=self._run_config,
             max_turns=self._max_turns,
         )
+        context.run_usage = result.context_wrapper.usage
         mapper = SdkEventMapper()
-        async for raw in result.stream_events():
-            event = mapper.map(raw)
-            if event is not None:
-                await context.sink.emit(event)
+        try:
+            async for raw in result.stream_events():
+                event = mapper.map(raw)
+                if event is not None:
+                    await context.sink.emit(event)
+        finally:
+            # The SDK run goes on in its own task: stop it, so that no call is left uncounted.
+            if not result.is_complete:
+                result.cancel()
+            context.meter.add(result.context_wrapper.usage)
+            context.run_usage = None
         # A question ends the interviewer's run, so it has no reply text to stream.
         if not context.sink.has_emitted("token") and not context.sink.has_emitted("question"):
             await context.sink.emit(Token(text=str(result.final_output or "")))

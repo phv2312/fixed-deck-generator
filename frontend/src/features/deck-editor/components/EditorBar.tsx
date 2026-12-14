@@ -61,24 +61,33 @@ interface EditorBarProps {
   onAskAi: () => void;
 }
 
-/** One short bar: add an element, ask the assistant. The save state and notes sit beside it. */
+/** The save state and the warnings of the slide. */
+export function EditorStatus({ editor }: { editor: DeckEditorState }): React.JSX.Element {
+  const { issues, saving } = editor;
+  return (
+    <div className="flex items-center gap-2">
+      <Typography variant="caption" color="text.secondary" role="status" noWrap>
+        {saving ? B.saving : B.saved}
+      </Typography>
+      {issues.length > 0 && (
+        <Chip icon={<WarningAmber />} color="warning" variant="outlined" label={EDITOR_TEXTS.issues.label(issues.length)}
+          title={issues.map((issue) => issue.suggestion).join("\n")} />
+      )}
+    </div>
+  );
+}
+
+/** One short bar: add an element, ask the assistant. A notice shows under it. */
 export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Element {
-  const { issues, notice, saving } = editor;
+  const { notice } = editor;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <Paper elevation={0} sx={{ display: "flex", alignItems: "center", gap: 0.5, p: 0.5, borderRadius: 1, border: 1, borderColor: "divider", boxShadow: 2 }}>
+      <div className="flex justify-center">
+        <Paper elevation={0} sx={{ display: "flex", alignItems: "center", gap: 0.5, p: 0.5, borderRadius: 1, boxShadow: 2 }}>
           <AddButtons editor={editor} />
           <Divider orientation="vertical" flexItem />
-          <Button startIcon={<AutoAwesome />} onClick={onAskAi} sx={{ borderRadius: 0.5 }}>{B.askAi}</Button>
+          <Button startIcon={<AutoAwesome />} onClick={onAskAi} sx={{ borderRadius: 0.5, whiteSpace: "nowrap" }}>{B.askAi}</Button>
         </Paper>
-        <Typography variant="caption" color="text.secondary" role="status">
-          {saving ? B.saving : B.saved}
-        </Typography>
-        {issues.length > 0 && (
-          <Chip icon={<WarningAmber />} color="warning" variant="outlined" label={EDITOR_TEXTS.issues.label(issues.length)}
-            title={issues.map((issue) => issue.suggestion).join("\n")} />
-        )}
       </div>
       {notice && <Alert severity="info" onClose={editor.dismissNotice}>{notice}</Alert>}
     </div>

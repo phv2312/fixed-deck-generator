@@ -17,6 +17,8 @@ interface Options {
   projectId: string;
   /** Called for each event of a turn that this tab sent. */
   onEvent?: (event: StreamEvent) => void;
+  /** Called with the error code when the message could not start or the stream failed. */
+  onError?: (code: string) => void;
 }
 
 const UNKNOWN_CODE = "UnknownError";
@@ -26,7 +28,7 @@ function errorCodeOf(error: unknown): string {
 }
 
 /** Send chat messages and follow the turn that answers them. */
-export function useChatTurn({ projectId, onEvent }: Options): ChatTurn {
+export function useChatTurn({ projectId, onEvent, onError }: Options): ChatTurn {
   const client = useQueryClient();
   const history = useChat(projectId);
   const [state, dispatch] = useReducer(turnReducer, INITIAL_TURN);
@@ -48,7 +50,11 @@ export function useChatTurn({ projectId, onEvent }: Options): ChatTurn {
         },
       });
     } catch (error) {
-      if (!(error instanceof DOMException)) dispatch({ type: "fail", code: errorCodeOf(error) });
+      if (!(error instanceof DOMException)) {
+        const code = errorCodeOf(error);
+        dispatch({ type: "fail", code });
+        onError?.(code);
+      }
     } finally {
       await refreshChat(client, projectId);
       dispatch({ type: "finish" });
