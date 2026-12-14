@@ -6,8 +6,7 @@ from decks.agents import ProjectContext, ProjectRunner
 from decks.agents.catalog import SlideCatalog
 from decks.agents.events import EventSink
 from decks.agents.models import StreamEvent
-from decks.api.chat.exceptions import ToolCallNotFoundError, ToolFieldNotFoundError
-from decks.api.chat.models import ChatTranscript, FieldValue
+from decks.api.chat.models import ChatTranscript
 from decks.repos import ProjectRepositories
 
 
@@ -19,14 +18,6 @@ class ChatHistoryService:
         repos = await self._repositories.for_project(project_id)
         items = await repos.chat.get_items()
         return ChatTranscript(items)
-
-    async def field(self, project_id: str, call_id: str, key: str) -> FieldValue:
-        values = (await self.transcript(project_id)).values_of(call_id)
-        if values is None:
-            raise ToolCallNotFoundError(project_id, call_id)
-        if key not in values:
-            raise ToolFieldNotFoundError(call_id, key)
-        return values[key]
 
 
 class ChatTurnService:

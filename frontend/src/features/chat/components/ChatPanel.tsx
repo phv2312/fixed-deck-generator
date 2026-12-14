@@ -1,18 +1,10 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
 
 import { Composer } from "@/features/chat/components/Composer";
-import { FieldViewer } from "@/features/chat/components/FieldViewer";
 import { MessageList } from "@/features/chat/components/MessageList";
 import { CHAT_TEXTS } from "@/features/chat/texts";
-import type { ToolCall, ToolField } from "@/features/chat/types";
 import type { ChatTurn } from "@/features/chat/useChatTurn";
-
-interface Viewing {
-  title: string;
-  field: ToolField;
-}
 
 interface ChatPanelProps {
   projectId: string;
@@ -21,11 +13,8 @@ interface ChatPanelProps {
   unavailable: boolean;
 }
 
-/** The chat of one project: messages, the running turn, the composer, and the full-value viewer. */
+/** The chat of one project: messages, the running turn and the composer. */
 export function ChatPanel({ projectId, turn, unavailable }: ChatPanelProps): React.JSX.Element {
-  const [viewing, setViewing] = useState<Viewing | null>(null);
-  const showAll = (call: ToolCall, field: ToolField): void => setViewing({ title: `${call.name} · ${field.key}`, field });
-
   return (
     <Box
       component="section"
@@ -38,11 +27,10 @@ export function ChatPanel({ projectId, turn, unavailable }: ChatPanelProps): Rea
         </Typography>
       ) : (
         <>
-          <MessageList projectId={projectId} turn={turn} onShowAll={showAll} />
+          <MessageList projectId={projectId} turn={turn} />
           <Composer projectId={projectId} busy={turn.busy} onSend={(message) => void turn.send(message)} />
         </>
       )}
-      {viewing && !unavailable ? <FieldViewer title={viewing.title} field={viewing.field} onClose={() => setViewing(null)} /> : null}
     </Box>
   );
 }

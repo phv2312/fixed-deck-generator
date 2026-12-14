@@ -1,15 +1,12 @@
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Self
+from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from decks.agents.models import Question
 
-PREVIEW_CHARS = 200
-SUMMARY_CHARS = 100
-SNIFF_CHARS = 2000
 QUESTION_TOOL = "ask_user_question"
 
 type Item = Mapping[str, object]
@@ -17,64 +14,15 @@ type ToolStatus = Literal["running", "done", "error"]
 type Role = Literal["user", "assistant"]
 
 
-class FieldValue(BaseModel):
-    """The full text of one input or output of a tool call, with its media type."""
-
-    content: str
-    mime: str
-
-    @classmethod
-    def of(cls, value: object) -> Self:
-        if isinstance(value, str):
-            return cls(content=value, mime=cls._mime_of_text(value))
-        return cls(content=json.dumps(value, ensure_ascii=False), mime="application/json")
-
-    @property
-    def size(self) -> int:
-        return len(self.content.encode())
-
-    @property
-    def preview(self) -> str:
-        return self.content[:PREVIEW_CHARS]
-
-    @property
-    def extension(self) -> str:
-        return {"image/svg+xml": "svg", "application/json": "json"}.get(self.mime, "txt")
-
-    @staticmethod
-    def _mime_of_text(text: str) -> str:
-        head = text.lstrip()
-        if head.startswith(("<svg", "<?xml")) and "<svg" in head[:SNIFF_CHARS]:
-            return "image/svg+xml"
-        if head[:1] in ("{", "["):
-            try:
-                json.loads(head)
-            except ValueError:
-                return "text/plain"
-            return "application/json"
-        return "text/plain"
-
-
-class ToolField(BaseModel):
-    """One input or output of a tool call, without its full value."""
-
-    key: str
-    size: int
-    mime: str
-    preview: str
-
-
 class ToolCall(BaseModel):
     """One tool call of an assistant turn."""
 
     id: str
     name: str
-    summary: str
     status: ToolStatus
     duration_ms: int | None = Field(
         default=None, description="Not stored in chat.json, so it is always None for now."
     )
-    fields: list[ToolField]
 
 
 class ChatMessage(BaseModel):
@@ -92,21 +40,7 @@ class _RawCall:
     id: str
     name: str
     arguments: dict[str, object]
-    output: str | None = None
-
-    @property
-    def values(self) -> dict[str, FieldValue]:
-        values = {f"input.{key}": FieldValue.of(value) for key, value in self.arguments.items()}
-        if self.output is not None:
-            values["output"] = FieldValue.of(self.output)
-        return values
-
-    @property
-    def summary(self) -> str:
-        question = self.question
-        text = question.question if question is not None else (self.output or "")
-        line = " ".join(text.split())[:SUMMARY_CHARS]
-        return line or self.name
+    finished: bool = False
 
     @property
     def question(self) -> Question | None:
@@ -118,17 +52,11 @@ class _RawCall:
             return None
 
     def to_tool_call(self, *, running: bool) -> ToolCall:
-        if self.output is not None:
+        if self.finished:
             status: ToolStatus = "done"
         else:
             status = "running" if running else "error"
-        fields = [
-            ToolField(key=key, size=v.size, mime=v.mime, preview=v.preview)
-            for key, v in self.values.items()
-        ]
-        return ToolCall(
-            id=self.id, name=self.name, summary=self.summary, status=status, fields=fields
-        )
+        return ToolCall(id=self.id, name=self.name, status=status)
 
 
 @dataclass
@@ -182,13 +110,6 @@ class ChatTranscript:
             return None
         return self._turns[-1].question
 
-    def values_of(self, call_id: str) -> dict[str, FieldValue] | None:
-        for turn in self._turns:
-            for call in turn.calls:
-                if call.id == call_id:
-                    return call.values
-        return None
-
     @classmethod
     def _parse(cls, items: Sequence[Item]) -> list[_Turn]:
         turns: list[_Turn] = []
@@ -216,7 +137,7 @@ class ChatTranscript:
             elif kind == "function_call_output":
                 matching = calls.get(str(item.get("call_id", "")))
                 if matching is not None:
-                    matching.output = FieldValue.of(item.get("output", "")).content
+                    matching.finished = True
             elif text := cls._text_of(item.get("content")):
                 current.texts.append(text)
         return turns

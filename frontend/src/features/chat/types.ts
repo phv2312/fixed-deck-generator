@@ -1,20 +1,10 @@
 export type ToolStatus = "running" | "done" | "error";
 
-export interface ToolField {
-  key: string;
-  size: number;
-  mime: string;
-  preview: string;
-  url: string;
-}
-
 export interface ToolCall {
   id: string;
   name: string;
-  summary: string;
   status: ToolStatus;
   duration_ms: number | null;
-  fields: ToolField[];
 }
 
 export interface Question {

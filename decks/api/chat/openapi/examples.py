@@ -4,7 +4,6 @@ from decks.api.chat.payloads import (
     ChatHistoryResponse,
     ChatMessageResponse,
     ToolCallResponse,
-    ToolFieldResponse,
 )
 from decks.api.payloads import QuestionResponse
 
@@ -14,7 +13,6 @@ QUESTION: Final = QuestionResponse(
     allow_multiple=False,
     free_text=True,
 )
-FIELD_URL: Final = "/api/v1/projects/4f1c9a2e/tool-calls/call_1/fields/{key}"
 
 
 class ChatExamples:
@@ -35,18 +33,8 @@ class ChatExamples:
                     ToolCallResponse(
                         id="call_1",
                         name="ask_user_question",
-                        summary="Who is the deck for?",
                         status="done",
                         duration_ms=None,
-                        fields=[
-                            ToolFieldResponse(
-                                key="input.question",
-                                size=20,
-                                mime="text/plain",
-                                preview="Who is the deck for?",
-                                url=FIELD_URL.format(key="input.question"),
-                            )
-                        ],
                     )
                 ],
                 question=QUESTION,
