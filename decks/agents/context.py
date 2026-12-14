@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import asyncio
+from dataclasses import dataclass, field
 from typing import Self
 
 from agents import RunConfig
@@ -21,6 +22,9 @@ class ProjectContext:
     run_config: RunConfig | None = None
     plan_checks: int = 0  # final_check calls of this turn
     repairs_remaining: int = MAX_REPAIRS  # fix_slide calls that are left in this turn
+    # Tool calls of one turn can run in parallel. An edit reads the deck, then commits it, so
+    # two edits at the same time would lose one change.
+    edit_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def count_plan_check(self) -> int:
         """Count one final_check call and return how many this turn has made."""

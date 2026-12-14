@@ -39,10 +39,11 @@ async def fix_slide(
 ) -> str:
     """Rebuild one slide with the given instructions. It uses one repair."""
     context = ctx.context
-    left = context.use_repair()
-    generator = DeckGenerator.from_context(context)
-    issues = await generator.fix_slide(await context.repos.plan.get(), slide_id, instructions)
-    return CheckReport.of(issues, left).model_dump_json()
+    async with context.edit_lock:
+        left = context.use_repair()
+        generator = DeckGenerator.from_context(context)
+        issues = await generator.fix_slide(await context.repos.plan.get(), slide_id, instructions)
+        return CheckReport.of(issues, left).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)
@@ -57,9 +58,10 @@ async def update_element(
     ctx: RunContextWrapper[ProjectContext], slide_id: str, element_id: str, patch: StylePatch
 ) -> str:
     """Change the style of one element: font, colour, bold, italic, underline, fill."""
-    editor = DeckEditor.from_context(ctx.context)
-    change = await editor.update_element(slide_id, element_id, patch)
-    return change.summary.model_dump_json(exclude_none=True)
+    async with ctx.context.edit_lock:
+        editor = DeckEditor.from_context(ctx.context)
+        change = await editor.update_element(slide_id, element_id, patch)
+        return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
@@ -72,9 +74,10 @@ async def set_text(
     autofit: bool = True,
 ) -> str:
     """Replace the text of one element. With autofit the font shrinks until the text fits."""
-    editor = DeckEditor.from_context(ctx.context)
-    change = await editor.set_text(slide_id, element_id, text, autofit=autofit)
-    return change.summary.model_dump_json(exclude_none=True)
+    async with ctx.context.edit_lock:
+        editor = DeckEditor.from_context(ctx.context)
+        change = await editor.set_text(slide_id, element_id, text, autofit=autofit)
+        return change.summary.model_dump_json(exclude_none=True)
 
 
 @function_tool(failure_error_function=tool_error)
@@ -89,9 +92,10 @@ async def set_table(
     Read the slide first: the table text lists every row. Send every row again, the header
     first, with the same number of cells in each row.
     """
-    editor = DeckEditor.from_context(ctx.context)
-    change = await editor.set_table(slide_id, element_id, rows)
-    return change.summary.model_dump_json(exclude_none=True)
+    async with ctx.context.edit_lock:
+        editor = DeckEditor.from_context(ctx.context)
+        change = await editor.set_table(slide_id, element_id, rows)
+        return change.summary.model_dump_json(exclude_none=True)
 
 
 DECK_TOOLS = [generate_deck, check_deck, fix_slide, read_slide, update_element, set_text, set_table]
