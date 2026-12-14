@@ -1,12 +1,12 @@
 import ArrowBack from "@mui/icons-material/ArrowBack";
 import ChatBubbleOutlined from "@mui/icons-material/ChatBubbleOutlined";
-import ChevronLeft from "@mui/icons-material/ChevronLeft";
 import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import { Link as RouterLink } from "react-router-dom";
 
 import { PhaseChip, projectTitle, type Project } from "@/features/projects";
 import { PAGE_TEXTS } from "@/pages/texts";
+import { CollapsePanelIcon } from "@/shared/ui";
 
 interface ProjectHeaderProps {
   project: Project | undefined;
@@ -33,7 +33,7 @@ export function ProjectHeader({ project, failed, working, chatOpen, onToggleChat
       {project ? <PhaseChip phase={project.phase} working={working} /> : null}
       <IconButton size="small" aria-label={toggleLabel} title={toggleLabel} onClick={onToggleChat}
         sx={{ ml: "auto", display: { xs: "none", lg: "inline-flex" } }}>
-        {chatOpen ? <ChevronLeft /> : <ChatBubbleOutlined />}
+        {chatOpen ? <CollapsePanelIcon /> : <ChatBubbleOutlined />}
       </IconButton>
     </div>
   );

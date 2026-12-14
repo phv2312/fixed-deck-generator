@@ -1,15 +1,10 @@
-import { apiRequest, apiText, streamRequest } from "@/shared/api";
+import { apiRequest, streamRequest } from "@/shared/api";
 import type { ChatHistory, StreamEvent, Upload } from "@/features/chat/types";
 
 const projectPath = (projectId: string): string => `/api/v1/projects/${projectId}`;
 
 export function getChat(projectId: string, signal?: AbortSignal): Promise<ChatHistory> {
   return apiRequest<ChatHistory>(`${projectPath(projectId)}/chat`, { signal });
-}
-
-/** Read the full value of a tool field. `url` is the path that the history gives. */
-export function getToolField(url: string, signal?: AbortSignal): Promise<string> {
-  return apiText(url, { signal });
 }
 
 export function getUploads(projectId: string, signal?: AbortSignal): Promise<{ items: Upload[]; total: number }> {

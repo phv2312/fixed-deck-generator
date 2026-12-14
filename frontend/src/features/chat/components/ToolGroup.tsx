@@ -7,18 +7,17 @@ import { useState } from "react";
 import { ToolRow } from "@/features/chat/components/ToolRow";
 import { countTools } from "@/features/chat/format";
 import { CHAT_TEXTS } from "@/features/chat/texts";
-import type { ToolCall, ToolField } from "@/features/chat/types";
+import type { ToolCall } from "@/features/chat/types";
 
 interface ToolGroupProps {
   id: string;
   calls: ToolCall[];
   /** The group of a running turn shows its title as "Using tools". */
   live?: boolean;
-  onShowAll: (call: ToolCall, field: ToolField) => void;
 }
 
 /** All tool calls of one assistant turn behind one expander. */
-export function ToolGroup({ id, calls, live = false, onShowAll }: ToolGroupProps): React.JSX.Element {
+export function ToolGroup({ id, calls, live = false }: ToolGroupProps): React.JSX.Element {
   const counts = countTools(calls);
   // A running turn shows its tools, so the user sees which tool works now.
   const [open, setOpen] = useState(live);
@@ -47,7 +46,7 @@ export function ToolGroup({ id, calls, live = false, onShowAll }: ToolGroupProps
           sx={{ m: 0, p: 0, listStyle: "none", maxHeight: 360, overflowY: "auto", border: 1, borderColor: "divider", borderRadius: 1 }}
         >
           {calls.map((call) => (
-            <ToolRow key={call.id} call={call} onShowAll={onShowAll} />
+            <ToolRow key={call.id} call={call} />
           ))}
         </Box>
       ) : null}

@@ -16,14 +16,6 @@ class ChatDocs:
     HISTORY: ClassVar[RouteDoc] = RouteDoc(
         "Read the chat history",
         "Return the whole chat, oldest message first. An assistant message lists the tool calls "
-        "of its turn. A call has a short summary and its fields without their full values; each "
-        "field has a `url` for the full value. `pending_question` is the question that waits for "
-        "an answer. Send the answer as the next chat message.",
-    )
-    FIELD: ClassVar[RouteDoc] = RouteDoc(
-        "Read one tool field",
-        "Return the full value of one input or output of a tool call, with its own media type "
-        "(`text/plain`, `application/json` or `image/svg+xml`). Add `download=true` to get it as "
-        "a file. The value is sent with a `sandbox` Content-Security-Policy, so a script in an "
-        "SVG does not run.",
+        "of its turn. A call has its name and status. `pending_question` is the question that "
+        "waits for an answer. Send the answer as the next chat message.",
     )

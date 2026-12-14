@@ -3,31 +3,27 @@ import { useEffect, useRef } from "react";
 
 import { AssistantMessage, LiveMessage, UserMessage } from "@/features/chat/components/Messages";
 import { useChat, useUploads } from "@/features/chat/queries";
-import type { ChatMessage, ToolCall, ToolField, Upload } from "@/features/chat/types";
+import type { ChatMessage, Upload } from "@/features/chat/types";
 import type { ChatTurn } from "@/features/chat/useChatTurn";
 import { ApiError, errorText } from "@/shared/api";
 import { ErrorState, LoadingState } from "@/shared/ui";
 
-type ShowAll = (call: ToolCall, field: ToolField) => void;
-
 interface MessageListProps {
   projectId: string;
   turn: ChatTurn;
-  onShowAll: ShowAll;
 }
 
 interface HistoryProps {
   messages: ChatMessage[];
   uploads: Upload[];
-  onShowAll: ShowAll;
 }
 
-function HistoryMessages({ messages, uploads, onShowAll }: HistoryProps): React.JSX.Element[] {
+function HistoryMessages({ messages, uploads }: HistoryProps): React.JSX.Element[] {
   return messages.map((message) =>
     message.role === "user" ? (
       <UserMessage key={message.id} text={message.text} uploads={uploads} />
     ) : (
-      <AssistantMessage key={message.id} message={message} onShowAll={onShowAll} />
+      <AssistantMessage key={message.id} message={message} />
     ),
   );
 }
@@ -42,14 +38,13 @@ interface TailProps {
   turn: ChatTurn;
   pending: string | null;
   uploads: Upload[];
-  onShowAll: ShowAll;
 }
 
-function TurnTail({ turn, pending, uploads, onShowAll }: TailProps): React.JSX.Element {
+function TurnTail({ turn, pending, uploads }: TailProps): React.JSX.Element {
   return (
     <>
       {pending ? <UserMessage text={pending} uploads={uploads} /> : null}
-      {turn.live ? <LiveMessage live={turn.live} onShowAll={onShowAll} /> : null}
+      {turn.live ? <LiveMessage live={turn.live} /> : null}
       {turn.errorCode ? <Alert severity="error">{errorText(new ApiError(turn.errorCode, "", 0, null))}</Alert> : null}
     </>
   );
@@ -66,7 +61,7 @@ function HistoryState({ history }: { history: ReturnType<typeof useChat> }): Rea
 }
 
 /** The messages of the history, then the message that is on its way, then the turn that runs. */
-export function MessageList({ projectId, turn, onShowAll }: MessageListProps): React.JSX.Element {
+export function MessageList({ projectId, turn }: MessageListProps): React.JSX.Element {
   const history = useChat(projectId);
   const uploads = useUploads(projectId).data ?? [];
   const endRef = useRef<HTMLDivElement>(null);
@@ -80,8 +75,8 @@ export function MessageList({ projectId, turn, onShowAll }: MessageListProps): R
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       <HistoryState history={history} />
-      <HistoryMessages messages={messages} uploads={uploads} onShowAll={onShowAll} />
-      <TurnTail turn={turn} pending={pending} uploads={uploads} onShowAll={onShowAll} />
+      <HistoryMessages messages={messages} uploads={uploads} />
+      <TurnTail turn={turn} pending={pending} uploads={uploads} />
       <div ref={endRef} />
     </div>
   );

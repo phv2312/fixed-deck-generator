@@ -32,22 +32,5 @@ export const CHAT_TEXTS = {
       return parts.length > 0 ? parts.join(", ") : "All done";
     },
     status: { running: "Running", done: "Done", error: "Failed" } satisfies Record<ToolStatus, string>,
-    noDetails: "No details for this call.",
-  },
-  field: {
-    meta: (size: string, mime: string): string => `${size} · ${mime}`,
-    showAll: "Show all",
-    copy: "Copy",
-    copied: "Copied",
-    previewAlt: (key: string): string => `Preview of ${key}`,
-  },
-  viewer: {
-    label: (title: string): string => `Full value of ${title}`,
-    copy: "Copy",
-    copied: "Copied",
-    download: "Download",
-    close: "Close",
-    loading: "Loading the full value",
-    source: "Source",
   },
 } as const;

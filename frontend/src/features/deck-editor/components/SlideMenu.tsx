@@ -1,4 +1,4 @@
-import MoreHoriz from "@mui/icons-material/MoreHoriz";
+import MoreVert from "@mui/icons-material/MoreVert";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -32,9 +32,9 @@ export function SlideMenu({ number, disabled, canDelete, onAddAfter, ...slide }:
     <>
       <IconButton size="small" className="slide-menu" aria-label={label} title={label} aria-haspopup="menu"
         aria-expanded={anchor !== null} disabled={disabled} onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ position: "absolute", top: 4, right: 4, p: 0.25, bgcolor: "background.paper", border: 1, borderColor: "divider",
-          "&:hover": { bgcolor: "background.paper" }, "&.Mui-disabled": { visibility: "hidden" } }}>
-        <MoreHoriz fontSize="small" />
+        sx={{ position: "absolute", top: 3, right: 3, p: 0, width: 24, height: 24, minWidth: 0, minHeight: 0, borderRadius: 0.5, color: "common.white", bgcolor: "rgba(20, 20, 20, 0.85)",
+          "&:hover": { bgcolor: "rgba(20, 20, 20, 0.85)" }, "&.Mui-disabled": { visibility: "hidden" } }}>
+        <MoreVert sx={{ fontSize: 18 }} />
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
         <MenuItem onClick={() => pick(onAddAfter)}>{EDITOR_TEXTS.addAfter}</MenuItem>

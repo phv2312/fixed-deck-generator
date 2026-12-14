@@ -78,14 +78,6 @@ async def test_history_lists_messages_tool_calls_and_the_pending_question(
         ("c1", "done", None),
         ("c2", "done", None),
     ]
-    svg_field = tools[0]["fields"][0]
-    assert svg_field == {
-        "key": "input.svg",
-        "size": len(SVG.encode()),
-        "mime": "image/svg+xml",
-        "preview": SVG[:200],
-        "url": f"/api/v1/projects/{project}/tool-calls/c1/fields/input.svg",
-    }
     question = body["pending_question"]
     assert question["question"] == "Who is the deck for?"
     assert question["options"] == ["Students", "ML engineers"]
@@ -108,50 +100,6 @@ async def test_history_clears_the_question_after_the_answer(
     body = (await client.get(f"/api/v1/projects/{project}/chat")).json()
     assert [m["role"] for m in body["messages"]] == ["user", "assistant", "user", "assistant"]
     assert body["pending_question"] is None
-
-
-async def test_field_returns_the_full_value_with_its_own_type(
-    client: AsyncClient, project: str, write_chat: WriteChat
-) -> None:
-    await write_chat(
-        project,
-        [{"role": "user", "content": "go"}, call("c1", "pic", {"svg": SVG}), output("c1", "ok")],
-    )
-    response = await client.get(f"/api/v1/projects/{project}/tool-calls/c1/fields/input.svg")
-    assert response.status_code == 200
-    assert response.text == SVG
-    assert response.headers["content-type"].startswith("image/svg+xml")
-    assert "sandbox" in response.headers["content-security-policy"]
-    assert response.headers["x-content-type-options"] == "nosniff"
-    assert "content-disposition" not in response.headers
-    output_field = await client.get(f"/api/v1/projects/{project}/tool-calls/c1/fields/output")
-    assert output_field.text == "ok"
-    assert output_field.headers["content-type"].startswith("text/plain")
-
-
-async def test_field_download_sets_a_file_name(
-    client: AsyncClient, project: str, write_chat: WriteChat
-) -> None:
-    await write_chat(project, [{"role": "user", "content": "go"}, call("c1", "pic", {"svg": SVG})])
-    response = await client.get(
-        f"/api/v1/projects/{project}/tool-calls/c1/fields/input.svg", params={"download": "true"}
-    )
-    assert response.headers["content-disposition"] == 'attachment; filename="c1-input.svg.svg"'
-
-
-async def test_field_errors(client: AsyncClient, project: str, write_chat: WriteChat) -> None:
-    await write_chat(project, [{"role": "user", "content": "go"}, call("c1", "pic", {"a": 1})])
-    base = f"/api/v1/projects/{project}/tool-calls"
-    missing_call = await client.get(f"{base}/nope/fields/output")
-    assert (missing_call.status_code, missing_call.json()["code"]) == (404, "ToolCallNotFoundError")
-    missing_field = await client.get(f"{base}/c1/fields/output")
-    assert (missing_field.status_code, missing_field.json()["code"]) == (
-        404,
-        "ToolFieldNotFoundError",
-    )
-    assert (await client.get(f"{base}/c1/fields/bad key")).status_code == 422
-    unknown_project = await client.get("/api/v1/projects/missing/tool-calls/c1/fields/output")
-    assert unknown_project.json()["code"] == "ProjectNotFoundError"
 
 
 def test_every_route_is_documented() -> None:

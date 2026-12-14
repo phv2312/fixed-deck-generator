@@ -44,7 +44,7 @@ function finishTool(tools: ToolCall[], name: string, ok: boolean): ToolCall[] {
 }
 
 function startTool(tools: ToolCall[], name: string): ToolCall[] {
-  const tool: ToolCall = { id: `live-${tools.length}`, name, summary: "", status: "running", duration_ms: null, fields: [] };
+  const tool: ToolCall = { id: `live-${tools.length}`, name, status: "running", duration_ms: null };
   return [...tools, tool];
 }
 

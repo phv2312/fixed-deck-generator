@@ -6,10 +6,8 @@ import Markdown from "react-markdown";
 import { MessageText } from "@/features/chat/components/MessageText";
 import { ToolGroup } from "@/features/chat/components/ToolGroup";
 import { CHAT_TEXTS } from "@/features/chat/texts";
-import type { ChatMessage, ToolCall, ToolField, Upload } from "@/features/chat/types";
+import type { ChatMessage, Upload } from "@/features/chat/types";
 import type { LiveTurn } from "@/features/chat/turnReducer";
-
-type ShowAll = (call: ToolCall, field: ToolField) => void;
 
 export function UserMessage({ text, uploads }: { text: string; uploads: Upload[] }): React.JSX.Element {
   return (
@@ -33,16 +31,15 @@ function AssistantText({ text }: { text: string }): React.JSX.Element {
 
 interface AssistantMessageProps {
   message: ChatMessage;
-  onShowAll: ShowAll;
 }
 
 /** One assistant turn. A question turn shows the question as its text. */
-export function AssistantMessage({ message, onShowAll }: AssistantMessageProps): React.JSX.Element {
+export function AssistantMessage({ message }: AssistantMessageProps): React.JSX.Element {
   const text = message.text || message.question?.question || "";
   return (
     <div className="flex max-w-full flex-col gap-2">
       {message.tool_calls.length > 0 ? (
-        <ToolGroup id={message.id} calls={message.tool_calls} onShowAll={onShowAll} />
+        <ToolGroup id={message.id} calls={message.tool_calls} />
       ) : null}
       {text ? <AssistantText text={text} /> : null}
     </div>
@@ -51,14 +48,13 @@ export function AssistantMessage({ message, onShowAll }: AssistantMessageProps):
 
 interface LiveMessageProps {
   live: LiveTurn;
-  onShowAll: ShowAll;
 }
 
 /** The turn that runs now: tools so far and the text that streams in. */
-export function LiveMessage({ live, onShowAll }: LiveMessageProps): React.JSX.Element {
+export function LiveMessage({ live }: LiveMessageProps): React.JSX.Element {
   return (
     <div className="flex max-w-full flex-col gap-2" aria-live="polite">
-      {live.tools.length > 0 ? <ToolGroup id="live" calls={live.tools} live onShowAll={onShowAll} /> : null}
+      {live.tools.length > 0 ? <ToolGroup id="live" calls={live.tools} live /> : null}
       {live.text ? <AssistantText text={live.text} /> : null}
       {live.text === "" ? (
         <div role="status" className="flex items-center gap-2">
