@@ -11,10 +11,12 @@ interface ScaledFrameProps {
   height: number;
   /** Load the page only when it comes near the screen. Use it for a long list. */
   lazy?: boolean;
+  /** Makes the frame take the mouse and lets the parent read its document. The page runs no script. */
+  onLoad?: (frame: HTMLIFrameElement) => void;
 }
 
-/** A page of the backend, scaled to the width of its box. It ignores the mouse and the keyboard. */
-export function ScaledFrame({ src, title, width, height, lazy = false }: ScaledFrameProps): React.JSX.Element {
+/** A page of the backend, scaled to the width of its box. It ignores the mouse and the keyboard, unless `onLoad` is set. */
+export function ScaledFrame({ src, title, width, height, lazy = false, onLoad }: ScaledFrameProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const scale = useElementWidth(ref) / width;
   return (
@@ -22,7 +24,8 @@ export function ScaledFrame({ src, title, width, height, lazy = false }: ScaledF
       <iframe
         title={title}
         src={src}
-        sandbox=""
+        sandbox={onLoad ? "allow-same-origin" : ""}
+        onLoad={onLoad ? (event) => onLoad(event.currentTarget) : undefined}
         loading={lazy ? "lazy" : "eager"}
         tabIndex={-1}
         style={{
@@ -30,7 +33,7 @@ export function ScaledFrame({ src, title, width, height, lazy = false }: ScaledF
           top: 0,
           left: 0,
           border: 0,
-          pointerEvents: "none",
+          pointerEvents: onLoad ? "auto" : "none",
           width,
           height,
           transform: `scale(${scale})`,

@@ -1,123 +1,112 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
-import { STALE_CODE } from "@/features/deck-editor/constants";
-import { moveChanges } from "@/features/deck-editor/geometry";
-import { useAiEdit } from "@/features/deck-editor/hooks/useAiEdit";
+import { historyOf } from "@/features/deck-editor/history";
+import type { Histories } from "@/features/deck-editor/history";
+import { slideHtmlUrl } from "@/features/deck-editor/api";
+import { useFrameRevision } from "@/features/deck-editor/hooks/useFrameRevision";
+import { useSlideEdits } from "@/features/deck-editor/hooks/useSlideEdits";
+import { useSlideDom } from "@/features/deck-editor/hooks/useSlideDom";
+import type { SlideDom } from "@/features/deck-editor/hooks/useSlideDom";
 import { useDeck, useEditDeck } from "@/features/deck-editor/queries";
-import { EDITOR_TEXTS } from "@/features/deck-editor/texts";
-import type { Deck, DeckElement, DeckSlide, EditOp, EditResult, LayoutIssue, NewKind, OrderMove } from "@/features/deck-editor/types";
-import { ApiError } from "@/shared/api";
-
-function noticeFor(error: unknown): string {
-  if (!(error instanceof ApiError)) return EDITOR_TEXTS.notice.failed;
-  if (error.code === STALE_CODE) return EDITOR_TEXTS.notice.stale;
-  if (error.code === "TurnInProgressError") return EDITOR_TEXTS.notice.busy;
-  if (error.code === "InvalidElementChangeError") return EDITOR_TEXTS.notice.invalid;
-  return EDITOR_TEXTS.notice.failed;
-}
-
-/** The selection after an edit: a new id, null to clear it, undefined to keep it. */
-function selectionAfter(op: EditOp, result: EditResult | undefined): string | null | undefined {
-  if (op.kind === "remove") return null;
-  if ((op.kind === "add" || op.kind === "duplicate") && result?.element) return result.element.id;
-  return undefined;
-}
+import type { Deck, DeckSlide, Path, TableOp, UnitKind } from "@/features/deck-editor/types";
 
 export interface DeckEditorState {
+  projectId: string;
   deck: Deck | undefined;
   query: ReturnType<typeof useDeck>;
   slide: DeckSlide | undefined;
   slideIndex: number;
-  selected: DeckElement | undefined;
+  /** The page of the open slide. It changes when the page must load again, not after each save. */
+  frameSrc: string | null;
+  dom: SlideDom;
+  /** The selected unit, as child indexes from the section. */
+  path: Path | null;
+  kind: UnitKind | null;
   editingText: boolean;
   notice: string | null;
-  issues: LayoutIssue[];
   saving: boolean;
-  /** True while the AI edits an element. Every other edit is off. */
+  /** True while the AI edits the slide. Every other edit is off. */
   aiBusy: boolean;
   /** True while the assistant works on the deck. Every edit is off. */
   locked: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
   selectSlide: (index: number) => void;
-  select: (id: string | null) => void;
-  startTextEdit: () => void;
-  stopTextEdit: () => void;
-  dismissNotice: () => void;
-  /** Edit the selected element with AI. It resolves to null, or to the text of the error. */
-  aiEdit: (instruction: string) => Promise<string | null>;
-  patch: (changes: Record<string, unknown>, elementId?: string) => void;
-  nudge: (dx: number, dy: number) => void;
+  onDocument: (doc: Document | null) => void;
+  pick: (target: Element) => void;
+  startEdit: (target: Element) => void;
+  onKey: (event: KeyboardEvent) => void;
+  undo: () => void;
+  redo: () => void;
   remove: () => void;
   duplicate: () => void;
-  order: (move: OrderMove) => void;
-  add: (kind: NewKind, props: Record<string, unknown>) => void;
+  table: (op: TableOp) => void;
+  dismissNotice: () => void;
+  aiEdit: (instruction: string) => Promise<string | null>;
 }
 
-/** The state and the actions of the editor. Every edit saves at once. */
+function frameSrcOf(projectId: string, slide: DeckSlide | undefined, key: string | null): string | null {
+  return slide && key !== null ? slideHtmlUrl(projectId, slide.index, key) : null;
+}
+
+function isDeleteKey(event: KeyboardEvent): boolean {
+  return event.key === "Delete" || event.key === "Backspace";
+}
+
+/** The state and the actions of the editor. Every edit changes the DOM of the slide, then saves its HTML. */
 export function useDeckEditor(projectId: string, locked: boolean): DeckEditorState {
   const query = useDeck(projectId);
   const { edit, isPending } = useEditDeck(projectId);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [doc, setDoc] = useState<Document | null>(null);
+  const [path, setPath] = useState<Path | null>(null);
   const [editingText, setEditingText] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [issues, setIssues] = useState<LayoutIssue[]>([]);
-
+  const [histories, setHistories] = useState<Histories>({});
   const deck = query.data;
-  // A deleted slide can leave the index past the end of the deck.
   if (deck && deck.slides.length > 0 && slideIndex >= deck.slides.length) setSlideIndex(deck.slides.length - 1);
+  const frame = useFrameRevision(deck, () => setHistories({}));
   const slide = deck?.slides[slideIndex];
-  const selected = locked ? undefined : slide?.elements.find((el) => el.id === selectedId);
+  const dom = useSlideDom(doc);
+  const history = historyOf(histories, slide?.id);
 
-  const { aiBusy, aiBusyRef, aiEdit } = useAiEdit({ edit, selectedId, slideIndex, locked, setIssues });
-
-  const run = useCallback(
-    async (op: EditOp): Promise<void> => {
-      if (locked || aiBusyRef.current) return;
-      try {
-        const result = await edit(op);
-        if (result) setIssues(result.issues);
-        setNotice(null);
-        const next = selectionAfter(op, result);
-        if (next !== undefined) setSelectedId(next);
-      } catch (error) {
-        setNotice(noticeFor(error));
-      }
+  const edits = useSlideEdits({
+    projectId, slide, dom, path, locked, histories, edit, setHistories, setPath, setEditingText, setNotice,
+    onSaved: frame.markSaved,
+    onFailed: () => {
+      setDoc(null);
+      frame.reload();
     },
-    [edit, locked, aiBusyRef],
-  );
-
-  const patch = (changes: Record<string, unknown>, elementId?: string): void => {
-    const id = elementId ?? selectedId;
-    if (id) void run({ kind: "patch", slide: slideIndex, elementId: id, changes });
-  };
-  const withSelected = (make: (id: string) => EditOp): void => {
-    if (selectedId) void run(make(selectedId));
-  };
+  });
+  const frozen = locked || edits.aiBusy;
 
   return {
-    deck, query, slide, slideIndex, selected, notice, issues, locked, saving: isPending, aiBusy,
-    editingText: editingText && !locked,
+    projectId, deck, query, slide, slideIndex, dom, path, notice, locked, editingText, aiBusy: edits.aiBusy,
+    frameSrc: frameSrcOf(projectId, slide, frame.key),
+    kind: dom.kind(path),
+    saving: isPending,
+    canUndo: history.past.length > 0 && !frozen,
+    canRedo: history.future.length > 0 && !frozen,
     selectSlide: (index) => {
       setSlideIndex(index);
-      setSelectedId(null);
-      setEditingText(false);
-      setIssues([]);
+      setDoc(null);
+      setPath(null);
     },
-    select: (id) => {
-      setSelectedId(id);
+    onDocument: (next) => {
+      setDoc(next);
+      setPath(null);
       setEditingText(false);
     },
-    startTextEdit: () => setEditingText(true),
-    stopTextEdit: () => setEditingText(false),
+    pick: (target) => {
+      if (!frozen) setPath(dom.pathOf(target));
+    },
+    onKey: (event) => {
+      if (editingText || !path || !isDeleteKey(event)) return;
+      event.preventDefault();
+      edits.remove();
+    },
     dismissNotice: () => setNotice(null),
-    patch,
-    aiEdit,
-    nudge: (dx, dy) => {
-      if (selected) patch(moveChanges(selected, dx, dy));
-    },
-    remove: () => withSelected((id) => ({ kind: "remove", slide: slideIndex, elementId: id })),
-    duplicate: () => withSelected((id) => ({ kind: "duplicate", slide: slideIndex, elementId: id })),
-    order: (move) => withSelected((id) => ({ kind: "order", slide: slideIndex, elementId: id, move })),
-    add: (kind, props) => void run({ kind: "add", slide: slideIndex, newKind: kind, props }),
+    startEdit: edits.startEdit, undo: edits.undo, redo: edits.redo, remove: edits.remove,
+    duplicate: edits.duplicate, table: edits.table, aiEdit: edits.aiEdit,
   };
 }

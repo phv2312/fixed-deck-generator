@@ -1,10 +1,14 @@
 import { apiRequest } from "@/shared/api";
-import type { Deck, DeckSlide, EditOp, EditResult } from "@/features/deck-editor/types";
+import type { Deck, EditOp, RawDeck } from "@/features/deck-editor/types";
 
 const base = (projectId: string): string => `/api/v1/projects/${projectId}/deck`;
 
-export function getDeck(projectId: string, signal?: AbortSignal): Promise<Deck> {
-  return apiRequest<Deck>(base(projectId), { signal });
+function toDeck(raw: RawDeck): Deck {
+  return { ...raw, slides: raw.slides.map((slide, index) => ({ id: slide.id, index })) };
+}
+
+export async function getDeck(projectId: string, signal?: AbortSignal): Promise<Deck> {
+  return toDeck(await apiRequest<RawDeck>(base(projectId), { signal }));
 }
 
 /** URL of the HTML of one slide. A new revision makes the browser load the new version. */
@@ -12,56 +16,35 @@ export function slideHtmlUrl(projectId: string, index: number, revision: string 
   return `${base(projectId)}/slides/${index}/html?rev=${revision}`;
 }
 
-/** URL of one slide of a deck. It follows the revision of the slide, or of the deck when the API gives none. */
-export function slideUrl(projectId: string, deck: Deck, slide: DeckSlide): string {
-  return slideHtmlUrl(projectId, slide.index, slide.revision ?? deck.revision);
+/** URL of one slide of a deck, at the revision of the deck. */
+export function slideUrl(projectId: string, deck: Deck, index: number): string {
+  return slideHtmlUrl(projectId, index, deck.revision);
 }
 
-export function deleteSlide(projectId: string, slideId: string, baseRevision: number): Promise<unknown> {
-  return apiRequest(`${base(projectId)}/slides/${encodeURIComponent(slideId)}`, {
-    method: "DELETE",
-    query: { base_revision: baseRevision },
-  });
-}
-
-function elementPath(projectId: string, slide: number, elementId?: string): string {
-  const root = `${base(projectId)}/slides/${slide}/elements`;
-  return elementId ? `${root}/${encodeURIComponent(elementId)}` : root;
-}
-
-/** Send one edit with the base revision. */
-export function sendEdit(projectId: string, op: EditOp, baseRevision: number): Promise<EditResult> {
+async function request(projectId: string, op: EditOp, baseRevision: number): Promise<RawDeck> {
   const base_revision = baseRevision;
+  const slides = `${base(projectId)}/slides`;
   switch (op.kind) {
-    case "patch":
-      return apiRequest(elementPath(projectId, op.slide, op.elementId), {
-        method: "PATCH",
-        body: { base_revision, changes: op.changes },
-      });
+    case "save":
+      return apiRequest(`${slides}/${op.slide}`, { method: "PUT", body: { html: op.html, base_revision } });
     case "add":
-      return apiRequest(elementPath(projectId, op.slide), {
-        method: "POST",
-        body: { base_revision, kind: op.newKind, props: op.props },
-      });
+      return apiRequest(slides, { method: "POST", body: { mode: op.mode, index: op.index, instruction: op.instruction, base_revision } });
+    case "move":
+      return apiRequest(`${slides}/${op.slide}/move`, { method: "POST", body: { to: op.to, base_revision } });
     case "remove":
-      return apiRequest(elementPath(projectId, op.slide, op.elementId), {
-        method: "DELETE",
-        query: { base_revision },
-      });
-    case "duplicate":
-      return apiRequest(`${elementPath(projectId, op.slide, op.elementId)}/duplicate`, {
-        method: "POST",
-        body: { base_revision },
-      });
-    case "order":
-      return apiRequest(`${elementPath(projectId, op.slide, op.elementId)}/order`, {
-        method: "POST",
-        body: { base_revision, move: op.move },
-      });
-    case "aiEdit":
-      return apiRequest(`${elementPath(projectId, op.slide, op.elementId)}/ai-edit`, {
-        method: "POST",
-        body: { base_revision, instruction: op.instruction },
-      });
+      return apiRequest(`${slides}/${op.slide}`, { method: "DELETE", query: { base_revision } });
   }
+}
+
+/** Send one edit with the base revision. It returns the new deck. */
+export async function sendEdit(projectId: string, op: EditOp, baseRevision: number): Promise<Deck> {
+  return toDeck(await request(projectId, op, baseRevision));
+}
+
+/** Ask the AI to change one fragment of a slide. The server keeps nothing. */
+export function aiEditSlide(projectId: string, index: number, outerHtml: string, instruction: string): Promise<{ outer_html: string }> {
+  return apiRequest(`${base(projectId)}/slides/${index}/ai-edit`, {
+    method: "POST",
+    body: { outer_html: outerHtml, instruction },
+  });
 }

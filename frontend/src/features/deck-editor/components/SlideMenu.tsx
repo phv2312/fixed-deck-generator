@@ -15,12 +15,15 @@ export interface SlideMenuProps {
   disabled: boolean;
   /** False for the only slide of the deck. */
   canDelete: boolean;
+  /** Null when the slide is already first or last. */
+  onMoveUp: (() => void) | null;
+  onMoveDown: (() => void) | null;
   onAddAfter: () => void;
   onDeleted: () => void;
 }
 
 /** The three dots of a thumbnail. A screen with hover shows them on hover and on focus. */
-export function SlideMenu({ number, disabled, canDelete, onAddAfter, ...slide }: SlideMenuProps): React.JSX.Element {
+export function SlideMenu({ number, disabled, canDelete, onAddAfter, onMoveUp, onMoveDown, ...slide }: SlideMenuProps): React.JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [confirming, setConfirming] = useState(false);
   const label = EDITOR_TEXTS.slideActions(number);
@@ -38,6 +41,8 @@ export function SlideMenu({ number, disabled, canDelete, onAddAfter, ...slide }:
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
         <MenuItem onClick={() => pick(onAddAfter)}>{EDITOR_TEXTS.addAfter}</MenuItem>
+        <MenuItem disabled={!onMoveUp} onClick={() => onMoveUp && pick(onMoveUp)}>{EDITOR_TEXTS.moveUp}</MenuItem>
+        <MenuItem disabled={!onMoveDown} onClick={() => onMoveDown && pick(onMoveDown)}>{EDITOR_TEXTS.moveDown}</MenuItem>
         <MenuItem disabled={!canDelete} onClick={() => pick(() => setConfirming(true))}>{EDITOR_TEXTS.deleteSlide}</MenuItem>
       </Menu>
       {confirming ? <DeleteSlideDialog {...slide} number={number} onClose={() => setConfirming(false)} /> : null}

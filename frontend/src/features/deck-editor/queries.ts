@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { deleteSlide, getDeck, sendEdit } from "@/features/deck-editor/api";
-import type { Deck, DeckElement, EditOp, EditResult } from "@/features/deck-editor/types";
-import { ApiError } from "@/shared/api";
+import { aiEditSlide, getDeck, sendEdit } from "@/features/deck-editor/api";
 import { STALE_CODE } from "@/features/deck-editor/constants";
+import type { Deck, EditOp } from "@/features/deck-editor/types";
+import { ApiError } from "@/shared/api";
 
 const deckKey = (projectId: string): readonly unknown[] => ["deck-editor", projectId, "deck"];
 
@@ -25,42 +25,18 @@ export function useDeck(projectId: string): ReturnType<typeof useQuery<Deck>> {
   });
 }
 
-const GEOMETRY = ["x", "y", "w", "h"];
-
-/** Apply the changes of a patch to the cached element at once, so a drag does not jump back. */
-function applyPatch(deck: Deck, slide: number, elementId: string, changes: Record<string, unknown>): Deck {
-  const patch = (el: DeckElement): DeckElement => {
-    if (el.id !== elementId) return el;
-    const top: Partial<DeckElement> = {};
-    const noBox = el.type === "line" || el.type === "polygon";
-    for (const key of GEOMETRY) {
-      if (!noBox && typeof changes[key] === "number") Object.assign(top, { [key]: changes[key] });
-    }
-    return { ...el, ...top, props: { ...el.props, ...changes } };
-  };
-  return {
-    ...deck,
-    slides: deck.slides.map((s) => (s.index === slide ? { ...s, elements: s.elements.map(patch) } : s)),
-  };
+function reindex(slides: Deck["slides"]): Deck["slides"] {
+  return slides.map((slide, index) => ({ ...slide, index }));
 }
 
-function replaceElement(deck: Deck, slide: number, element: DeckElement): Deck {
-  const swap = (el: DeckElement): DeckElement => (el.id === element.id ? element : el);
-  return {
-    ...deck,
-    slides: deck.slides.map((s) => (s.index === slide ? { ...s, elements: s.elements.map(swap) } : s)),
-  };
-}
-
-function settle(client: QueryClient, projectId: string, op: EditOp, result: EditResult | undefined): void {
-  const key = deckKey(projectId);
-  const deck = client.getQueryData<Deck>(key);
-  if (op.kind === "patch" && result?.element && deck) {
-    const next = replaceElement(deck, op.slide, result.element);
-    client.setQueryData<Deck>(key, { ...next, revision: result.revision });
-  }
-  // The slide revision names the page the frame loads. Only the server knows the new one, so reload the deck.
-  void client.invalidateQueries({ queryKey: key });
+/** Show the order at once, so a slide does not jump back. Other edits wait for the server. */
+function applyOptimistic(deck: Deck, op: EditOp): Deck {
+  if (op.kind === "remove") return { ...deck, slides: reindex(deck.slides.filter((s) => s.index !== op.slide)) };
+  if (op.kind !== "move") return deck;
+  const slides = [...deck.slides];
+  const [moved] = slides.splice(op.slide, 1);
+  if (moved) slides.splice(op.to, 0, moved);
+  return { ...deck, slides: reindex(slides) };
 }
 
 interface Context {
@@ -69,41 +45,52 @@ interface Context {
 
 /** One serial queue of edits. Each edit reads the newest revision when it starts. */
 export function useEditDeck(projectId: string): {
-  edit: (op: EditOp) => Promise<EditResult | undefined>;
+  edit: (op: EditOp) => Promise<Deck>;
   isPending: boolean;
 } {
   const client = useQueryClient();
   const key = deckKey(projectId);
-  const mutation = useMutation<EditResult | undefined, Error, EditOp, Context>({
+  const mutation = useMutation<Deck, Error, EditOp, Context>({
     scope: { id: `deck-edit-${projectId}` },
-    mutationFn: (op) => {
-      const revision = client.getQueryData<Deck>(key)?.revision ?? 0;
-      return sendEdit(projectId, op, revision);
-    },
+    mutationFn: (op) => sendEdit(projectId, op, client.getQueryData<Deck>(key)?.revision ?? 0),
     onMutate: (op) => {
       const previous = client.getQueryData<Deck>(key);
-      if (op.kind === "patch" && previous) {
-        client.setQueryData<Deck>(key, applyPatch(previous, op.slide, op.elementId, op.changes));
-      }
+      if (previous) client.setQueryData<Deck>(key, applyOptimistic(previous, op));
       return { previous };
     },
-    onSuccess: (result, op) => settle(client, projectId, op, result),
+    onSuccess: (deck) => client.setQueryData<Deck>(key, deck),
     onError: (error, _op, context) => {
       if (context?.previous) client.setQueryData<Deck>(key, context.previous);
-      if (error instanceof ApiError && error.code === STALE_CODE) {
-        void client.invalidateQueries({ queryKey: key });
-      }
+      if (error instanceof ApiError && error.code === STALE_CODE) void client.invalidateQueries({ queryKey: key });
     },
   });
   return { edit: (op) => mutation.mutateAsync(op), isPending: mutation.isPending };
 }
 
-/** Delete one slide. It waits in the queue of the edits, so it sends the newest revision. */
+/** Delete one slide. It waits in the queue of the edits, so it sends the newest revision and position. */
 export function useDeleteSlide(projectId: string): ReturnType<typeof useMutation<unknown, Error, string>> {
   const client = useQueryClient();
   return useMutation<unknown, Error, string>({
     scope: { id: `deck-edit-${projectId}` },
-    mutationFn: (slideId) => deleteSlide(projectId, slideId, client.getQueryData<Deck>(deckKey(projectId))?.revision ?? 0),
+    mutationFn: (slideId) => {
+      const deck = client.getQueryData<Deck>(deckKey(projectId));
+      const slide = deck?.slides.find((s) => s.id === slideId);
+      if (!deck || !slide) return Promise.resolve(deck);
+      return sendEdit(projectId, { kind: "remove", slide: slide.index }, deck.revision);
+    },
     onSettled: () => refreshDeck(client, projectId),
+  });
+}
+
+interface AiEditInput {
+  slide: number;
+  outerHtml: string;
+  instruction: string;
+}
+
+/** Ask the AI to rewrite a fragment of a slide. It does not change the deck, so it has no queue. */
+export function useAiEditSlide(projectId: string): ReturnType<typeof useMutation<{ outer_html: string }, Error, AiEditInput>> {
+  return useMutation({
+    mutationFn: (input: AiEditInput) => aiEditSlide(projectId, input.slide, input.outerHtml, input.instruction),
   });
 }
