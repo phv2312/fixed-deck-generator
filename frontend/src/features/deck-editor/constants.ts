@@ -11,3 +11,4 @@ export const SECTION_SELECTOR = "section.slide";
 export const HISTORY_LIMIT = 50;
 /** How far a duplicated box moves from its source, in slide units. */
 export const DUPLICATE_OFFSET = 24;
+export const INVALID_SLIDE_CODE = "InvalidSlideHtmlError";

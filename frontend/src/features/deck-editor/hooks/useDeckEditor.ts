@@ -22,6 +22,8 @@ export interface DeckEditorState {
   /** The selected unit, as child indexes from the section. */
   path: Path | null;
   kind: UnitKind | null;
+  /** The unit under the mouse. */
+  hoverPath: Path | null;
   editingText: boolean;
   notice: string | null;
   saving: boolean;
@@ -34,6 +36,7 @@ export interface DeckEditorState {
   selectSlide: (index: number) => void;
   onDocument: (doc: Document | null) => void;
   pick: (target: Element) => void;
+  hover: (target: Element | null) => void;
   startEdit: (target: Element) => void;
   onKey: (event: KeyboardEvent) => void;
   undo: () => void;
@@ -60,6 +63,7 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
   const [slideIndex, setSlideIndex] = useState(0);
   const [doc, setDoc] = useState<Document | null>(null);
   const [path, setPath] = useState<Path | null>(null);
+  const [hoverPath, setHoverPath] = useState<Path | null>(null);
   const [editingText, setEditingText] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [histories, setHistories] = useState<Histories>({});
@@ -81,7 +85,7 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
   const frozen = locked || edits.aiBusy;
 
   return {
-    projectId, deck, query, slide, slideIndex, dom, path, notice, locked, editingText, aiBusy: edits.aiBusy,
+    projectId, deck, query, slide, slideIndex, dom, path, hoverPath, notice, locked, editingText, aiBusy: edits.aiBusy,
     frameSrc: frameSrcOf(projectId, slide, frame.key),
     kind: dom.kind(path),
     saving: isPending,
@@ -91,6 +95,7 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
       setSlideIndex(index);
       setDoc(null);
       setPath(null);
+      setHoverPath(null);
     },
     onDocument: (next) => {
       setDoc(next);
@@ -98,15 +103,18 @@ export function useDeckEditor(projectId: string, locked: boolean): DeckEditorSta
       setEditingText(false);
     },
     pick: (target) => {
-      if (!frozen) setPath(dom.pathOf(target));
+      if (!frozen && !editingText) setPath(dom.pathOf(target));
     },
     onKey: (event) => {
       if (editingText || !path || !isDeleteKey(event)) return;
       event.preventDefault();
       edits.remove();
     },
+    hover: (target) => setHoverPath(target ? dom.pathOf(target) : null),
     dismissNotice: () => setNotice(null),
-    startEdit: edits.startEdit, undo: edits.undo, redo: edits.redo, remove: edits.remove,
+    // A click inside the text that is in edit must not start a second edit.
+    startEdit: (target) => (editingText ? undefined : edits.startEdit(target)),
+    undo: edits.undo, redo: edits.redo, remove: edits.remove,
     duplicate: edits.duplicate, table: edits.table, aiEdit: edits.aiEdit,
   };
 }

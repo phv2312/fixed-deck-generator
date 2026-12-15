@@ -1,4 +1,4 @@
-import { STALE_CODE } from "@/features/deck-editor/constants";
+import { INVALID_SLIDE_CODE, STALE_CODE } from "@/features/deck-editor/constants";
 import { record, stepBack, stepForward } from "@/features/deck-editor/history";
 import type { Histories } from "@/features/deck-editor/history";
 import { useAiEdit } from "@/features/deck-editor/hooks/useAiEdit";
@@ -11,6 +11,7 @@ import { ApiError } from "@/shared/api";
 function noticeFor(error: unknown): string {
   if (error instanceof ApiError && error.code === STALE_CODE) return EDITOR_TEXTS.notice.stale;
   if (error instanceof ApiError && error.code === "TurnInProgressError") return EDITOR_TEXTS.notice.busy;
+  if (error instanceof ApiError && error.code === INVALID_SLIDE_CODE) return EDITOR_TEXTS.notice.invalid;
   return EDITOR_TEXTS.notice.failed;
 }
 

@@ -17,7 +17,7 @@ export const EDITOR_TEXTS = {
   } as Readonly<Record<string, string>>,
   slideLabel: (n: number): string => `Slide ${n}`,
   stageLabel: "Trình chỉnh sửa slide",
-  stageHint: "Bấm vào một khối để chọn. Bấm đúp vào chữ hoặc ô bảng để sửa nội dung.",
+  stageHint: "Di chuột để xem từng khối. Bấm vào chữ hoặc ô bảng để sửa nội dung, bấm vào khối khác để chọn.",
   bar: {
     undo: "Hoàn tác", redo: "Làm lại", delete: "Xóa khối", duplicate: "Nhân đôi khối",
     askAi: "Sửa bằng AI", assistant: "Trợ lý", table: "Bảng",
@@ -44,5 +44,6 @@ export const EDITOR_TEXTS = {
     stale: "Bộ slide đã thay đổi ở nơi khác và đã được tải lại. Hãy sửa lại.",
     busy: "Trợ lý đang làm việc trên bộ slide này. Hãy sửa lại khi nó xong.",
     failed: "Chỉnh sửa chưa được lưu và đã được hoàn lại. Hãy thử lại.",
+    invalid: "Slide cần có tiêu đề và dòng kết luận, nên không xóa được khối này. Nếu cần, hãy sửa nội dung của nó.",
   },
 } as const;

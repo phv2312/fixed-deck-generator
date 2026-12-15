@@ -18,7 +18,9 @@ export function SlideStage({ editor }: SlideStageProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const scale = useElementWidth(ref) / SLIDE_WIDTH;
   const { slide, frameSrc, locked, editingText } = editor;
-  const box = locked || editingText ? null : editor.dom.rect(editor.path);
+  const idle = !locked && !editingText;
+  const box = idle ? editor.dom.rect(editor.path) : null;
+  const hoverBox = idle && editor.hoverPath ? editor.dom.rect(editor.hoverPath) : null;
   return (
     // 3rem is the room of the hint under the slide. The slide takes the largest 16:9 size that fits the box.
     <div className="flex w-full flex-col gap-2 lg:w-[min(100cqw,calc((100cqh_-_3rem)*16/9))]">
@@ -27,9 +29,10 @@ export function SlideStage({ editor }: SlideStageProps): React.JSX.Element {
         <Box sx={{ position: "absolute", inset: 0, overflow: "hidden" }}>
           {slide && frameSrc && (
             <SlideFrame src={frameSrc} title={EDITOR_TEXTS.slideLabel(slide.index + 1)} width={SLIDE_WIDTH} height={SLIDE_HEIGHT}
-              onDocument={editor.onDocument} onPick={editor.pick} onEdit={editor.startEdit} onKey={editor.onKey} />
+              onDocument={editor.onDocument} onPick={editor.pick} onEdit={editor.startEdit} onHover={editor.hover} onKey={editor.onKey} />
           )}
         </Box>
+        {hoverBox && <SelectionOverlay hover box={hoverBox} scale={scale} />}
         {box && <SelectionOverlay box={box} scale={scale} />}
       </Box>
       {!locked && <Typography variant="caption" color="text.secondary">{EDITOR_TEXTS.stageHint}</Typography>}
