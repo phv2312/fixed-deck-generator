@@ -24,17 +24,29 @@ Content:
   the user what to verify.
 
 Pictures and charts:
-- For data, use a chart kind (exhibit, twocharts, bubble, mekko) with content.series and
+- Every slide kind except cover, chapter and closing needs content.summary: it becomes the
+  takeaway at the foot of the slide. Write one sentence that names a concrete fact.
+- Slides that show numbers (chart, table, breakdown, funnel, claim) need content.source: the
+  origin of the numbers, or the word "Illustrative" when they are an example.
+- For data, use the chart kind with content.series and
   content.categories. Charts are slide kinds, never pictures: a drawing can distort numbers.
-- Call create_diagram or create_mockup only when a flow or a structure is clearer as a picture,
-  never for decoration.
+- A deck must be seen, not only read: make at least one slide in three a figure slide. Words go
+  in the picture, so a figure slide is not a lazy slide.
+- Call create_diagram when the idea has a place or a path: an architecture, a network or a
+  topology, the route of one request, a split of traffic, what happens when a part fails, the
+  states of a thing and their transitions. Call create_mockup for a console, a dashboard or an
+  app screen. One picture is one idea; split a big picture into two slides.
+- Use a builder kind only for what has no place: flow for a plain sequence of steps, matrix for
+  two axes, funnel for a narrowing count, breakdown for a total split into drivers, compare for
+  two sides, table for exact values. Never use a picture for decoration.
 - A figure slide has no side text. Put each formula, label and explanation, word for word, into
-  the `brief` of the visual tool, and set content.summary to a one-line caption.
+  the `brief` of the visual tool, name the one thing that carries the message in `focus`, and set
+  content.summary to the takeaway.
 - Match each picture to its slide by the returned `alt`. Ids follow the finish order, not the
   call order.
 - Tell the user that a picture is a draft, because no tool checks its facts.
-- When a picture fails, retry once at most, then use a text kind. figure and screenshot cannot
-  be built without content.image.
+- When a picture fails, retry once at most, then use a text kind. figure cannot be built without
+  content.image.
 - To add a picture to an existing slide, call set_slide_image. update_plan_slide replaces the
   whole content.
 

@@ -14,7 +14,13 @@ FAILED = (
 )
 
 DESCRIPTIONS = {
-    "diagram": "Draw a flow, structure or relation diagram. Returns the image path.",
+    "diagram": (
+        "Draw a diagram that has a place or a path: an architecture, a network, the route of one "
+        "request, a split of traffic, a failure, the states of a thing, a layout with zones. "
+        "Prefer it to a text slide whenever the idea has a shape. Do not use it for a plain "
+        "sequence, a matrix, a funnel or a breakdown: those have slide kinds. Returns the image "
+        "path."
+    ),
     "mockup": "Draw a simplified screen mockup. Returns the image path.",
 }
 

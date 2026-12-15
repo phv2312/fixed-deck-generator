@@ -137,7 +137,6 @@ class DeckGenerator:
         )
 
     def _valid(self, kind: str | None) -> str:
-        kind = self._catalog.resolve(kind)
         return kind if kind is not None and kind in self._catalog else FALLBACK_KIND
 
     async def _fill_all(self, plan: Plan) -> list[FilledSlide]:

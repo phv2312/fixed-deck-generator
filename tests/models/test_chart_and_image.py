@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from decks.builders.analytics.exhibit.spec import ExhibitSlide
+from decks.builders.data.chart.spec import ChartSlide
 from decks.builders.pictures.image import pic
 from decks.models.chart import ChartSpec
 from decks.models.elements import Chart, Image, ImageSource
@@ -9,11 +9,11 @@ from decks.models.elements import Chart, Image, ImageSource
 BOX = {"x": 0, "y": 0, "w": 10, "h": 10}
 
 
-def test_a_chart_element_and_an_exhibit_slide_share_one_spec() -> None:
+def test_a_chart_element_and_a_chart_slide_share_one_spec() -> None:
     spec = ChartSpec(type="line", categories=["a"], series=[1])
 
     assert Chart(spec=spec, **BOX).spec is spec
-    assert ExhibitSlide(title="t", chart=spec).chart is spec
+    assert ChartSlide(title="t", takeaway="k", source="s", chart=spec).chart is spec
 
 
 def test_a_saved_chart_with_kind_and_data_loads_with_the_default_spec() -> None:

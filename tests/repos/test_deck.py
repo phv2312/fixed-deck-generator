@@ -12,7 +12,7 @@ from decks.repos.exceptions import ArtifactCorruptError, DeckMissingError
 
 def make_deck(revision: int = 3, text: str = "Title") -> Deck:
     title = Text(id="t1", x=64, y=40, w=1152, h=60, text=text)
-    slide = Slide(id="p1", family="layout", kind="content", elements=[title])
+    slide = Slide(id="p1", family="layout", kind="cards", elements=[title])
     palette = THEMES["green"]
     return Deck(revision=revision, theme="green", palette=palette, font=FONT, slides=[slide])
 
@@ -41,14 +41,14 @@ async def test_commit_bumps_the_revision(repos: Repos) -> None:
 
 def test_with_slide_replaces_one_slide() -> None:
     deck = make_deck()
-    other = Slide(id="p2", family="layout", kind="content", elements=[])
+    other = Slide(id="p2", family="layout", kind="cards", elements=[])
 
     assert deck.with_slide(0, other).slides == [other]
     assert deck.slides[0].id == "p1"
 
 
 def test_from_plan_takes_the_theme_and_numbers_the_slides() -> None:
-    slide = Slide(id="p1", family="layout", kind="content", elements=[])
+    slide = Slide(id="p1", family="layout", kind="cards", elements=[])
 
     deck = Deck.from_plan(Plan(theme="orange"), [slide], revision=2)
 

@@ -17,7 +17,12 @@ from tests.agents.conftest import make_context
 
 
 def _content(title: str, body: str = "Revenue grew 42%") -> list:
-    spec = {"type": "content", "title": title, "body": [body]}
+    spec = {
+        "type": "cards",
+        "title": title,
+        "takeaway": "k",
+        "cards": [{"heading": "A", "text": body}, {"heading": "B", "text": body}],
+    }
     return [assistant_message(json.dumps(spec))]
 
 
@@ -52,7 +57,7 @@ async def test_second_run_rebuilds_every_slide(repos: Repos, approved_plan: Plan
 
 async def test_bad_fill_falls_back_to_content(repos: Repos, approved_plan: Plan) -> None:
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
-    bad = [assistant_message('{"type": "content"}')]
+    bad = [assistant_message('{"type": "cards"}')]
     report = await DeckGenerator.from_context(
         make_context(repos, ScriptedModel([bad, bad]))
     ).generate(await repos.plan.get())
@@ -132,7 +137,7 @@ async def test_missing_asset_falls_back_to_text_slide(repos: Repos, approved_pla
     assert any("assets/v1.png is missing" in w for w in report.warnings)
     deck = await repos.deck.get()
     assert deck is not None
-    assert deck.slides[0].kind == "content"
+    assert deck.slides[0].kind == "cards"
     assert model.calls == ()
 
 
@@ -151,7 +156,13 @@ async def test_asset_path_is_resolved_before_fill(repos: Repos, approved_plan: P
         }
     )
     await repos.plan.save(approved_plan.model_copy(update={"slides": [slide], "theme": "green"}))
-    spec = {"type": "figure", "title": "T", "image": "assets/v1.png", "caption": "c"}
+    spec = {
+        "type": "figure",
+        "title": "T",
+        "takeaway": "k",
+        "image": "assets/v1.png",
+        "caption": "c",
+    }
     model = ScriptedModel([[assistant_message(json.dumps(spec))]])
     await DeckGenerator.from_context(make_context(repos, model)).generate(await repos.plan.get())
     prompt = json.dumps([str(call) for call in model.calls])
@@ -168,7 +179,7 @@ async def test_image_kind_without_image_falls_back(repos: Repos, approved_plan: 
     )
     deck = await repos.deck.get()
     assert deck is not None
-    assert deck.slides[0].kind == "content"
+    assert deck.slides[0].kind == "cards"
     assert any("needs an image" in w for w in report.warnings)
     assert model.calls == ()
 

@@ -4,7 +4,7 @@ from decks.visuals.checker import SvgChecker
 from decks.visuals.models import Measurement, TextBox
 from tests.visuals import svgs
 
-SIZE = (1152, 440)
+SIZE = (1152, 396)
 
 
 def _codes(svg: str) -> list[str]:
@@ -39,7 +39,7 @@ def test_static_issue_codes(svg: str, code: str) -> None:
 
 def test_warning_for_too_many_texts() -> None:
     texts = "".join(f'<text x="1" y="{i}" font-size="12">t</text>' for i in range(45))
-    svg = f'<svg viewBox="0 0 1152 440">{texts}</svg>'
+    svg = f'<svg viewBox="0 0 1152 396">{texts}</svg>'
     issues = SvgChecker().static(svg, SIZE)
     assert [(i.code, i.severity) for i in issues] == [("too_many_texts", "warning")]
 

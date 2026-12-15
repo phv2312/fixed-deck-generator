@@ -5,32 +5,8 @@ from decks.builders.base import BaseBuilder
 from decks.builders.registry import Registry
 
 # Spec fields use `dict` or a union of shapes, so strict JSON schema output cannot represent them.
-NON_STRICT_KINDS = frozenset({"exhibit", "twocharts"})
-FALLBACK_KIND = "content"
-
-# Kinds that were merged into another kind. A saved plan that names one still builds.
-KIND_ALIASES: dict[str, str] = {
-    "agenda_list": "agenda",
-    "target": "pyramid",
-    "photo": "figure",
-    "gallery": "figure",
-    "quote": "statement",
-    "bignumber": "statement",
-    "icons": "panels",
-    "team": "contact",
-    "checklist": "steps",
-    "phases": "process",
-    "gates": "process",
-    "roadmap": "gantt",
-    "heatmap": "evaluation",
-    "growth": "exhibit",
-    "benchmark": "exhibit",
-    "butterfly": "exhibit",
-    "progress": "tracker",
-    "nownextlater": "panels",
-    "forcefield": "forandagainst",
-    "kanban": "panels",
-}
+NON_STRICT_KINDS = frozenset({"chart"})
+FALLBACK_KIND = "cards"
 
 
 class SlideCatalog:
@@ -40,10 +16,9 @@ class SlideCatalog:
     def __contains__(self, kind: object) -> bool:
         return kind in self._registry
 
-    def resolve(self, kind: str | None) -> str | None:
-        if kind is None:
-            return None
-        return kind if kind in self._registry else KIND_ALIASES.get(kind, kind)
+    @property
+    def kinds(self) -> list[str]:
+        return list(self._registry)
 
     def builder(self, kind: str) -> BaseBuilder[BaseModel]:
         return self._registry[kind].builder

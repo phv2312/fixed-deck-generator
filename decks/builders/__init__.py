@@ -2,7 +2,7 @@ from decks.builders.deck_spec import DeckSpec
 from decks.models.slides import Deck, Slide
 from decks.models.theme import FONT, THEMES
 
-from . import analytics, body, decisions, diagram, layout, pictures, programme
+from . import argument, data, diagram, frame, pictures
 from .base import BaseBuilder
 from .registry import RegisteredBuilder, Registry
 
@@ -15,7 +15,7 @@ __all__ = [
     "build_deck",
 ]
 
-FAMILIES = [analytics, body, decisions, diagram, layout, pictures, programme]
+FAMILIES = [frame, argument, data, diagram, pictures]
 
 REGISTRY = Registry(FAMILIES)
 

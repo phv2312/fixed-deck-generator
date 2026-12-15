@@ -93,7 +93,7 @@ def test_unknown_element_raises_unsupported_element_error() -> None:
 
 
 def test_slides_number_from_one_and_keep_the_order() -> None:
-    first = Slide(id="a", family="body", kind="content", elements=[Shape(**BOX)])
-    second = Slide(id="b", family="body", kind="content", elements=[Text(text="a", **BOX)])
+    first = Slide(id="a", family="body", kind="cards", elements=[Shape(**BOX)])
+    second = Slide(id="b", family="body", kind="cards", elements=[Text(text="a", **BOX)])
 
     assert RecordingRenderer(make_deck(first, second)).slides() == ["1:shape", "2:text"]

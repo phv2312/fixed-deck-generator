@@ -1,9 +1,10 @@
 import pytest
+from pydantic import ValidationError
 
 from decks.agents.deck.services.fitter import LayoutFitter
 from decks.agents.services.checker import DeckChecker
-from decks.builders.body.table.builder import TableBuilder
-from decks.builders.body.table.spec import TableSlide
+from decks.builders.data.table.builder import TableBuilder
+from decks.builders.data.table.spec import TableSlide
 from decks.models.elements import Table, Text
 from decks.models.exceptions import TableHighlightRangeError, TableListLengthError
 from decks.models.slides import Slide
@@ -61,34 +62,40 @@ def test_font_step_follows_the_row_count(body_rows: int, font: float) -> None:
     assert TableLayout.font_step(body_rows) == font
 
 
+def _table(spec: TableSlide) -> Table:
+    return next(e for e in TableBuilder().build(spec) if isinstance(e, Table))
+
+
 def test_builder_gives_a_new_table_the_layout_of_the_old_one() -> None:
     spec = TableSlide(
         title="T",
+        takeaway="K",
+        source="S",
         header=["Head", "Score"],
         rows=[["CTC", "12"], ["RNN-T", "14"]],
         highlight_col=1,
-        note="note",
     )
 
-    _title, table = TableBuilder().build(spec)
+    table = _table(spec)
 
-    assert isinstance(table, Table)
     assert (table.x, table.y, table.w) == (64, 150, 1152)
     assert (table.row_height, table.h, table.font_size) == (54, 162, 18)
     assert table.align == ["left", "right"]
     assert table.highlight_col == 1
     assert table.rules == "lines"
     assert sum(table.col_widths or []) == pytest.approx(1)
-    assert table.caption == "note"
 
 
-def test_builder_drops_a_highlight_that_is_out_of_range() -> None:
-    spec = TableSlide(title="T", header=["A"], rows=[["1"]], highlight_row=4)
-
-    table = TableBuilder().build(spec)[1]
-
-    assert isinstance(table, Table)
-    assert table.highlight_row is None
+def test_slide_spec_rejects_a_highlight_that_is_out_of_range() -> None:
+    with pytest.raises(ValidationError, match="highlight_row 4"):
+        TableSlide(
+            title="T",
+            takeaway="K",
+            source="S",
+            header=["A", "B"],
+            rows=[["1", "2"]] * 2,
+            highlight_row=4,
+        )
 
 
 def test_table_takes_the_largest_size_that_the_limits_allow() -> None:

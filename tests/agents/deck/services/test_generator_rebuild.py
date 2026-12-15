@@ -10,7 +10,15 @@ from tests.agents.conftest import make_context
 
 
 def _content(title: str) -> list:
-    spec = {"type": "content", "title": title, "body": ["Revenue grew 42%"]}
+    spec = {
+        "type": "cards",
+        "title": title,
+        "takeaway": "k",
+        "cards": [
+            {"heading": "A", "text": "Revenue grew 42%"},
+            {"heading": "B", "text": "Revenue grew 42%"},
+        ],
+    }
     return [assistant_message(json.dumps(spec))]
 
 

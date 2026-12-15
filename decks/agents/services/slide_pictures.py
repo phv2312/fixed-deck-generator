@@ -39,7 +39,7 @@ class SlidePictures:
             raise SlideNotFoundError(slide_id)
         if not await self._assets.exists(image):
             raise PictureNotFoundError(image)
-        target = self._catalog.resolve(kind or draft.kind)
+        target = kind or draft.kind
         if target is None or target not in self._catalog or not self._catalog.shows_picture(target):
             allowed = ", ".join(self._catalog.picture_kinds)
             raise KindCannotShowPictureError(str(target), allowed)

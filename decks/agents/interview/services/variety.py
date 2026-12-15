@@ -6,11 +6,11 @@ from decks.agents.models import VarietyViolation
 from decks.models.plan import Plan
 
 MAX_FAMILY_RUN = 2  # slides in a row from one family
-OPENING_KIND = "title"
-CLOSING_KINDS = ("contact", "statement")
+OPENING_KIND = "cover"
+CLOSING_KINDS = ("closing",)
 
-MIN_SLIDES_FOR_VISUAL = 6  # a deck this long should have at least one visual slide
-VISUAL_FAMILIES = frozenset({"diagram", "analytics", "pictures"})
+MIN_SLIDES_FOR_VISUAL = 6  # a deck this long must carry pictures
+SLIDES_PER_PICTURE = 3  # one picture for every 3 slides: the audience should see, not only read
 
 
 class VarietyPolicy:
@@ -24,7 +24,6 @@ class VarietyPolicy:
 
     def violations(self, plan: Plan, *, complete: bool) -> list[VarietyViolation]:
         found = [
-            *self._repeated_kinds(plan),
             *self._family_runs(plan),
             *self._missing_images(plan),
             *self._hidden_images(plan),
@@ -74,40 +73,26 @@ class VarietyPolicy:
             and not self._catalog.shows_picture(s.kind)
         ]
 
-    def _is_visual(self, kind: str | None, image: str | None) -> bool:
-        if image:
-            return True
-        return kind is not None and self._catalog.family_of(kind) in VISUAL_FAMILIES
-
     def _visual(self, plan: Plan) -> list[VarietyViolation]:
         if not self._visuals_available or len(plan.slides) < MIN_SLIDES_FOR_VISUAL:
             return []
         if any(s.kind is None for s in plan.slides):
             return []
-        if any(self._is_visual(s.kind, s.content.image) for s in plan.slides):
+        wanted = len(plan.slides) // SLIDES_PER_PICTURE
+        have = sum(1 for s in plan.slides if s.content.image)
+        if have >= wanted:
             return []
         return [
             VarietyViolation(
                 slide_id=plan.slides[-1].id,
                 message=(
-                    f"the deck has {len(plan.slides)} slides and no visual slide; where a slide "
-                    "has a flow or a structure, consider create_diagram. Do not draw "
-                    "a picture without real content"
+                    f"the deck has {len(plan.slides)} slides and {have} picture slides; it needs "
+                    f"at least {wanted} visual slides. Call create_diagram for a topology, a "
+                    "request path, a split of traffic, a failure or a layout with zones, "
+                    "create_mockup for a screen, and put each on a figure slide. Do not draw a "
+                    "picture without real content"
                 ),
             )
-        ]
-
-    def _repeated_kinds(self, plan: Plan) -> list[VarietyViolation]:
-        return [
-            VarietyViolation(
-                slide_id=current.id,
-                message=(
-                    f"slides {previous.id} and {current.id} both have kind {current.kind}; "
-                    "two slides in a row must not share a kind"
-                ),
-            )
-            for previous, current in zip(plan.slides, plan.slides[1:], strict=False)
-            if current.kind is not None and current.kind == previous.kind
         ]
 
     def _family_runs(self, plan: Plan) -> list[VarietyViolation]:

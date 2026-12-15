@@ -1,23 +1,31 @@
 import pytest
 
-from decks.agents.catalog import KIND_ALIASES, SlideCatalog
+from decks.agents.catalog import FALLBACK_KIND, SlideCatalog
+
+CATALOG = SlideCatalog()
+FRAMING = [kind for kind in CATALOG.kinds if CATALOG.family_of(kind) == "frame"]
+FRAMED = [kind for kind in CATALOG.kinds if kind not in FRAMING]
+NUMERIC = ["chart", "table", "breakdown", "funnel", "claim"]
 
 
-def test_aliases_point_to_registered_kinds() -> None:
-    catalog = SlideCatalog()
-    assert all(target in catalog for target in KIND_ALIASES.values())
-    assert not any(old in catalog for old in KIND_ALIASES)
+def test_the_fallback_kind_is_registered() -> None:
+    assert FALLBACK_KIND in CATALOG
 
 
-@pytest.mark.parametrize(
-    ("kind", "expected"),
-    [
-        ("agenda_list", "agenda"),
-        ("roadmap", "gantt"),
-        ("title", "title"),
-        ("unknown", "unknown"),
-        (None, None),
-    ],
-)
-def test_resolve_follows_aliases(kind: str | None, expected: str | None) -> None:
-    assert SlideCatalog().resolve(kind) == expected
+@pytest.mark.parametrize("kind", FRAMED)
+def test_every_body_slide_requires_a_takeaway(kind: str) -> None:
+    assert "takeaway" in CATALOG.required_fields(kind)
+
+
+@pytest.mark.parametrize("kind", FRAMING)
+def test_a_framing_slide_has_no_takeaway(kind: str) -> None:
+    assert "takeaway" not in CATALOG.required_fields(kind)
+
+
+@pytest.mark.parametrize("kind", NUMERIC)
+def test_a_slide_with_numbers_requires_a_source(kind: str) -> None:
+    assert "source" in CATALOG.required_fields(kind)
+
+
+def test_only_the_figure_kind_shows_a_picture() -> None:
+    assert CATALOG.picture_kinds == ["figure"]

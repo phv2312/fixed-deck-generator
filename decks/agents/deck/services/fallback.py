@@ -6,6 +6,8 @@ from decks.models.plan import PlannedSlide
 from decks.models.slides import Slide
 
 PICTURE_KIND = "figure"
+MIN_CARDS, MAX_CARDS = 2, 6  # the size that the cards kind accepts
+HEADING_WORDS = 4  # words of a card text that make its heading
 
 
 class SlideFallback:
@@ -47,17 +49,27 @@ class SlideFallback:
                     {
                         "title": draft.title,
                         "image": content.image,
+                        "takeaway": content.summary or draft.title,
                         "caption": content.summary or draft.title,
                         "source": content.source,
                     },
                 )
             )
-        body = [content.summary, *lines] if content.summary else lines
-        spec: dict[str, object] = {"title": draft.title, "body": body or [draft.purpose]}
-        if content.source:
-            spec["lead"] = content.source
+        texts = [t for t in [content.summary, *lines, draft.purpose, draft.title] if t.strip()]
+        texts = list(dict.fromkeys(texts))[:MAX_CARDS]
+        while len(texts) < MIN_CARDS:
+            texts.append(draft.title or "-")
+        spec: dict[str, object] = {
+            "title": draft.title,
+            "takeaway": content.summary or draft.title,
+            "cards": [{"heading": self._heading(text), "text": text} for text in texts],
+        }
         candidates.append((FALLBACK_KIND, spec))
         return candidates
+
+    @staticmethod
+    def _heading(text: str) -> str:
+        return " ".join(text.split()[:HEADING_WORDS]).rstrip(":,;.")
 
     def _slide(self, draft: PlannedSlide, kind: str, spec: dict[str, object]) -> Slide | None:
         builder = self._catalog.builder(kind)
@@ -80,7 +92,7 @@ if __name__ == "__main__":
 
     draft = PlannedSlide(
         id="demo-draft",
-        kind="content",
+        kind="cards",
         purpose="test",
         title="demo-title",
         content=ContentBlock(image="dummy-path.png"),
@@ -91,7 +103,7 @@ if __name__ == "__main__":
     result = fallback.build(draft)
     print(result.warnings)
 
-    # Expected fallback to `content` kind
+    # Expected fallback to `cards` kind
     draft.content.image = None
     result = fallback.build(draft)
     print(result.warnings)

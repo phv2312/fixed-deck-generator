@@ -20,8 +20,8 @@ def policy() -> VarietyPolicy:
 @pytest.mark.parametrize(
     "kinds",
     [
-        ("title", "pyramid", "funnel", "cycle", "contact"),
-        ("title", "swot", "raci", "scorecard", "contact"),
+        ("cover", "funnel", "flow", "matrix", "closing"),
+        ("cover", "compare", "decision", "code", "closing"),
     ],
 )
 def test_three_in_a_row_from_one_family(policy: VarietyPolicy, kinds: tuple[str, ...]) -> None:
@@ -30,24 +30,10 @@ def test_three_in_a_row_from_one_family(policy: VarietyPolicy, kinds: tuple[str,
 
 
 @pytest.mark.parametrize(
-    ("kinds", "slide_ids"),
-    [
-        (("title", "content", "content", "contact"), ["p3"]),
-        (("title", "table", "table", "table", "contact"), ["p3", "p4"]),
-    ],
-)
-def test_same_kind_twice_in_a_row(
-    policy: VarietyPolicy, kinds: tuple[str, ...], slide_ids: list[str]
-) -> None:
-    found = policy.violations(_plan(*kinds), complete=False)
-    assert [v.slide_id for v in found if "share a kind" in v.message] == slide_ids
-
-
-@pytest.mark.parametrize(
     "kinds",
     [
-        ("title", "pyramid", "funnel", "content", "contact"),
-        ("title", "pyramid", None, "cycle", "contact"),
+        ("cover", "funnel", "flow", "cards", "closing"),
+        ("cover", "funnel", None, "flow", "closing"),
     ],
 )
 def test_no_violation(policy: VarietyPolicy, kinds: tuple[str | None, ...]) -> None:
@@ -57,10 +43,10 @@ def test_no_violation(policy: VarietyPolicy, kinds: tuple[str | None, ...]) -> N
 @pytest.mark.parametrize(
     ("kinds", "slide_ids"),
     [
-        (("content", "table", "contact"), ["p1"]),
-        (("title", "table", "content"), ["p3"]),
-        (("content", "table", "content"), ["p1", "p3"]),
-        (("title",), []),
+        (("cards", "table", "closing"), ["p1"]),
+        (("cover", "table", "cards"), ["p3"]),
+        (("cards", "table", "cards"), ["p1", "p3"]),
+        (("cover",), []),
     ],
 )
 def test_first_and_last_slide(
@@ -71,7 +57,7 @@ def test_first_and_last_slide(
 
 
 def test_ends_are_not_checked_while_the_plan_grows(policy: VarietyPolicy) -> None:
-    assert policy.violations(_plan("content", "table"), complete=False) == []
+    assert policy.violations(_plan("cards", "table"), complete=False) == []
 
 
 def _visual_ids(found: list) -> list[str]:
@@ -79,43 +65,46 @@ def _visual_ids(found: list) -> list[str]:
 
 
 def test_long_deck_without_visual_gets_advice(policy: VarietyPolicy) -> None:
-    kinds = ("title", "content", "swot", "raci", "content", "contact")
+    kinds = ("cover", "cards", "compare", "decision", "cards", "closing")
     assert _visual_ids(policy.violations(_plan(*kinds), complete=True)) == ["p6"]
 
 
-@pytest.mark.parametrize(
-    "kinds",
-    [
-        ("title", "content", "swot", "raci", "figure", "contact"),
-        ("title", "content", "swot", "raci", "content", "pyramid"),
-        ("title", "content", "swot", "raci", "contact"),
-    ],
-)
-def test_visual_slide_or_short_deck_is_fine(policy: VarietyPolicy, kinds: tuple[str, ...]) -> None:
-    assert _visual_ids(policy.violations(_plan(*kinds), complete=True)) == []
+def _with_images(plan: Plan, *indexes: int) -> Plan:
+    for index in indexes:
+        plan = _with_image(plan, index, "assets/v1.png")
+    return plan
 
 
-def test_image_counts_as_visual(policy: VarietyPolicy) -> None:
-    kinds = ("title", "content", "swot", "raci", "content", "contact")
-    plan = _plan(*kinds)
-    slide = plan.slides[1]
-    with_image = slide.model_copy(
-        update={"content": slide.content.model_copy(update={"image": "assets/v1.png"})}
-    )
-    plan = plan.model_copy(update={"slides": [plan.slides[0], with_image, *plan.slides[2:]]})
+SIX = ("cover", "cards", "compare", "decision", "cards", "closing")
+
+
+def test_a_deck_needs_one_picture_slide_in_three(policy: VarietyPolicy) -> None:
+    one = _with_images(_plan(*SIX), 1)
+    assert _visual_ids(policy.violations(one, complete=True)) == ["p6"]
+    two = _with_images(_plan(*SIX), 1, 4)
+    assert _visual_ids(policy.violations(two, complete=True)) == []
+
+
+def test_a_short_deck_needs_no_picture(policy: VarietyPolicy) -> None:
+    plan = _plan("cover", "cards", "compare", "decision", "closing")
     assert _visual_ids(policy.violations(plan, complete=True)) == []
+
+
+def test_a_chart_or_a_diagram_kind_is_not_a_picture(policy: VarietyPolicy) -> None:
+    plan = _plan("cover", "chart", "flow", "funnel", "matrix", "closing")
+    assert _visual_ids(policy.violations(plan, complete=True)) == ["p6"]
 
 
 def test_visual_rule_off_without_chrome() -> None:
     policy = VarietyPolicy(SlideCatalog(), visuals_available=False)
-    kinds = ("title", "content", "swot", "raci", "content", "contact")
+    kinds = ("cover", "cards", "compare", "decision", "cards", "closing")
     assert _visual_ids(policy.violations(_plan(*kinds), complete=True)) == []
 
 
 def test_visual_rule_waits_for_complete_plan(policy: VarietyPolicy) -> None:
-    kinds = ("title", "content", "swot", "raci", "content", "contact")
+    kinds = ("cover", "cards", "compare", "decision", "cards", "closing")
     assert _visual_ids(policy.violations(_plan(*kinds), complete=False)) == []
-    unset = ("title", "content", "swot", None, "content", "contact")
+    unset = ("cover", "cards", "compare", None, "cards", "closing")
     assert _visual_ids(policy.violations(_plan(*unset), complete=True)) == []
 
 
@@ -129,19 +118,19 @@ def _with_image(plan: Plan, index: int, image: str | None) -> Plan:
 
 
 def test_kind_that_needs_an_image_without_one(policy: VarietyPolicy) -> None:
-    plan = _plan("title", "figure", "content")
+    plan = _plan("cover", "figure", "cards")
     found = policy.violations(plan, complete=False)
     assert [v.slide_id for v in found] == ["p2"]
     assert "create_diagram" in found[0].message
 
 
 def test_image_present_or_text_kind_is_fine(policy: VarietyPolicy) -> None:
-    plan = _with_image(_plan("title", "figure", "content"), 1, "assets/v1.png")
+    plan = _with_image(_plan("cover", "figure", "cards"), 1, "assets/v1.png")
     assert policy.violations(plan, complete=False) == []
 
 
 def test_missing_image_advice_without_chrome() -> None:
     policy = VarietyPolicy(SlideCatalog(), visuals_available=False)
-    found = policy.violations(_plan("title", "figure"), complete=False)
+    found = policy.violations(_plan("cover", "figure"), complete=False)
     assert "create_" not in found[0].message
     assert "without a picture" in found[0].message

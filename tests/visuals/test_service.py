@@ -40,7 +40,7 @@ async def test_save_stores_three_files(service: VisualService, assets: AssetRepo
         True,
         "assets/v1.png",
         1152,
-        440,
+        396,
     )
     assert CONTENT_WARNING in result.warnings
     assert await assets.svg("v1") == svgs.GOOD

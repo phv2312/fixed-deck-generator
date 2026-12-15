@@ -19,7 +19,7 @@ from tests.agents.conftest import make_context
 
 
 def _slide(*elements: Text | Shape) -> Slide:
-    return Slide(id="p1", family="layout", kind="content", elements=list(elements))
+    return Slide(id="p1", family="layout", kind="cards", elements=list(elements))
 
 
 def test_fit_font_size_shrinks_to_scale() -> None:
@@ -30,7 +30,12 @@ def test_fit_font_size_shrinks_to_scale() -> None:
 
 async def _deck(repos: Repos, approved_plan: Plan) -> Repos:
     await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
-    spec = {"type": "content", "title": "One", "body": ["Revenue grew 42%"]}
+    spec = {
+        "type": "cards",
+        "title": "One",
+        "takeaway": "k",
+        "cards": [{"heading": "A", "text": "Revenue grew 42%"}, {"heading": "B", "text": "x"}],
+    }
     model = ScriptedModel([[assistant_message(json.dumps(spec))]])
     await DeckGenerator.from_context(make_context(repos, model)).generate(await repos.plan.get())
     return repos

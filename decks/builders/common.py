@@ -12,6 +12,7 @@ from decks.design import (
     MARGIN,
     RADIUS,
     RED,
+    SOURCE_Y,
     SPACE,
     TITLE_H,
     TITLE_Y,
@@ -112,6 +113,11 @@ def trapezoid(xc: float, y0: float, y1: float, w0: float, w1: float) -> list[tup
 def banner(text: str, y: float = BANNER_Y, h: float = BANNER_H) -> list:
     from decks.models.elements import Shape
 
+    size = (
+        TextMetrics()
+        .fit_font_size(text, TYPE["body_l"], (CONTENT_W - 48, h - 8), TYPE["small"], bold=True)
+        .size
+    )
     return [
         Shape(x=MARGIN, y=y, w=CONTENT_W, h=h, fill="primary", radius=RADIUS["md"]),
         mid_text(
@@ -120,12 +126,24 @@ def banner(text: str, y: float = BANNER_Y, h: float = BANNER_H) -> list:
             w=CONTENT_W - 48,
             h=h,
             text=text,
-            font_size=TYPE["body_l"],
+            font_size=size,
             bold=True,
             color="bg",
             align="center",
         ),
     ]
+
+
+def source_line(text: str) -> Text:
+    return mid_text(
+        x=MARGIN,
+        y=SOURCE_Y,
+        w=CONTENT_W,
+        h=24,
+        text=f"Source: {text}",
+        font_size=TYPE["caption"],
+        color="muted",
+    )
 
 
 def background(fill: str = "tint") -> list:
@@ -158,7 +176,7 @@ def deco_blocks(
     return blocks
 
 
-# traffic-light wording -> (hex colour, glyph); shared by tracker and scorecard
+# traffic-light wording -> (hex colour, glyph)
 WORDS = {
     GREEN: ("green", "ok", "done", "complete", "on track", "in plan", "good"),
     AMBER: ("amber", "yellow", "risk", "warning", "attention", "partly"),

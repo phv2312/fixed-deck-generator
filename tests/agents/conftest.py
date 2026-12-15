@@ -18,7 +18,7 @@ def approved_plan() -> Plan:
     slides = [
         PlannedSlide(
             id=f"p{i}",
-            kind="content",
+            kind="cards",
             purpose="explain",
             title=f"Slide {i}",
             content=ContentBlock(points=["Revenue grew 42%"]),

@@ -16,7 +16,7 @@ def test_style_defines_every_token(theme: ThemeName) -> None:
 
 def test_inject_puts_style_after_opening_tag() -> None:
     out = ThemeInjector().inject(svgs.GOOD, "green")
-    assert out.startswith('<svg viewBox="0 0 1152 440" xmlns="http://www.w3.org/2000/svg"><style>')
+    assert out.startswith('<svg viewBox="0 0 1152 396" xmlns="http://www.w3.org/2000/svg"><style>')
 
 
 def test_inject_without_svg_returns_text() -> None:

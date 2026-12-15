@@ -200,7 +200,7 @@ DEFAULT_CHART = ChartSpec(type="column", categories=["A", "B", "C"], series=[3, 
 class Chart(_Box):
     """Native chart. The spec is the data. It is drawn from the spec each time, not stored.
 
-    A bubble chart is not a chart element: it has its own slide kind.
+    A chart element is a native chart: column, bar, line, doughnut or waterfall.
     """
 
     type: Literal["chart"] = "chart"

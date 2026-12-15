@@ -7,7 +7,7 @@ from decks.models.slides import Slide
 
 
 def _slide(*elements: Element) -> Slide:
-    return Slide(id="p1", family="layout", kind="content", elements=list(elements))
+    return Slide(id="p1", family="layout", kind="cards", elements=list(elements))
 
 
 def _codes(slide: Slide, draft: PlannedSlide | None = None) -> list[str]:

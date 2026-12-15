@@ -1,0 +1,1 @@
+{"title": "Decide: fix retrieval first", "description": "Closing slide with next steps.", "spec": {"type": "closing", "title": "Decide: fix retrieval first", "points": ["Add a reranker to the top 20 candidates (search team)", "Re-run the 200-question evaluation set next week", "Review the cost per query at the next sync"], "contact": "Questions: #rag-platform"}}

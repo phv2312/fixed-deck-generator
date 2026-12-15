@@ -29,7 +29,7 @@ def _slide(title: str, kind: str) -> PlannedSlideInput:
 
 async def test_variety_advice_does_not_block_approval(ctx: ProjectContext) -> None:
     await InterviewService.from_context(ctx).set_metas(REQUIRED, VALUES)
-    for kind in ("pyramid", "funnel", "cycle"):
+    for kind in ("funnel", "flow", "matrix"):
         await InterviewService.from_context(ctx).add_slide(
             after_id=None, purpose="p", title=kind, kind=kind, content=ContentBlock()
         )
@@ -54,7 +54,7 @@ async def test_next_action_follows_the_plan_state(ctx: ProjectContext) -> None:
     plan = await InterviewService.from_context(ctx).set_metas(REQUIRED, VALUES)
     assert "add_plan_slides" in advisor.next_action(plan)
     plan = await InterviewService.from_context(ctx).add_slides(
-        [_slide("A", "title"), _slide("B", "content")], after_id=None
+        [_slide("A", "cover"), _slide("B", "cards")], after_id=None
     )
     action = advisor.next_action(plan)
     assert "closing slide" in action or "last slide" in action
@@ -66,7 +66,7 @@ async def test_final_check_stops_asking_after_two_revisions(ctx: ProjectContext)
     with pytest.raises(NoSlidesError):
         advisor.final_check(await interview.read(), 1)
     await interview.set_metas(REQUIRED, VALUES)
-    plan = await interview.add_slides([_slide("A", "title"), _slide("B", "swot")], after_id=None)
+    plan = await interview.add_slides([_slide("A", "cover"), _slide("B", "compare")], after_id=None)
     first = advisor.final_check(plan, 1)
     assert not first.ok
     assert first.issues[0].slide_id == "p2"
@@ -75,7 +75,7 @@ async def test_final_check_stops_asking_after_two_revisions(ctx: ProjectContext)
     last = advisor.final_check(plan, 3)
     assert last.checks_remaining == 0
     assert last.next_action.startswith("Stop revising")
-    plan = await interview.add_slides([_slide("End", "contact")], after_id=None)
+    plan = await interview.add_slides([_slide("End", "closing")], after_id=None)
     assert advisor.final_check(plan, 4).ok
 
 
@@ -88,11 +88,11 @@ async def test_view_carries_the_phase(ctx: ProjectContext) -> None:
 async def test_view_lists_the_slides_and_the_next_step(ctx: ProjectContext) -> None:
     await InterviewService.from_context(ctx).set_metas(REQUIRED, VALUES)
     _, plan = await InterviewService.from_context(ctx).add_slide(
-        after_id=None, purpose="open", title="Hi", kind="title", content=ContentBlock()
+        after_id=None, purpose="open", title="Hi", kind="cover", content=ContentBlock()
     )
     view = PlanAdvisor.from_context(ctx).view(plan, "review")
     assert (view.phase, view.revision, len(view.slides)) == ("review", 2, 1)
-    assert view.slides["p1"].startswith("p1 [title] Hi")
+    assert view.slides["p1"].startswith("p1 [cover] Hi")
     assert view.order_view.order == ["p1"]
     assert view.slide_view("p1").id == "p1"
     assert view.meta_view.theme == view.theme
@@ -101,7 +101,7 @@ async def test_view_lists_the_slides_and_the_next_step(ctx: ProjectContext) -> N
 async def test_final_check_tool_counts_the_checks_of_the_turn(ctx: ProjectContext) -> None:
     interview = InterviewService.from_context(ctx)
     await interview.set_metas(REQUIRED, VALUES)
-    await interview.add_slides([_slide("A", "title"), _slide("B", "swot")], after_id=None)
+    await interview.add_slides([_slide("A", "cover"), _slide("B", "compare")], after_id=None)
     calls = [[function_call("final_check", {}, call_id=f"c{i}")] for i in range(3)]
     script = ScriptedModel([*calls, [assistant_message("done")]])
 

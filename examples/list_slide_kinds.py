@@ -21,8 +21,8 @@ def main() -> None:
     # One page for each theme: the same template, rendered with each palette.
     OUT.mkdir(parents=True, exist_ok=True)
     for theme in THEMES:
-        deck = library.preview("swot", theme)
-        path = OUT / f"template_swot_{theme}.html"
+        deck = library.preview("decision", theme)
+        path = OUT / f"template_decision_{theme}.html"
         path.write_text(HtmlRenderer(deck).document(), encoding="utf-8")
         print("html:", path)
 

@@ -39,8 +39,8 @@ if __name__ == "__main__":
     # Text: is too long -> need a smaller font size
     slide = Slide(
         id="demo-slide",
-        family="body",
-        kind="content",
+        family="argument",
+        kind="cards",
         elements=[
             Text(
                 id="element-1",
@@ -68,8 +68,8 @@ if __name__ == "__main__":
     # Table: cell(s) is too long -> need adjust
     slide = Slide(
         id="demo-slide",
-        family="body",
-        kind="content",
+        family="argument",
+        kind="cards",
         elements=[
             Table(
                 id="element-2",

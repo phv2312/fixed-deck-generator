@@ -1,60 +1,57 @@
 from decks.builders.base import BaseBuilder
-from decks.builders.common import mid_text, title_el, trapezoid
+from decks.builders.common import mid_text, trapezoid
 from decks.builders.diagram.funnel.spec import FunnelSlide
-from decks.design import BODY_TOP, RULE, TYPE, snap_down
+from decks.design import BODY_H, BODY_TOP, RULE, TYPE
 from decks.models.elements import Element, Line, Polygon
 
-XC, TOP, H = 320, BODY_TOP, 440
-W0, W1 = 500, 130
-TX = 640
+XC, W0, W1, TX = 320, 500, 220, 640
 
 
-def num(value: str | None) -> float | None:
+def number(value: str) -> float | None:
     try:
-        return float(str(value).replace(",", "").replace("'", ""))
-    except (TypeError, ValueError):
+        return float(value.replace(",", "").replace("'", "").replace("%", "").strip())
+    except ValueError:
         return None
 
 
 class FunnelBuilder(BaseBuilder[FunnelSlide]):
     TYPE = "funnel"
     DESCRIPTION = (
-        "Use this slide to show a progressive narrowing through 2 to 6 stages. Each stage can have "
-        "a note and a conversion value from the previous stage."
+        "Use this slide to show how a count narrows through 2 to 6 stages. Each stage has a value "
+        "and a note on why items drop. The share kept from the previous stage is computed."
     )
     SPEC = FunnelSlide
 
     def build(self, spec: FunnelSlide) -> list[Element]:
         n = len(spec.stages)
-        hi = n - 1 if spec.highlight is None else spec.highlight
+        hot = n - 1 if spec.highlight is None else spec.highlight
         gap = 4
-        sh = (H - gap * (n - 1)) / n
-
-        def width(t: float) -> float:
-            return W0 + (W1 - W0) * t
-
-        els: list[Element] = [title_el(spec.title)]
+        height = (BODY_H - gap * (n - 1)) / n
+        els = spec.frame()
         for i, stage in enumerate(spec.stages):
-            y0 = TOP + (sh + gap) * i
-            y1 = y0 + sh
-            w0, w1 = width((y0 - TOP) / H), width((y1 - TOP) / H)
-            fill = "primary" if i == hi else "tint"
-            els.append(Polygon(points=trapezoid(XC, y0, y1, w0, w1), fill=fill))
-            label = f"{stage.value}  {stage.label}" if stage.value is not None else stage.label
+            y0 = BODY_TOP + (height + gap) * i
+            w0 = W0 + (W1 - W0) * (y0 - BODY_TOP) / BODY_H
+            w1 = W0 + (W1 - W0) * (y0 + height - BODY_TOP) / BODY_H
+            els.append(
+                Polygon(
+                    points=trapezoid(XC, y0, y0 + height, w0, w1),
+                    fill="primary" if i == hot else "tint",
+                )
+            )
             els.append(
                 mid_text(
                     x=XC - w1 / 2 + 6,
                     y=y0,
                     w=w1 - 12,
-                    h=sh,
-                    text=label,
-                    font_size=snap_down(TYPE["body"]),
+                    h=height,
+                    text=f"{stage.value}  {stage.label}",
+                    font_size=TYPE["body"],
                     bold=True,
-                    color="bg" if i == hi else "primary",
+                    color="bg" if i == hot else "primary",
                     align="center",
                 )
             )
-            cy = y0 + sh / 2
+            cy = y0 + height / 2
             els.append(
                 Line(
                     x1=XC + (w0 + w1) / 4 + 10,
@@ -66,12 +63,11 @@ class FunnelBuilder(BaseBuilder[FunnelSlide]):
                     dash=True,
                 )
             )
-            lines = []
-            if stage.text:
-                lines.append(stage.text)
-            a, b = num(stage.value), num(spec.stages[i - 1].value) if i else None
+            lines = [stage.note] if stage.note else []
+            a = number(stage.value)
+            b = number(spec.stages[i - 1].value) if i else None
             if a is not None and b:
-                lines.append(f"{a / b * 100:.0f} % of previous stage")
+                lines.append(f"{a / b * 100:.0f}% of the previous stage")
             if lines:
                 els.append(
                     mid_text(
@@ -80,7 +76,7 @@ class FunnelBuilder(BaseBuilder[FunnelSlide]):
                         w=1216 - TX,
                         h=60,
                         text="\n".join(lines),
-                        font_size=TYPE["body"],
+                        font_size=TYPE["body_l"],
                     )
                 )
         return els

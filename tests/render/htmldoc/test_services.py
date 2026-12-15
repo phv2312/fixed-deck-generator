@@ -24,7 +24,7 @@ BOX = {"x": 1, "y": 2, "w": 30, "h": 40}
 
 
 def make_deck(*elements: Element) -> Deck:
-    slide = Slide(id="s1", family="body", kind="content", elements=list(elements))
+    slide = Slide(id="s1", family="body", kind="cards", elements=list(elements))
     return Deck(revision=1, theme="green", palette=THEMES["green"], font=FONT, slides=[slide])
 
 

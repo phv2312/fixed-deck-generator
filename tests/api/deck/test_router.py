@@ -24,7 +24,7 @@ def rich_deck() -> Deck:
     slide = Slide(
         id="p1",
         family="body",
-        kind="content",
+        kind="cards",
         elements=[
             Text(id="t1", x=10, y=10, w=300, h=40, text="Hello"),
             Shape(id="sh1", x=20, y=100, w=100, h=100, fill="primary"),

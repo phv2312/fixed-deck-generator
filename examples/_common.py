@@ -59,14 +59,14 @@ def sample_plan() -> Plan:
         slides=[
             PlannedSlide(
                 id="p1",
-                kind="title",
+                kind="cover",
                 purpose="open the deck",
                 title="Annual review 2025",
                 content=ContentBlock(summary="Results and outlook for the board."),
             ),
             PlannedSlide(
                 id="p2",
-                kind="content",
+                kind="claim",
                 purpose="state the headline results",
                 title="Revenue grew 42% in 2025",
                 content=ContentBlock(
@@ -89,7 +89,7 @@ def sample_plan() -> Plan:
             ),
             PlannedSlide(
                 id="p4",
-                kind="exhibit",
+                kind="chart",
                 purpose="show the quarterly trend",
                 title="Growth sped up in every quarter",
                 content=ContentBlock(
@@ -109,7 +109,7 @@ async def seed_offline_deck(repos: Repos) -> Deck:
     """
     plan = sample_plan()
     library = TemplateLibrary()
-    templates = ("title", "content", "table", "exhibit")
+    templates = ("cover", "claim", "table", "chart")
     slides = [library.slide(t, draft.id) for t, draft in zip(templates, plan.slides, strict=True)]
     await repos.plan.save(plan)
     deck = Deck.from_plan(plan, slides, 0)

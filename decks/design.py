@@ -17,7 +17,7 @@ Corner radius: none (0) for rules and full-bleed blocks, sm (4) for small marker
 md (8) for every card or panel, pill (999) for pills and badges. Nothing else.
 
 Spacing is an 8 px grid: xs 8, s 16, m 24, l 32, xl 48. Slide margin 64, gutter 24.
-Cover layouts (title, chapter, statement, contact) use the wider margin MARGIN_WIDE (80).
+Cover layouts (cover, chapter, closing) use the wider margin MARGIN_WIDE (80).
 Body content starts at BODY_TOP (10 px under CONTENT_TOP). Line widths: RULE hair 1, thin 2,
 thick 4.
 
@@ -55,10 +55,15 @@ CONTENT_TOP = 140  # first y below the title
 BODY_TOP = CONTENT_TOP + 10  # first y of body content: a little air under the title
 TITLE_Y, TITLE_H = 40, 60  # the title box
 BANNER_Y, BANNER_H = 590, 56  # the takeaway banner at the foot of a slide
+SOURCE_Y = 654  # the source line under the banner
+BODY_BOTTOM = BANNER_Y - SPACE["s"]  # last y of body content: the banner sits under it
+BODY_H = BODY_BOTTOM - BODY_TOP  # height of the body zone of a framed slide
+CAPTION_H = 28  # the caption line under a picture
+FIGURE_H = BODY_H - CAPTION_H  # height of a picture on a figure slide
 
 RULE = {"hair": 1, "thin": 2, "thick": 4}  # line widths in px
 
-# Traffic-light status colours; the single source for trackers, scorecards and window chrome.
+# Traffic-light status colours; the single source for status colours.
 GREEN, AMBER, RED, GREY = "#2E9E5B", "#F5A623", "#D64545", "#9CA3AF"
 TREND_ARROWS = {"up": ("▲", GREEN), "flat": ("▶", GREY), "down": ("▼", RED)}
 

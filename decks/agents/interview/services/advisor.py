@@ -38,7 +38,7 @@ class PlanAdvisor:
         if not plan.slides:
             return (
                 "Make the pictures the slides need, then call add_plan_slides once with every "
-                "slide. The first has kind title; the last has kind terminal, contact or statement."
+                "slide. The first has kind cover; the last has kind closing."
             )
         issues = self.variety(plan, complete=True)
         if issues:

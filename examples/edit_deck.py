@@ -24,7 +24,7 @@ async def main() -> None:
         print("templates:", ", ".join(t.id for t in library.all()))
         ops = SlideOps(repos.plan, repos.deck, VarietyPolicy(SlideCatalog()), library)
 
-        added = await ops.add(NewSlide(template_id="keyfigures", after_id="p2"))
+        added = await ops.add(NewSlide(template_id="claim", after_id="p2"))
         print("added", added.slide_id, "->", added.slide_ids, "rev", added.revision)
         print("variety advice:", added.variety)
 

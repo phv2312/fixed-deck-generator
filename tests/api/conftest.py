@@ -44,7 +44,7 @@ def deck() -> Deck:
         Slide(
             id=f"s{i}",
             family="body",
-            kind="content",
+            kind="cards",
             elements=[Text(id=f"s{i}e1", x=10, y=10, w=300, h=40, text=f"Slide {i}")],
         )
         for i in (1, 2)

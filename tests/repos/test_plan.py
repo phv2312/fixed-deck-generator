@@ -9,7 +9,7 @@ from decks.repos.exceptions import SlideNotFoundError
 
 async def _add(repos: Repos, title: str, *, after_id: str | None = None) -> PlannedSlide:
     draft, _ = await repos.plan.add_slide(
-        after_id=after_id, purpose="why", title=title, kind="content", content=ContentBlock()
+        after_id=after_id, purpose="why", title=title, kind="cards", content=ContentBlock()
     )
     return draft
 
@@ -34,7 +34,7 @@ async def test_commit_leaves_the_approval_as_it_is(repos: Repos) -> None:
 
 async def test_add_slide_returns_the_draft_and_the_saved_plan(repos: Repos) -> None:
     draft, plan = await repos.plan.add_slide(
-        after_id=None, purpose="why", title="A", kind="content", content=ContentBlock()
+        after_id=None, purpose="why", title="A", kind="cards", content=ContentBlock()
     )
     assert (draft.id, plan.revision, _ids(plan)) == ("p1", 1, ["p1"])
 
@@ -49,7 +49,7 @@ async def test_add_slide_goes_after_the_given_slide(repos: Repos) -> None:
 async def test_add_slides_adds_many_in_order_with_one_revision(repos: Repos) -> None:
     await _add(repos, "A")
     items = [
-        PlannedSlideInput(purpose="why", title=t, kind="content", content=ContentBlock())
+        PlannedSlideInput(purpose="why", title=t, kind="cards", content=ContentBlock())
         for t in "BC"
     ]
     plan = await repos.plan.add_slides(items, after_id="p1")

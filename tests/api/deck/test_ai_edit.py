@@ -43,7 +43,7 @@ CHART = Chart(
     ),
 )
 TEXT = Text(id="t1", x=64, y=40, w=600, h=60, text="Title")
-SVG = '<svg viewBox="0 0 1152 440"><rect width="10" height="10"/></svg>'
+SVG = '<svg viewBox="0 0 1152 396"><rect width="10" height="10"/></svg>'
 URL = "/api/v1/projects/{}/deck"
 PER_CALL = Usage(
     requests=1,

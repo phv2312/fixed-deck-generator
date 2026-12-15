@@ -37,10 +37,10 @@ def test_content_fallback_without_an_image() -> None:
     )
     slide, warnings = result.slide, result.warnings
 
-    assert slide is not None and slide.kind == "content"
+    assert slide is not None and slide.kind == "cards"
     texts = " ".join(e.text for e in slide.elements if isinstance(e, Text))
     assert "sum" in texts and "k · v" in texts
-    assert warnings == ["slide p1: fell back to a plain content slide (rows: boom)"]
+    assert warnings == ["slide p1: fell back to a plain cards slide (rows: boom)"]
 
 
 def test_picture_fallback_keeps_the_image_and_reports_dropped_lines() -> None:
@@ -72,3 +72,9 @@ def test_fitter_shrinks_text_in_a_group_and_leaves_fitting_text() -> None:
     assert group.children[0].font_size < 36
     assert [e.font_size for e in fitted.elements[:2] if isinstance(e, Text)] == [36, 36]
     assert long.font_size == 36
+
+
+def test_fallback_builds_valid_cards_from_an_almost_empty_draft() -> None:
+    result = SlideFallback(SlideCatalog()).build(_draft(), cause="boom")
+
+    assert result.slide is not None and result.slide.kind == "cards"

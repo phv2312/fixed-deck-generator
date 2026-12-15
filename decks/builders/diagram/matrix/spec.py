@@ -2,39 +2,37 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from decks.models.base import Text, TextList
+from decks.builders.slides import FramedSlide
+from decks.models.base import Text
 
 
-class MatrixAxis(BaseModel):
-    low: Text | None = Field(default=None, description="Low-end axis label.")
-    high: Text | None = Field(default=None, description="High-end axis label.")
-    name: Text | None = Field(default=None, description="Axis name.")
+class Axis(BaseModel):
+    label: Text = Field(description="What the axis measures, such as 'Effort'.")
+    low: Text = Field(description="Meaning of the low end, such as 'small'.")
+    high: Text = Field(description="Meaning of the high end, such as 'large'.")
 
 
-class MatrixItem(BaseModel):
-    label: Text = Field(description="Item label.")
-    x: float = Field(description="Horizontal position.")
-    y: float = Field(description="Vertical position.")
+class Item(BaseModel):
+    label: Text = Field(description="Name of the item.")
+    x: float = Field(ge=0, le=10, description="Position on the horizontal axis, 0 to 10.")
+    y: float = Field(ge=0, le=10, description="Position on the vertical axis, 0 to 10.")
 
 
-class MatrixSlide(BaseModel):
+class MatrixSlide(FramedSlide):
     type: Literal["matrix"] = Field(
         default="matrix", description="Slide type discriminator. The value is always 'matrix'."
     )
-    title: str = Field(description="Slide headline.")
-    x_axis: MatrixAxis = Field(description="Horizontal axis configuration.")
-    y_axis: MatrixAxis = Field(description="Vertical axis configuration.")
-    items: list[MatrixItem] = Field(
-        min_length=1, max_length=12, description="Items to plot, between 1 and 12."
+    x_axis: Axis = Field(description="The horizontal axis.")
+    y_axis: Axis = Field(description="The vertical axis.")
+    items: list[Item] = Field(
+        min_length=2, max_length=8, description="The things to place, 2 to 8."
     )
-    quadrants: TextList | None = Field(
+    quadrants: list[Text] | None = Field(
         default=None,
-        description="Optional quadrant labels in order [top-left, top-right, bottom-left, "
-        "bottom-right].",
+        min_length=4,
+        max_length=4,
+        description="Optional quadrant names: top left, top right, bottom left, bottom right.",
     )
     highlight: int | None = Field(
-        default=None, description="0-based index of the item to emphasise."
-    )
-    scale: tuple[float, float] = Field(
-        default=(0, 10), description="(min, max) value range shared by the x and y axes."
+        default=None, description="0-based index of the item that you pick."
     )
