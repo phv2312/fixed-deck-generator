@@ -3,10 +3,11 @@ from collections.abc import Mapping
 from agents import RunConfig
 
 from decks.agents.context import ProjectContext
+from decks.agents.deck.models import BLANK_KIND
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.images import SlideImages
 from decks.agents.deck.services.placeholder import SlidePlaceholder
-from decks.agents.deck.services.slide_ops import BLANK_KIND, BLANK_TITLE, OpsResult, SlideOps
+from decks.agents.deck.services.slide_ops import BLANK_TITLE, OpsResult, SlideOps
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import DeckNotReadyError
@@ -94,8 +95,8 @@ class DeckService:
             result = await self._write_new(repos, ops, after_id, instruction or "")
         else:
             result = await ops.add_blank(after_id)
-        if after_id is None and deck.slides:
-            await ops.move(result.slide_id, None)  # an insert without a previous slide goes last
+        if mode != "ai":
+            await self._place_first(ops, result.slide_id, after_id, deck)
         return await repos.deck.get()
 
     async def remove_slide(self, project_id: str, index: int, base_revision: int) -> Deck:
@@ -139,6 +140,12 @@ class DeckService:
         finally:
             await repos.usage.record(meter.total)  # the tokens are used, also when the edit failed
 
+    @staticmethod
+    async def _place_first(ops: SlideOps, slide_id: str, after_id: str | None, deck: Deck) -> None:
+        """An insert without a previous slide goes last: move it to the start."""
+        if after_id is None and deck.slides:
+            await ops.move(slide_id, None)
+
     async def _write_new(
         self, repos: Repos, ops: SlideOps, after_id: str | None, instruction: str
     ) -> OpsResult:
@@ -152,6 +159,8 @@ class DeckService:
                 purpose=instruction,
                 kind=BLANK_KIND,
             )
+            # The writer must see the slide at its place, so move it before it draws.
+            await self._place_first(ops, result.slide_id, after_id, deck)
             await DeckGenerator.from_context(context).rewrite(
                 await repos.plan.get(), result.slide_id, instruction
             )

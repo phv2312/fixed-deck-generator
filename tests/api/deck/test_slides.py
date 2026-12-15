@@ -94,6 +94,23 @@ async def test_add_ai_writes_the_slide_from_the_instruction(
     assert plan.slides[1].purpose == "Explain sharding"
 
 
+async def test_add_ai_at_the_start_is_written_at_the_start(
+    client: AsyncClient, app: FastAPI, base: str, repos: Repos, mocker: MockerFixture
+) -> None:
+    writer = mocker.create_autospec(SlideWriter, instance=True)
+    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=section("Written"))))
+    container: Container = app.state.container
+    container.__dict__["slide_writer"] = writer
+    response = await client.post(
+        base + "/slides",
+        json={"mode": "ai", "index": 0, "instruction": "Intro", "base_revision": 1},
+    )
+    assert response.status_code == 200
+    brief = writer.write.await_args.args[0]
+    assert (brief.number, brief.is_first, brief.is_last) == (1, False, False)
+    assert (await repos.deck.get()).slides[0].html == section("Written")
+
+
 async def test_add_ai_restores_the_deck_when_the_writer_fails(
     client: AsyncClient, app: FastAPI, base: str, repos: Repos, mocker: MockerFixture
 ) -> None:

@@ -2,6 +2,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+from decks.agents.deck.models import BLANK_KIND
 from decks.agents.deck.services.placeholder import SlidePlaceholder
 from decks.agents.exceptions import LastSlideError
 from decks.models.plan import ContentBlock, Plan
@@ -11,7 +12,6 @@ from decks.repos.exceptions import SlideNotFoundError
 
 BLANK_TITLE = "New slide"
 BLANK_PURPOSE = "Added by hand"
-BLANK_KIND = "blank"
 
 
 @dataclass(frozen=True)

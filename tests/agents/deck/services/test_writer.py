@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, create_autospec
 import pytest
 from agents.testing import ScriptedModel, assistant_message
 
-from decks.agents.deck.models import SlideBrief
+from decks.agents.deck.models import BLANK_KIND, SlideBrief
 from decks.agents.deck.services.critic import SlideCritic
 from decks.agents.exceptions import SlideNotWrittenError
 from decks.agents.usage import UsageMeter
@@ -140,3 +140,12 @@ async def test_the_picture_of_the_plan_must_be_shown(plan: Plan) -> None:
     written = await make_writer(model, checker, max_attempts=1).write(brief, meter=UsageMeter())
 
     assert [i.code for i in written.errors] == ["missing-picture"]
+
+
+def test_an_added_slide_is_never_the_cover_or_the_end(plan: Plan) -> None:
+    added = plan.slides[-1].model_copy(update={"kind": BLANK_KIND})
+    shown = plan.model_copy(update={"slides": [*plan.slides[:-1], added]})
+
+    brief = SlideBrief.of(shown, added, [])
+
+    assert (brief.number, brief.is_first, brief.is_last) == (len(shown.slides), False, False)
