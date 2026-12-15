@@ -7,7 +7,6 @@ from decks.models.slides import Deck, Slide
 from decks.repos import Repos
 from decks.repos.exceptions import SlideNotFoundError
 from decks.slides.models import SlideHtml
-from decks.slides.validator import SlideValidator
 from tests.agents.deck.conftest import SECTION
 
 
@@ -26,7 +25,7 @@ async def ids(repos: Repos) -> tuple[list[str], list[str]]:
     )
 
 
-async def test_add_blank_adds_a_valid_slide_to_the_deck_and_the_plan(
+async def test_add_blank_adds_a_section_to_the_deck_and_the_plan(
     ops: SlideOps, repos: Repos
 ) -> None:
     result = await ops.add_blank("p1")
@@ -34,7 +33,7 @@ async def test_add_blank_adds_a_valid_slide_to_the_deck_and_the_plan(
     assert (result.slide_id, result.slide_ids, result.revision) == ("p3", ["p1", "p3", "p2"], 2)
     assert await ids(repos) == (["p1", "p3", "p2"], ["p1", "p3", "p2"])
     blank = (await repos.deck.get()).slides[1]
-    assert not SlideValidator().check(SlideHtml(text=blank.html))
+    assert SlideHtml.parse(blank.html).text.startswith("<section")
 
 
 async def test_add_blank_at_the_end(ops: SlideOps, repos: Repos) -> None:

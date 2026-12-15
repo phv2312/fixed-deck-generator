@@ -10,7 +10,6 @@ async def get_deck_service(container: ContainerDep) -> DeckService:
     return DeckService(
         container.repositories,
         element_ai=container.element_ai,
-        validator=container.validator,
         pages=container.pages,
         writer=container.slide_writer,
         run_config=container.run_config,

@@ -119,7 +119,7 @@ A chat turn holds the lock until its stream ends. See [one chat turn](agent-laye
 - The deck is a list of slide ids, a theme and a revision. The HTML of a slide has its own endpoint.
 - Each write is saved at once. Send `base_revision` to protect against a stale write (409 `StaleDeckRevisionError`). Each write returns the new deck.
 - The slide page is a full HTML page of one slide. Its `ETag` is the deck revision and the slide index. A client that holds the page sends `If-None-Match` and gets 304 when nothing changed.
-- A slide that breaks the slide rules gives 422 `InvalidSlideHtmlError`. The message lists the reasons. Layout is not checked on a save, because Chrome is slow. A client can save a slide that overflows.
+- A page with no `<section>` gives 422 `SlideParseError`. Nothing else is checked on a save: the layout needs Chrome, which is slow. A client can save a slide that overflows.
 - Adding, deleting and moving slides need the phase `generated`. Else the API gives 409 `DeckNotReadyError`.
 
 For adding a slide with AI, see [deck generation](deck-generation.md).
@@ -137,7 +137,7 @@ sequenceDiagram
     A-->>F: HTML page
     E->>F: select or edit an element in the DOM
     E->>A: PUT slide, with html and base_revision
-    A->>A: SlideValidator
+    A->>A: SlideHtml.parse
     A-->>E: the deck with the next revision
 ```
 
@@ -153,7 +153,6 @@ Do not remove these.
 | Guard | Reason |
 |---|---|
 | A project id matches `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`. | An id cannot leave the projects folder. |
-| `SlideValidator` runs on each slide that a client or a model writes. It allows only `assets/<name>` and `data:image` pictures, and no script or outside URL. | A slide is user data. It must not run code or load a file from the server. |
 | The page of a slide replaces `assets/<name>` only with a picture of the same project. | A slide cannot read the pictures of another project. |
 | An upload is checked by its content, its size, and its pixel count, and then written again. | The file name and the content type are not trusted. Metadata does not stay. |
 | An uploaded picture has a `sandbox` Content-Security-Policy and `nosniff`. | A browser does not run the file. |

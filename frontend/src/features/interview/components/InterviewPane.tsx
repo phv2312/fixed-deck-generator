@@ -1,9 +1,9 @@
-import { EmptyState, ErrorState, LoadingState } from "@/shared/ui";
+import { ErrorState, LoadingState } from "@/shared/ui";
+import { BlankSlide } from "@/features/interview/components/BlankSlide";
 import { PlanReview } from "@/features/interview/components/PlanReview";
 import { QuestionPrompt } from "@/features/interview/components/QuestionPrompt";
 import { WorkingNotice } from "@/features/interview/components/WorkingNotice";
 import { useApprovePlan, usePlan } from "@/features/interview/queries";
-import { INTERVIEW_TEXTS } from "@/features/interview/texts";
 
 interface InterviewPaneProps {
   projectId: string;
@@ -26,9 +26,7 @@ export function InterviewPane({ projectId, busy, onSend, onApproved }: Interview
     return <QuestionPrompt key={data.pending_question.question} question={data.pending_question} disabled={busy} onAnswer={onSend} />;
   }
   if (data.slides.length === 0 && busy) return <WorkingNotice />;
-  if (data.slides.length === 0) {
-    return <EmptyState title={INTERVIEW_TEXTS.start.title} hint={INTERVIEW_TEXTS.start.hint} />;
-  }
+  if (data.slides.length === 0) return <BlankSlide />;
   return (
     <PlanReview
       plan={data}

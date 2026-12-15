@@ -36,7 +36,7 @@ You need a deck with the state **Sẵn sàng**. Use the deck of [scenario 2](./0
 - A change does not show: reload once. If it still does not show, check the terminal of the API.
 - The editor shows a message that the deck changed somewhere else: the app reloaded the deck. Do the edit again.
 - The editor shows **Trợ lý đang làm việc trên bộ slide này**: wait. The editor is locked while the assistant works.
-- **Chỉnh sửa chưa được lưu và đã được hoàn lại**: the server refused the slide, for example because it has a script. Try a smaller change.
+- **Chỉnh sửa chưa được lưu và đã được hoàn lại**: the server refused the slide, for example because the page has no `<section>`. Try a smaller change.
 
 ## Known limits
 

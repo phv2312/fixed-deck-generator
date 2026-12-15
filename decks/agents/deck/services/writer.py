@@ -21,7 +21,7 @@ ERROR_DETAIL_CHARS = 120  # longest error text kept in a failure reason
 class SlideWriter:
     """Ask the model for the HTML of one slide, check it, and ask again with the issues.
 
-    The checks are the static rules, then the layout in Chrome, then the review of the picture.
+    The checks are the layout in Chrome, then the review of the picture.
     A step runs only when the earlier ones found no error. When the tries end, the try with the
     fewest errors is kept and its issues stay in the result. A gate limits how many slides the
     writer makes at once, across all callers.

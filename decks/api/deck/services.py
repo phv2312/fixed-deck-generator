@@ -13,7 +13,6 @@ from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import DeckNotReadyError
 from decks.agents.usage import UsageMeter
 from decks.api.deck.exceptions import (
-    InvalidSlideHtmlError,
     SlideIndexNotFoundError,
     StaleDeckRevisionError,
 )
@@ -22,7 +21,6 @@ from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import SlideHtml
 from decks.slides.pages import DeckPages
-from decks.slides.validator import SlideValidator
 
 TITLE_CHARS = 60  # longest plan title that an AI slide takes from its instruction
 
@@ -33,14 +31,12 @@ class DeckService:
         repositories: ProjectRepositories,
         *,
         element_ai: ElementAiEditor,
-        validator: SlideValidator,
         pages: DeckPages,
         writer: SlideWriter,
         run_config: RunConfig,
     ) -> None:
         self._repositories = repositories
         self._element_ai = element_ai
-        self._validator = validator
         self._pages = pages
         self._writer = writer
         self._run_config = run_config
@@ -173,11 +169,7 @@ class DeckService:
         return result
 
     def _checked(self, html: str, uris: Mapping[str, str]) -> SlideHtml:
-        slide = SlideHtml.parse(html).without_page_number().with_asset_names(uris)
-        errors = [i.message for i in self._validator.check(slide) if i.is_error]
-        if errors:
-            raise InvalidSlideHtmlError("; ".join(errors))
-        return slide
+        return SlideHtml.parse(html).without_page_number().with_asset_names(uris)
 
     async def _current(self, repos: Repos, base_revision: int) -> Deck:
         deck = await repos.deck.get()

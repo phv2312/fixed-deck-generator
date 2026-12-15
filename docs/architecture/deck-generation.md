@@ -31,7 +31,7 @@ sequenceDiagram
         W->>M: brief, or the issues of the last try
         M-->>W: reply with a section
         W->>W: SlideHtml.parse
-        W->>K: static rules, then Chrome measure
+        W->>K: Chrome measure
         K-->>W: issues
         opt no error and the critic is on
             W->>C: PNG of the slide
@@ -44,8 +44,7 @@ sequenceDiagram
 |---|---|---|
 | `SlideHtml.parse` | None | Always. A reply with no `<section>` is an `error` issue. |
 | Picture check (`SlideBrief.picture_issues`) | None | Always. The slide must show its picture. |
-| `SlideValidator` | None | Always. |
-| `LayoutMeasurer` | Chrome | The static rules found no error. |
+| `LayoutMeasurer` | Chrome | Always. |
 | `SlideCritic` | One model call with an image | The earlier steps found no error, and `critic_enabled` is true. |
 
 - A try with an `error` issue gets the issues in the next message, in the same conversation.

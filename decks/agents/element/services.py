@@ -7,8 +7,7 @@ from agents.items import TResponseInputItem
 from decks.agents.element.prompts import ElementPrompts
 from decks.agents.exceptions import ElementEditFailedError
 from decks.agents.usage import BudgetCheck, UsageMeter
-from decks.slides.models import Issue, SlideHtml
-from decks.slides.validator import SlideValidator
+from decks.slides.models import Issue
 
 ELEMENT_MAX_TURNS = 1  # one answer for each try
 ELEMENT_MAX_ATTEMPTS = 2  # the first try and one retry with the issues
@@ -17,14 +16,12 @@ ERROR_DETAIL_CHARS = 120
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 _TAG = re.compile(r"^\s*<[a-zA-Z]")
 _SECTION_TAG = re.compile(r"^\s*<section\b", re.IGNORECASE)
-# The wrapper has no title or takeaway rule, so only the rules of the fragment remain.
-_WRAPPER = '<section class="slide tint">{}</section>'
 
 
 class ElementAiEditor:
     """Change one element of a slide with an instruction. The model returns its new HTML.
 
-    The result passes the static rules of the slide contract. The server does not read the DOM:
+    The server does not read the DOM:
     the client puts the new fragment where the old element was.
     """
 
@@ -32,13 +29,11 @@ class ElementAiEditor:
         self,
         agent: Agent[None],
         run_config: RunConfig,
-        validator: SlideValidator,
         *,
         prompts: ElementPrompts | None = None,
     ) -> None:
         self._agent = agent
         self._run_config = run_config
-        self._validator = validator
         self._prompts = prompts or ElementPrompts()
 
     async def edit(
@@ -80,13 +75,12 @@ class ElementAiEditor:
         raise ElementEditFailedError(cause)
 
     def _issues(self, fragment: str, *, whole: bool = False) -> list[Issue]:
-        if whole:  # the element is the slide: the rules of the whole slide hold
+        if whole:  # the element is the slide
             if _SECTION_TAG.match(fragment) is None:
                 return [
                     Issue(code="fragment", message="return the whole <section> and nothing else")
                 ]
-            return [i for i in self._validator.check(SlideHtml(text=fragment)) if i.is_error]
+            return []
         if not _TAG.match(fragment) or "<section" in fragment.lower():
             return [Issue(code="fragment", message="return one HTML element and nothing else")]
-        found = self._validator.check(SlideHtml(text=_WRAPPER.format(fragment)))
-        return [i for i in found if i.is_error and i.code != "root"]
+        return []

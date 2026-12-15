@@ -19,7 +19,7 @@ IMAGE_URL_PREFIX = "data:image/png;base64,"
 class SlideCritic:
     """Look at the rendered slide, like a reader, and report what the rules cannot see.
 
-    The static rules and the layout measure find broken geometry. This review finds a wrong
+    The layout measure finds broken geometry. This review finds a wrong
     picture: a missing arrow, a drawing that does not match the brief, bad balance.
     """
 

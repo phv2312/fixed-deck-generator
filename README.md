@@ -25,24 +25,6 @@ flowchart LR
     Critic -.->|issues| Writer
 ```
 
-## Why this project exists
-
-Fixed templates make slides that look alike and cannot show a diagram or a free layout. Free
-generation without checks makes slides that break: text overflows, boxes overlap, colors clash.
-
-This project lets the model write each slide as HTML and SVG. A contract keeps the result
-consistent:
-
-- A slide uses only the colors of the theme, the classes of the stylesheet, and a fixed canvas of
-  1280 by 720 px.
-- A static validator and a Chrome layout measure find broken slides. The writer gets the issues
-  and writes the slide again.
-- A critic looks at the picture of the slide and reports what a reader would see.
-- The HTML is clean, so the editor can change a text, a table cell, or one block in place.
-
-See [the slide HTML contract](docs/architecture/slide-html.md) and
-[deck generation](docs/architecture/deck-generation.md).
-
 ## Quick start
 
 ```bash

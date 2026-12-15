@@ -19,8 +19,8 @@ class DeckDocs:
     )
     SAVE: ClassVar[RouteDoc] = RouteDoc(
         "Save a slide",
-        "Replace the HTML of one slide. The server checks the static rules of the slide "
-        "contract and refuses a slide that breaks one. A chat turn in progress blocks the edit.",
+        "Replace the HTML of one slide. The server refuses a page with no "
+        "section. A chat turn in progress blocks the edit.",
     )
     ADD: ClassVar[RouteDoc] = RouteDoc(
         "Add a slide",
@@ -40,6 +40,6 @@ class DeckDocs:
     AI_EDIT: ClassVar[RouteDoc] = RouteDoc(
         "Change an element with the AI",
         "Send the HTML of one element and an instruction. The answer is the new HTML of the "
-        "element, checked against the static rules. The server saves nothing: the client puts "
+        "element. The server saves nothing: the client puts "
         "the element back into the slide and saves the slide. The call uses model tokens.",
     )

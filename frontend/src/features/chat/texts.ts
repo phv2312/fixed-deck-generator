@@ -23,7 +23,7 @@ export const CHAT_TEXTS = {
   },
   empty: {
     title: "Bộ slide này dùng để làm gì?",
-    body: "Cho trợ lý biết chủ đề và người sẽ xem. Gõ @ để dùng ảnh bạn đã đính kèm.",
+    body: "Cho trợ lý biết chủ đề và người sẽ xem. Gõ @ để dùng ảnh bạn đã đính kèm.",
   },
   assistantWorking: "Trợ lý đang làm việc",
   unavailable: "Không mở được cuộc trò chuyện này. Quay lại Tất cả bộ slide và mở một bộ slide còn tồn tại.",

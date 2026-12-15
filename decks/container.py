@@ -22,7 +22,6 @@ from decks.slides.chrome import Chrome
 from decks.slides.measure import LayoutMeasurer
 from decks.slides.pages import DeckPages
 from decks.slides.render import SlideRenderer
-from decks.slides.validator import SlideValidator
 from decks.storages.local import LocalStorage
 
 
@@ -89,12 +88,8 @@ class Container:
         return DeckPages()
 
     @cached_property
-    def validator(self) -> SlideValidator:
-        return SlideValidator()
-
-    @cached_property
     def checker(self) -> SlideChecker:
-        return SlideChecker(self.validator, LayoutMeasurer(self.chrome, self.pages))
+        return SlideChecker(LayoutMeasurer(self.chrome, self.pages))
 
     @cached_property
     def critic(self) -> SlideCritic:
@@ -134,7 +129,7 @@ class Container:
     def element_ai(self) -> ElementAiEditor:
         from decks.agents.element.factories import build_element_agent
 
-        return ElementAiEditor(build_element_agent(), self.run_config, self.validator)
+        return ElementAiEditor(build_element_agent(), self.run_config)
 
     @cached_property
     def image_describer(self) -> ImageDescriber:

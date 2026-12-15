@@ -1,6 +1,5 @@
 import inspect
 
-import pytest
 from fastapi.routing import APIRoute
 from httpx import AsyncClient
 
@@ -86,18 +85,13 @@ async def test_save_with_a_stale_revision_is_409(client: AsyncClient, base: str)
     assert (response.status_code, response.json()["code"]) == (409, "StaleDeckRevisionError")
 
 
-@pytest.mark.parametrize(
-    ("html", "code"),
-    [
-        ('<section class="slide"><script>1</script></section>', "InvalidSlideHtmlError"),
-        ("no section here", "SlideParseError"),
-    ],
-)
-async def test_save_refuses_a_slide_that_breaks_the_rules(
-    client: AsyncClient, base: str, repos: Repos, html: str, code: str
+async def test_save_refuses_a_page_without_a_section(
+    client: AsyncClient, base: str, repos: Repos
 ) -> None:
-    response = await client.put(base + "/slides/0", json={"html": html, "base_revision": 1})
-    assert (response.status_code, response.json()["code"]) == (422, code)
+    response = await client.put(
+        base + "/slides/0", json={"html": "no section here", "base_revision": 1}
+    )
+    assert (response.status_code, response.json()["code"]) == (422, "SlideParseError")
     assert (await repos.deck.get()).revision == 1
 
 

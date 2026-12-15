@@ -16,7 +16,7 @@ _RESULT = re.compile(r'<pre id="measure">(.*?)</pre>', re.DOTALL)
 
 
 class LayoutMeasurer:
-    """Lay the slides out in headless Chrome and report what the static rules cannot see.
+    """Lay the slides out in headless Chrome and report the layout problems.
 
     It finds text that leaves its box, boxes that leave the canvas, content inside the takeaway
     zone and overlapping texts. The measuring page is the deck page with ``measure.js``.

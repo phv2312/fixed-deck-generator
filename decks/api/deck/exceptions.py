@@ -23,10 +23,3 @@ class StaleDeckRevisionError(DeckApiError):
     STATUS_CODE = HTTPStatus.CONFLICT
     given: int
     current: int
-
-
-@dataclass(eq=False)
-class InvalidSlideHtmlError(DeckApiError):
-    TEMPLATE = "the slide breaks the slide rules: {reasons}"
-    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
-    reasons: str

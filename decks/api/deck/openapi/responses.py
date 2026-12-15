@@ -8,7 +8,6 @@ from decks.agents.exceptions import (
     TurnInProgressError,
 )
 from decks.api.deck.exceptions import (
-    InvalidSlideHtmlError,
     SlideIndexNotFoundError,
     StaleDeckRevisionError,
 )
@@ -45,9 +44,7 @@ class DeckResponses:
         HTTPStatus.CONFLICT: ErrorResponse(
             StaleDeckRevisionError, TurnInProgressError
         ).to_openapi(),
-        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse(
-            InvalidSlideHtmlError, SlideParseError
-        ).to_openapi(),
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse(SlideParseError).to_openapi(),
     }
     ADD: ClassVar[Responses] = {
         HTTPStatus.OK: ExampleResponse(DeckExamples.DECK).to_openapi(),

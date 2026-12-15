@@ -100,7 +100,7 @@ After the approval, the deck agent has no plan tool. It can only start the gener
 | `SlideOps` | Adds, copies, removes and moves slides. | `agents/deck/services/slide_ops.py` |
 | `ElementAiEditor` | Changes one element with an instruction. | `agents/element/` |
 | Picture description | Writes the `alt` of an upload. | `agents/upload/` |
-| Slide package | Validates, measures and renders slide HTML. | `slides/` |
+| Slide package | Measures and renders slide HTML. | `slides/` |
 | Stream events | The contract with the client. | `agents/models.py` |
 | Repositories | Read and write the project files. | `repos/` |
 | `Container` | Creates the clients, agents, and repositories. | `container.py` |
@@ -148,12 +148,11 @@ The description of a picture comes from a model that read an untrusted file. Thu
 
 This is not a chat turn. It has no chat history and no phase. The client sends the `outer_html` of the selected element, an instruction, and the slide for context.
 
-`ElementAiEditor` asks the model for the new element. It makes at most two tries. Each result passes the static rules of the slide contract. The server does not change the deck: it returns the new fragment, and the client puts it in the DOM and saves the slide.
+`ElementAiEditor` asks the model for the new element. It makes at most two tries. The result must be one HTML element. The server does not change the deck: it returns the new fragment, and the client puts it in the DOM and saves the slide.
 
 | Guarantee | How |
 |---|---|
 | The agent cannot reach another element. | It gets only one element, and it has no tools. |
-| The result follows the slide contract. | `SlideValidator` checks it. |
 | A failed edit leaves no trace in the deck. | The server never writes the deck for it. |
 
 ## Rules that must stay true
@@ -166,7 +165,6 @@ This is not a chat turn. It has no chat history and no phase. The client sends t
 | A stream always ends with `Done`. An error is an event. | The client has one way to finish. |
 | Change `deck.json` only with `DeckRepository.commit`. | Each change gets the next revision number. |
 | `SlideOps` changes the plan and the deck together. If a step fails, it restores both. | The two must not disagree. |
-| Each write of a slide passes `SlideValidator`. | See [slide HTML](slide-html.md). |
 
 ## Read more
 

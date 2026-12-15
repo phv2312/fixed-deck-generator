@@ -5,7 +5,6 @@ from agents.testing import ScriptedModel, assistant_message
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import ElementEditFailedError
 from decks.agents.usage import UsageMeter
-from decks.slides.validator import SlideValidator
 from tests.agents.deck.conftest import SECTION, run_config
 
 OLD = '<div class="h">Old</div>'
@@ -14,7 +13,7 @@ NEW = '<div class="h">New</div>'
 
 def make_editor(model: ScriptedModel) -> ElementAiEditor:
     agent = Agent[None](name="edit-element", instructions="edit")
-    return ElementAiEditor(agent, run_config(model), SlideValidator())
+    return ElementAiEditor(agent, run_config(model))
 
 
 async def test_the_new_fragment_replaces_the_element() -> None:
@@ -39,23 +38,23 @@ async def test_a_table_row_is_a_valid_fragment() -> None:
 
 
 async def test_a_broken_fragment_is_sent_back_once() -> None:
-    bad = '<div style="color:#fff">x</div>'
+    bad = "just words"
     model = ScriptedModel([[assistant_message(bad)], [assistant_message(NEW)]])
 
     html = await make_editor(model).edit(OLD, "x", SECTION, meter=UsageMeter())
 
     assert html == NEW
-    assert "color-literal" in str(model.calls[1].input[-1])
+    assert "fragment" in str(model.calls[1].input[-1])
 
 
 async def test_a_fragment_that_stays_broken_fails() -> None:
-    bad = "<script>x</script>"
+    bad = "just words"
     model = ScriptedModel([[assistant_message(bad)], [assistant_message(bad)]])
 
     with pytest.raises(ElementEditFailedError) as info:
         await make_editor(model).edit(OLD, "x", SECTION, meter=UsageMeter())
 
-    assert "script" in info.value.reason
+    assert "HTML element" in info.value.reason
 
 
 async def test_a_whole_section_is_not_an_element() -> None:
