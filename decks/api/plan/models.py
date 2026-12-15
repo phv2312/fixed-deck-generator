@@ -1,16 +1,16 @@
 from pydantic import BaseModel
 
-from decks.agents.models import Question, VarietyViolation
+from decks.agents.models import Question
 from decks.models.build import Phase
 from decks.models.plan import Plan
 
 
 class PlanSnapshot(BaseModel):
-    """The plan of a project, the phase, the variety advice and the question that waits."""
+    """The plan of a project, the phase, the plan issues and the question that waits."""
 
     plan: Plan
     phase: Phase
-    variety: list[VarietyViolation]
+    issues: list[str]
     pending_question: Question | None
 
     @property

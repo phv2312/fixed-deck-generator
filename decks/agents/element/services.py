@@ -1,211 +1,92 @@
-from abc import ABC, abstractmethod
-from collections.abc import Callable
-from typing import ClassVar
+import re
 
-import structlog
 from agents import Agent, RunConfig, Runner
+from agents.exceptions import AgentsException
+from agents.items import TResponseInputItem
 
-from decks.agents.element.context import ElementContext
 from decks.agents.element.prompts import ElementPrompts
-from decks.agents.element.tools import CHART_TOOLS, IMAGE_TOOLS, TABLE_TOOLS, stop_when_saved
-from decks.agents.exceptions import (
-    ElementEditFailedError,
-    ElementNotEditableError,
-)
-from decks.agents.services.deck_editor import DeckEditor
-from decks.agents.usage import UsageMeter
-from decks.models.elements import Element, Image
-from decks.models.theme import ThemeName
-from decks.repos import AssetRepository, DeckRepository, PlanRepository
-from decks.visuals.models import PICTURE_SIZE
-from decks.visuals.prompts import VisualPromptBuilder
-from decks.visuals.service import VisualService
+from decks.agents.exceptions import ElementEditFailedError
+from decks.agents.usage import BudgetCheck, UsageMeter
+from decks.slides.models import Issue, SlideHtml
+from decks.slides.validator import SlideValidator
 
-logger = structlog.get_logger()
-MAX_TURNS = 8  # model calls of one run
-MAX_FIX_ROUNDS = 2  # extra runs that fix layout errors of the element
+ELEMENT_MAX_TURNS = 1  # one answer for each try
+ELEMENT_MAX_ATTEMPTS = 2  # the first try and one retry with the issues
+ERROR_DETAIL_CHARS = 120
 
-
-class ElementHandler(ABC):
-    KEY: ClassVar[str]
-
-    def __init__(self, prompts: ElementPrompts) -> None:
-        self._prompts = prompts
-
-    @abstractmethod
-    def agent(self) -> Agent[ElementContext]: ...
-
-    async def check(self, element: Element, context: ElementContext) -> None:
-        return None
-
-    async def request(self, element: Element, instruction: str, context: ElementContext) -> str:
-        return f"Instruction: {instruction}"
-
-
-class TableHandler(ElementHandler):
-    KEY = "table"
-
-    def agent(self) -> Agent[ElementContext]:
-        return Agent[ElementContext](
-            name="edit-table",
-            instructions=self._prompts.element("table"),
-            tools=list(TABLE_TOOLS),
-        )
-
-
-class ChartHandler(ElementHandler):
-    KEY = "chart"
-
-    def agent(self) -> Agent[ElementContext]:
-        return Agent[ElementContext](
-            name="edit-chart",
-            instructions=self._prompts.element("chart"),
-            tools=list(CHART_TOOLS),
-            tool_use_behavior=stop_when_saved,
-        )
-
-
-class VisualImageHandler(ElementHandler):
-    KEY = "image.visual"
-
-    def __init__(
-        self,
-        prompts: ElementPrompts,
-        *,
-        visual_prompts: VisualPromptBuilder | None = None,
-    ) -> None:
-        super().__init__(prompts)
-        self._visual_prompts = visual_prompts or VisualPromptBuilder()
-
-    def agent(self) -> Agent[ElementContext]:
-        return Agent[ElementContext](
-            name="edit-image",
-            instructions=self._prompts.element(
-                "image", visual=self._visual_prompts.system("diagram")
-            ),
-            tools=list(IMAGE_TOOLS),
-            tool_use_behavior=stop_when_saved,
-        )
-
-    async def check(self, element: Element, context: ElementContext) -> None:
-        if not context.visuals.available:
-            raise ElementNotEditableError(element.id, element.type, "Chrome is not installed")
-        if context.parent_visual is None or await context.assets.svg(context.parent_visual) is None:
-            raise ElementNotEditableError(
-                element.id, element.type, "the SVG of the picture is missing"
-            )
-
-    async def request(self, element: Element, instruction: str, context: ElementContext) -> str:
-        width, height = PICTURE_SIZE
-        svg = await context.assets.svg(context.parent_visual or "")
-        return (
-            f'use viewBox="0 0 {width} {height}"\ninstruction: {instruction}\ncurrent SVG:\n{svg}'
-        )
+_FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
+_TAG = re.compile(r"^\s*<[a-zA-Z]")
+_SECTION_TAG = re.compile(r"^\s*<section\b", re.IGNORECASE)
+# The wrapper has no title or takeaway rule, so only the rules of the fragment remain.
+_WRAPPER = '<section class="slide tint">{}</section>'
 
 
 class ElementAiEditor:
+    """Change one element of a slide with an instruction. The model returns its new HTML.
+
+    The result passes the static rules of the slide contract. The server does not read the DOM:
+    the client puts the new fragment where the old element was.
+    """
+
     def __init__(
         self,
-        run_config: RunConfig | None = None,
+        agent: Agent[None],
+        run_config: RunConfig,
+        validator: SlideValidator,
         *,
-        visuals: Callable[[AssetRepository], VisualService] = VisualService,
         prompts: ElementPrompts | None = None,
     ) -> None:
-        prompts = prompts or ElementPrompts()
-        self._run_config = run_config or RunConfig()
-        self._visuals = visuals
-        handlers = (
-            TableHandler(prompts),
-            ChartHandler(prompts),
-            VisualImageHandler(prompts),
-        )
-        self._handlers = {h.KEY: h for h in handlers}
+        self._agent = agent
+        self._run_config = run_config
+        self._validator = validator
+        self._prompts = prompts or ElementPrompts()
 
     async def edit(
         self,
-        plan: PlanRepository,
-        deck: DeckRepository,
-        assets: AssetRepository,
-        slide_id: str,
-        element_id: str,
+        outer_html: str,
         instruction: str,
+        slide_context: str,
+        *,
         meter: UsageMeter,
+        budget_check: BudgetCheck | None = None,
     ) -> str:
-        editor = DeckEditor(plan, deck)
-        element = await editor.element(slide_id, element_id)
-        handler = self._handler(element)
-        theme = (await plan.get()).effective_theme
-        context = self._context(assets, editor, slide_id, element, theme)
-        await handler.check(element, context)
-        agent = handler.agent()
-        message = await handler.request(element, instruction, context)
-        reply = ""
-        # Only the errors that the edit brings are the agent's to fix.
-        known = {i.code for i in await editor.element_issues(slide_id, element_id)}
-        for _ in range(1 + MAX_FIX_ROUNDS):
-            reply = await self._run(agent, message, context, element_id, meter)
-            issues = await editor.element_issues(slide_id, element_id)
-            errors = [i for i in issues if i.severity == "error" and i.code not in known]
-            if not errors:
-                break
-            problems = "; ".join(f"{i.code}: {i.message} ({i.suggestion})" for i in errors)
-            message = (
-                f"{await handler.request(element, instruction, context)}\n"
-                f"The element now has layout errors. Fix them: {problems}"
-            )
-        if await editor.element(slide_id, element_id) == element:
-            raise ElementEditFailedError(element_id, reply or "nothing changed")
-        return reply
-
-    async def _run(
-        self,
-        agent: Agent[ElementContext],
-        message: str,
-        context: ElementContext,
-        element_id: str,
-        meter: UsageMeter,
-    ) -> str:
-        try:
-            result = await Runner.run(
-                agent,
-                message,
-                context=context,
-                run_config=self._run_config,
-                max_turns=MAX_TURNS,
-            )
-        except Exception as error:  # a failed model call is a failed edit, not a server fault
-            meter.add_failed(error)
-            logger.warning("element_ai_edit_failed", element_id=element_id, exc_info=True)
-            raise ElementEditFailedError(element_id, type(error).__name__) from error
-        meter.add(result.context_wrapper.usage)
-        return str(result.final_output or "")
-
-    def _handler(self, element: Element) -> ElementHandler:
-        key = element.type
-        if isinstance(element, Image):
-            source = element.effective_source
-            key = f"image.{source.kind}" if source else "image"
-        handler = self._handlers.get(key)
-        if handler is None:
-            reason = "the picture has no known source" if key == "image" else "no AI edit for it"
-            raise ElementNotEditableError(element.id, element.type, reason)
-        return handler
-
-    def _context(
-        self,
-        assets: AssetRepository,
-        editor: DeckEditor,
-        slide_id: str,
-        element: Element,
-        theme: ThemeName,
-    ) -> ElementContext:
-        source = element.effective_source if isinstance(element, Image) else None
-        return ElementContext(
-            assets=assets,
-            editor=editor,
-            visuals=self._visuals(assets),
-            slide_id=slide_id,
-            element_id=element.id,
-            theme=theme,
-            parent_visual=source.id if source is not None else None,
+        """The new ``outer_html`` of the element. Raise ``ElementEditFailedError`` on failure."""
+        messages: str | list[TResponseInputItem] = self._prompts.request(
+            outer_html=outer_html, instruction=instruction, slide_context=slide_context
         )
+        cause = "no valid element"
+        whole = _SECTION_TAG.match(outer_html) is not None  # the client edits the whole slide
+        for _ in range(ELEMENT_MAX_ATTEMPTS):
+            if budget_check is not None:
+                await budget_check()
+            try:
+                result = await Runner.run(
+                    self._agent,
+                    messages,
+                    run_config=self._run_config,
+                    max_turns=ELEMENT_MAX_TURNS,
+                )
+            except AgentsException as error:
+                meter.add_failed(error)
+                raise ElementEditFailedError(type(error).__name__) from error
+            meter.add(result.context_wrapper.usage)
+            fragment = _FENCE.sub("", str(result.final_output or "").strip()).strip()
+            issues = self._issues(fragment, whole=whole)
+            if not issues:
+                return fragment
+            cause = "; ".join(i.message for i in issues)[:ERROR_DETAIL_CHARS]
+            retry: TResponseInputItem = {"role": "user", "content": self._prompts.retry(issues)}
+            messages = [*result.to_input_list(), retry]
+        raise ElementEditFailedError(cause)
+
+    def _issues(self, fragment: str, *, whole: bool = False) -> list[Issue]:
+        if whole:  # the element is the slide: the rules of the whole slide hold
+            if _SECTION_TAG.match(fragment) is None:
+                return [
+                    Issue(code="fragment", message="return the whole <section> and nothing else")
+                ]
+            return [i for i in self._validator.check(SlideHtml(text=fragment)) if i.is_error]
+        if not _TAG.match(fragment) or "<section" in fragment.lower():
+            return [Issue(code="fragment", message="return one HTML element and nothing else")]
+        found = self._validator.check(SlideHtml(text=_WRAPPER.format(fragment)))
+        return [i for i in found if i.is_error and i.code != "root"]

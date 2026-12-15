@@ -1,5 +1,4 @@
-from decks.agents import ProjectContext
-from decks.agents.catalog import SlideCatalog
+from decks.agents.events import EventSink
 from decks.agents.interview.services.advisor import PlanAdvisor
 from decks.agents.interview.services.interview import InterviewService
 from decks.agents.runner import INTERVIEW_PHASES
@@ -10,9 +9,8 @@ from decks.repos import ProjectRepositories, Repos
 
 
 class PlanService:
-    def __init__(self, repositories: ProjectRepositories, catalog: SlideCatalog) -> None:
+    def __init__(self, repositories: ProjectRepositories) -> None:
         self._repositories = repositories
-        self._catalog = catalog
 
     async def get(self, project_id: str) -> PlanSnapshot:
         repos = await self._repositories.for_project(project_id)
@@ -24,19 +22,16 @@ class PlanService:
         phase = plan.phase(await repos.project.phase())
         if phase not in INTERVIEW_PHASES:
             raise PlanLockedError(project_id, phase)
-        context = ProjectContext.create(repos, slide_catalog=self._catalog)
-        await InterviewService.from_context(context).approve()
+        await InterviewService(repos.plan, EventSink()).approve()
         return await self._snapshot(repos)
 
     async def _snapshot(self, repos: Repos) -> PlanSnapshot:
         plan = await repos.plan.get()
         phase = plan.phase(await repos.project.phase())
-        context = ProjectContext.create(repos, slide_catalog=self._catalog)
-        advisor = PlanAdvisor.from_context(context)
         transcript = ChatTranscript(await repos.chat.get_items())
         return PlanSnapshot(
             plan=plan,
             phase=phase,
-            variety=advisor.variety(plan, complete=True),
+            issues=[f"slide {i.slide_id}: {i.fix}" for i in PlanAdvisor().issues(plan)],
             pending_question=transcript.pending_question if phase in INTERVIEW_PHASES else None,
         )

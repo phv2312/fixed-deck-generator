@@ -4,6 +4,7 @@ import pytest
 
 from decks.container import Container
 from decks.settings import Settings
+from decks.slides.chrome import Chrome
 
 
 @pytest.fixture
@@ -51,3 +52,27 @@ async def test_dependencies_are_shared(settings: Settings) -> None:
     async with Container(settings) as container:
         assert container.runner is container.runner
         assert container.runner is not None
+
+
+async def test_the_slide_services_are_shared(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Chrome, "find", staticmethod(lambda: "/bin/chrome"))
+    async with Container(settings) as container:
+        assert container.slide_writer is container.slide_writer
+        assert container.chrome is container.chrome
+        assert container.element_ai is container.element_ai
+        assert container.slide_writer.checker is container.checker
+
+
+async def test_the_writer_settings_have_defaults_and_read_the_environment(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert (settings.writer_max_attempts, settings.writer_concurrency) == (3, 4)
+    assert settings.critic_enabled
+    monkeypatch.setenv("DECKS_WRITER_MAX_ATTEMPTS", "5")
+    monkeypatch.setenv("DECKS_WRITER_CONCURRENCY", "2")
+    monkeypatch.setenv("DECKS_CRITIC_ENABLED", "false")
+    changed = Settings()
+    assert (changed.writer_max_attempts, changed.writer_concurrency) == (5, 2)
+    assert not changed.critic_enabled

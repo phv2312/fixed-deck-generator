@@ -1,14 +1,5 @@
-from typing import Self
-
-from decks.agents.context import ProjectContext
 from decks.agents.exceptions import NoSlidesError
-from decks.agents.interview.models import (
-    CheckIssue,
-    PlanCheck,
-    PlanView,
-)
-from decks.agents.interview.services.variety import VarietyPolicy
-from decks.agents.models import VarietyViolation
+from decks.agents.interview.models import CheckIssue, PlanCheck, PlanView
 from decks.models.build import Phase
 from decks.models.plan import Plan
 
@@ -16,17 +7,7 @@ MAX_CHECKS = 3  # the first final_check and two revisions
 
 
 class PlanAdvisor:
-    def __init__(self, variety: VarietyPolicy) -> None:
-        self._variety = variety
-
-    @classmethod
-    def from_context(cls, ctx: ProjectContext) -> Self:
-        return cls(VarietyPolicy.from_context(ctx))
-
-    def variety(self, plan: Plan, *, complete: bool = False) -> list[VarietyViolation]:
-        if not plan.slides:
-            return []
-        return self._variety.violations(plan, complete=complete)
+    """Tell the interview agent what the plan lacks and what to do next."""
 
     def next_action(self, plan: Plan) -> str:
         gaps = plan.meta_gaps
@@ -37,25 +18,43 @@ class PlanAdvisor:
             )
         if not plan.slides:
             return (
-                "Make the pictures the slides need, then call add_plan_slides once with every "
-                "slide. The first has kind cover; the last has kind closing."
+                "Call add_plan_slides once with every slide. The first has kind cover; "
+                "the last has kind closing."
             )
-        issues = self.variety(plan, complete=True)
+        issues = self.issues(plan)
         if issues:
-            return f"Fix {issues[0].line}. Then call final_check."
+            return f"Fix slide {issues[0].slide_id}: {issues[0].fix} Then call final_check."
         return "Call final_check, then summarise the plan in two sentences and stop."
 
+    def issues(self, plan: Plan) -> list[CheckIssue]:
+        """What the writer lacks: a takeaway on a middle slide, and the slide count the user set."""
+        found = [
+            CheckIssue(
+                slide_id=slide.id,
+                fix="set content.summary: one sentence with a concrete fact, the takeaway.",
+            )
+            for slide in plan.slides[1:-1]
+            if not slide.content.summary.strip()
+        ]
+        wanted = plan.meta.get("slide_count", "")
+        if plan.slides and wanted.isdecimal() and int(wanted) != len(plan.slides):
+            found.append(
+                CheckIssue(
+                    slide_id=plan.slides[-1].id,
+                    fix=f"the plan has {len(plan.slides)} slides but slide_count is {wanted}: "
+                    "add or remove slides, or call set_meta with the new slide_count.",
+                )
+            )
+        return found
+
     def view(self, plan: Plan, phase: Phase) -> PlanView:
-        return PlanView.of(plan, phase, self.variety(plan), self.next_action(plan))
+        return PlanView.of(plan, phase, self.issues(plan), self.next_action(plan))
 
     def final_check(self, plan: Plan, attempt: int) -> PlanCheck:
         """Check the plan. ``attempt`` counts this call among the checks of the turn."""
         if not plan.slides:
             raise NoSlidesError
-        issues = [
-            CheckIssue(slide_id=v.slide_id, fix=v.message)
-            for v in self.variety(plan, complete=True)
-        ]
+        issues = self.issues(plan)
         remaining = max(MAX_CHECKS - attempt, 0)
         return PlanCheck(
             revision=plan.revision,

@@ -8,9 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from decks.api.main import create_app
 from decks.container import Container
-from decks.models.elements import Text
 from decks.models.slides import Deck, Slide
-from decks.models.theme import FONT, THEMES
 from decks.settings import Settings
 
 
@@ -41,15 +39,10 @@ async def client(app: FastAPI) -> AsyncGenerator[AsyncClient]:
 @pytest.fixture
 def deck() -> Deck:
     slides = [
-        Slide(
-            id=f"s{i}",
-            family="body",
-            kind="cards",
-            elements=[Text(id=f"s{i}e1", x=10, y=10, w=300, h=40, text=f"Slide {i}")],
-        )
+        Slide(id=f"s{i}", html=f'<section class="slide"><div class="t">Slide {i}</div></section>')
         for i in (1, 2)
     ]
-    return Deck(revision=1, theme="green", palette=THEMES["green"], font=FONT, slides=slides)
+    return Deck(revision=1, theme="green", slides=slides)
 
 
 @pytest.fixture

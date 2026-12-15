@@ -1,0 +1,17 @@
+<section class="slide">
+<div class="t">Key thuộc node đầu tiên theo chiều kim đồng hồ</div>
+<div class="abs" style="left:64px;top:120px;width:500px;height:460px"><svg class="abs" style="left:0;top:0" width="500" height="460" viewBox="0 0 500 460" fill="none"><defs><marker id="r3m" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs><circle cx="250" cy="232" r="160" stroke="var(--grid)" stroke-width="3"/><path d="M172.92 91.79A160 160 0 0 1 396.44 167.53" stroke="var(--accent)" stroke-width="9" marker-end="url(#r3m)"/></svg><div class="node hot" style="left:402.17px;top:182.56px">A</div><div class="node dark" style="left:250px;top:392px">B</div><div class="node dark" style="left:97.83px;top:182.56px">C</div><div class="lab k" style="left:150.76px;top:51.48px">key · 92</div><div class="lab " style="left:436.41px;top:171.43px">20</div><div class="lab " style="left:250px;top:428px">50</div><div class="lab " style="left:63.59px;top:171.43px">80</div><div class="lab " style="left:250px;top:40px">0</div></div><div class="lab" style="left:314px;top:342px;text-align:center;line-height:1.35"><div style="font-size:15px;font-weight:700;color:var(--primary)">vòng 0–99</div><div style="font-size:13px">↻ chiều kim đồng hồ</div></div>
+<div class="abs" style="left:640px;top:128px;width:576px">
+  <div class="rule first"><b>Băm key thành một vị trí trên vòng</b><span>Node cũng được băm thành vị trí; mỗi vị trí này là một token.</span></div>
+  <div class="rule"><b>Đi theo chiều kim đồng hồ</b><span>Từ vị trí của key, dừng ở token đầu tiên có vị trí ≥ vị trí của key.</span></div>
+  <div class="rule" style="border-top-color:var(--accent)"><b>Hết vòng thì quay về 0</b><span>Key ở 92 đi qua mốc 0 và thuộc <b>A</b> ở 20.</span></div>
+</div>
+<div class="abs" style="left:640px;top:424px;width:576px"><table class="k">
+<tr><th>hash(key)</th><th>Token gặp đầu tiên</th><th>Chủ</th></tr>
+<tr><td>30</td><td>50</td><td><b>B</b></td></tr>
+<tr><td>60</td><td>80</td><td><b>C</b></td></tr>
+<tr class="hot"><td>92</td><td>quay qua 0 → 20</td><td><b>A</b></td></tr>
+</table></div>
+<div class="take">Với các node ở 20, 50 và 80, key ở 92 đi qua mốc 0 và thuộc A ở 20.</div>
+<div class="note">Nguồn: Illustrative · số liệu và vị trí là ví dụ minh họa.</div>
+</section>

@@ -6,65 +6,40 @@ from decks.api.openapi import RouteDoc
 class DeckDocs:
     READ: ClassVar[RouteDoc] = RouteDoc(
         "Read the deck",
-        "Return every slide with its elements: id, type, box in canvas units, render order, "
-        "the fields, and the names of the fields that an edit may change. Draw selection boxes "
-        "from the box. The slide HTML of each element has the same id in `data-element-id`.",
+        "Return the revision, the theme and the id of each slide, in order. The HTML of a slide "
+        "has its own endpoint.",
     )
     SLIDE_HTML: ClassVar[RouteDoc] = RouteDoc(
         "Read a slide as HTML",
-        "Return a self-contained HTML page that shows one slide of the built deck. The page "
-        "scales to the width of its frame, so it fits in an `iframe`. The response has an "
-        "`ETag` that is the `revision` of the slide in the deck response. Send it back in "
-        "`If-None-Match` and the server answers 304 without a body when the slide has not "
-        "changed. The `rev` query parameter only keeps the URL of a changed slide new; the "
-        "server does not read it.",
+        "Return a self-contained HTML page that shows one slide of the built deck. The page is "
+        "1280 by 720 units, so it fits in an `iframe` that scales it. The response has an `ETag` "
+        "made of the deck revision and the slide position. Send it back in `If-None-Match` and "
+        "the server answers 304 without a body when the deck has not changed. The `rev` query "
+        "parameter only keeps the URL of a changed deck new; the server does not read it.",
     )
-    ADD_SLIDE: ClassVar[RouteDoc] = RouteDoc(
+    SAVE: ClassVar[RouteDoc] = RouteDoc(
+        "Save a slide",
+        "Replace the HTML of one slide. The server checks the static rules of the slide "
+        "contract and refuses a slide that breaks one. A chat turn in progress blocks the edit.",
+    )
+    ADD: ClassVar[RouteDoc] = RouteDoc(
         "Add a slide",
-        "Add the sample slide of a template to the built deck, after `after_id` or at the end. "
-        "The plan gets a slide with an empty content, and the project stays `generated`. No "
-        "model runs. A chat turn in progress blocks the change.",
+        "Add a slide at `index`: a plain one, a copy of the slide before it, or one that the AI "
+        "writes from an instruction. The plan gets a matching slide. A chat turn in progress "
+        "blocks the change. The AI mode uses model tokens.",
     )
-    REMOVE_SLIDE: ClassVar[RouteDoc] = RouteDoc(
+    REMOVE: ClassVar[RouteDoc] = RouteDoc(
         "Delete a slide",
-        "Remove a slide from the built deck and the plan, also when it was edited by hand. It "
-        "cannot be undone. The only slide of a deck cannot be removed. The slide is named by "
-        "its id, not by its position.",
+        "Remove a slide from the built deck and the plan. It cannot be undone. The only slide "
+        "of a deck cannot be removed.",
     )
-    UPDATE: ClassVar[RouteDoc] = RouteDoc(
-        "Change an element",
-        "Change fields of one element, such as its box, its text, or its style. The change is "
-        "saved at once. A chat turn in progress blocks the edit. Editable fields by type: "
-        "text: x, y, w, h, text, font_size, bold, italic, underline, color, font_family, align, "
-        "valign, mono. shape: x, y, w, h, shape, fill, stroke, stroke_width, opacity, dash, "
-        "radius. image: x, y, w, h, src, fit. table: x, y, w, h, rows, header, font_size. "
-        "chart: x, y, w, h, spec (the whole chart: type, categories, series). An image source "
-        "must be an http(s) URL or a data:image URI. A new `src` clears the `source` of the "
-        "image.",
-    )
-    CREATE: ClassVar[RouteDoc] = RouteDoc(
-        "Add an element",
-        "Add a text, image, table, shape, or chart on top of a slide. Fields in `props` replace "
-        "the defaults. An image needs `src`.",
-    )
-    DELETE: ClassVar[RouteDoc] = RouteDoc(
-        "Delete an element",
-        "Remove one element, also from inside a group.",
-    )
-    DUPLICATE: ClassVar[RouteDoc] = RouteDoc(
-        "Duplicate an element",
-        "Copy a top-level element. The copy sits 16 units down and to the right, above the "
-        "original. A group cannot be duplicated.",
-    )
-    ORDER: ClassVar[RouteDoc] = RouteDoc(
-        "Change the stacking order",
-        "Move a top-level element one step up or down, or to the top or the bottom.",
+    MOVE: ClassVar[RouteDoc] = RouteDoc(
+        "Move a slide",
+        "Move a slide to the position `to`. The plan follows the deck.",
     )
     AI_EDIT: ClassVar[RouteDoc] = RouteDoc(
-        "Edit an element with AI",
-        "Give one instruction, and a small agent changes the content of one table, chart, or "
-        "picture that the visual agent drew. It sees that element only, and it never changes "
-        "the box or the style. The call returns when the agent "
-        "is done, which can take some seconds. A chat turn in progress blocks it. Another kind "
-        "of element, or a picture of unknown source, gives 422.",
+        "Change an element with the AI",
+        "Send the HTML of one element and an instruction. The answer is the new HTML of the "
+        "element, checked against the static rules. The server saves nothing: the client puts "
+        "the element back into the slide and saves the slide. The call uses model tokens.",
     )

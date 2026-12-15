@@ -1,0 +1,11 @@
+{
+  "number": 4,
+  "purpose": "Chuyển quy tắc hình học thành thuật toán để người học tự cài đặt",
+  "title": "Tìm node kế tiếp bằng tìm kiếm nhị phân",
+  "summary": "Với T token đã sắp xếp, một lần tra cứu cần O(log T) phép so sánh.",
+  "points": [
+    "def owner(key, tokens):\n    if not tokens:\n        raise ValueError('empty ring')\n    h = hash_key(key)\n    i = lower_bound(tokens, h)\n    if i == len(tokens):\n        i = 0\n    return tokens[i].node",
+    "`lower_bound` trả về chỉ số token đầu tiên có vị trí ≥ h.",
+    "Mọi thành phần định tuyến phải dùng cùng hàm băm ổn định và cùng phiên bản danh sách token."
+  ]
+}

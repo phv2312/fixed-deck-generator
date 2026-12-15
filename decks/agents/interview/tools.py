@@ -11,7 +11,7 @@ from decks.models.plan import ContentBlock, Plan, PlannedSlideInput, PlannedSlid
 
 async def _view(ctx: RunContextWrapper[ProjectContext], plan: Plan) -> PlanView:
     phase = plan.phase(await ctx.context.repos.project.phase())
-    return PlanAdvisor.from_context(ctx.context).view(plan, phase)
+    return PlanAdvisor().view(plan, phase)
 
 
 # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
@@ -62,7 +62,10 @@ async def add_plan_slide(
     kind: str,
     after_id: str | None = None,
 ) -> str:
-    """Add one slide after `after_id`, or at the end. Prefer add_plan_slides for a draft."""
+    """Add one slide after `after_id`, or at the end. Prefer add_plan_slides for a draft.
+
+    `kind` is a free-text hint of the layout, such as cover, closing, comparison or flow.
+    """
     service = InterviewService.from_context(ctx.context)
     slide, plan = await service.add_slide(
         after_id=after_id, purpose=purpose, title=title, kind=kind, content=content
@@ -79,7 +82,8 @@ async def add_plan_slides(
 ) -> str:
     """Add many slides in order after `after_id`, or at the end, in one call.
 
-    Set content.image first for a slide that needs a picture.
+    Set content.image to an uploaded picture path, such as assets/u1.png, for a slide that
+    shows that picture.
     """
     service = InterviewService.from_context(ctx.context)
     view = await _view(ctx, await service.add_slides(slides, after_id=after_id))
@@ -118,7 +122,7 @@ async def move_plan_slide(
 @function_tool(failure_error_function=tool_error)
 async def final_check(ctx: RunContextWrapper[ProjectContext]) -> str:
     """Check the whole plan. It lists issues with the slide to change and the fix."""
-    advisor = PlanAdvisor.from_context(ctx.context)
+    advisor = PlanAdvisor()
     plan = await ctx.context.repos.plan.get()
     return advisor.final_check(plan, ctx.context.count_plan_check()).model_dump_json()
 

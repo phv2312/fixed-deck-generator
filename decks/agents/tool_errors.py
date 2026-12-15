@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from decks.agents.exceptions import AgentsError
 from decks.models.exceptions import ModelError
 from decks.repos.exceptions import RepositoryError
+from decks.slides.exceptions import SlidesError
 
 GENERIC_TOOL_ERROR = "The tool failed because of an internal error."
 logger = structlog.get_logger()
@@ -22,7 +23,8 @@ def tool_error(ctx: RunContextWrapper[Any], error: Exception) -> str:
     arguments that are not valid. Any other error is logged, and the model gets a generic text,
     because its message can hold paths or other internal data.
     """
-    if isinstance(error, AgentsError | RepositoryError | ModelError | ModelBehaviorError):
+    known = AgentsError | RepositoryError | ModelError | SlidesError | ModelBehaviorError
+    if isinstance(error, known):
         return str(error)
     if isinstance(error, ValidationError):
         return validation_text(error)

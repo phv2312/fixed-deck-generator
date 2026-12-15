@@ -5,7 +5,6 @@ from decks.agents.exceptions import (
     MetaLengthMismatchError,
     PlanIncompleteError,
     PlanMetaMissingError,
-    UnsupportedKindError,
 )
 from decks.agents.interview.services.interview import InterviewService
 from decks.models.exceptions import InvalidSlideCountError, InvalidThemeError
@@ -101,13 +100,18 @@ async def test_slide_crud(ctx: ProjectContext) -> None:
     assert [s.id for s in plan.slides] == [second.id, third.id]
 
 
-async def test_unknown_slide_and_kind(ctx: ProjectContext) -> None:
+async def test_unknown_slide(ctx: ProjectContext) -> None:
     with pytest.raises(SlideNotFoundError):
         await InterviewService.from_context(ctx).remove_slide("p9")
-    with pytest.raises(UnsupportedKindError):
-        await InterviewService.from_context(ctx).add_slide(
-            after_id=None, purpose="x", title="x", kind="nope", content=ContentBlock()
-        )
+
+
+async def test_a_kind_is_a_free_hint(ctx: ProjectContext) -> None:
+    svc = InterviewService.from_context(ctx)
+    await svc.set_metas(REQUIRED, VALUES)
+    draft, _ = await svc.add_slide(
+        after_id=None, purpose="x", title="x", kind="a ring of nodes", content=ContentBlock()
+    )
+    assert draft.kind == "a ring of nodes"
 
 
 def _slide(title: str, kind: str) -> PlannedSlideInput:

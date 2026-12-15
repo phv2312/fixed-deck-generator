@@ -36,6 +36,19 @@ class SlideNotFoundError(RepositoryError):
 
 
 @dataclass(eq=False)
+class AssetPathError(RepositoryError):
+    TEMPLATE = "{path} is not an asset path; use a path of an uploaded picture"
+    path: str
+
+
+@dataclass(eq=False)
+class AssetMissingError(RepositoryError):
+    TEMPLATE = "asset {path} does not exist"
+    STATUS_CODE = HTTPStatus.NOT_FOUND
+    path: str
+
+
+@dataclass(eq=False)
 class TokenBudgetExceededError(RepositoryError):
     TEMPLATE = "project {project_id} used {used} of its {budget} tokens"
     STATUS_CODE = HTTPStatus.CONFLICT

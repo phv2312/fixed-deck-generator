@@ -1,0 +1,57 @@
+(function () {
+  var W = {{ width }}, H = {{ height }}, TAKE_TOP = {{ take_top }}, MIN_FONT = {{ min_font }};
+  var out = [];
+  function label(el) {
+    var text = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 28);
+    return '<' + el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '') + '>' + (text ? ' "' + text + '"' : '');
+  }
+  function add(n, code, message) { out.push({ slide: n, code: code, message: message }); }
+  var INLINE = { B: 1, I: 1, EM: 1, STRONG: 1, SPAN: 1, CODE: 1, BR: 1 };
+  document.querySelectorAll('.slide').forEach(function (slide, i) {
+    var n = i + 1, base = slide.getBoundingClientRect(), framed = !!slide.querySelector('.take');
+    var leaves = [], boxes = [];
+    slide.querySelectorAll('*').forEach(function (el) {
+      if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') return;
+      if (el.closest('.pn')) return;
+      var r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      var x0 = r.left - base.left, y0 = r.top - base.top, x1 = r.right - base.left, y1 = r.bottom - base.top;
+      if (x0 < -1 || y0 < -1 || x1 > W + 1 || y1 > H + 1)
+        add(n, 'out-of-canvas', label(el) + ' leaves the 1280x720 canvas (' + Math.round(x0) + ',' + Math.round(y0) + ' to ' + Math.round(x1) + ',' + Math.round(y1) + ')');
+      var cs = getComputedStyle(el), block = cs.display !== 'inline';
+      var clipsX = cs.overflowX !== 'visible';
+      if (block && el.tagName.toLowerCase() !== 'svg' && el.clientHeight > 0 && (el.scrollHeight > el.clientHeight + 6 || (clipsX && el.scrollWidth > el.clientWidth + 2)))
+        add(n, 'overflow', label(el) + ' holds more than its box: scroll ' + el.scrollWidth + 'x' + el.scrollHeight + ' in ' + el.clientWidth + 'x' + el.clientHeight);
+      var leaf = (el.textContent || '').trim() && !el.closest('.take,.note') && Array.prototype.every.call(el.children, function (c) { return INLINE[c.tagName]; });
+      if (framed && y1 > TAKE_TOP + 1 && !el.closest('.take,.note') && !el.classList.contains('take') && !el.classList.contains('note') && !el.classList.contains('slide') && !el.contains(slide.querySelector('.take')))
+        add(n, 'takeaway-zone', label(el) + ' reaches y=' + Math.round(y1) + ', inside the takeaway zone from y=' + TAKE_TOP);
+      var filled = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none');
+      if (filled && el.tagName.toLowerCase() !== 'svg' && !el.classList.contains('slide') && r.width * r.height > 400)
+        boxes.push({ el: el, x0: x0, y0: y0, x1: x1, y1: y1 });
+      if (leaf) {
+        var fs = parseFloat(cs.fontSize);
+        if (fs < MIN_FONT) add(n, 'font-too-small', label(el) + ' is ' + fs + 'px');
+        leaves.push({ el: el, x0: x0, y0: y0, x1: x1, y1: y1 });
+      }
+    });
+    leaves.forEach(function (p) {
+      boxes.forEach(function (q) {
+        if (p.el === q.el || p.el.contains(q.el) || q.el.contains(p.el)) return;
+        var w = Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0), h = Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0);
+        if (w <= 3 || h <= 3) return;
+        var inside = p.x0 >= q.x0 - 1 && p.y0 >= q.y0 - 1 && p.x1 <= q.x1 + 1 && p.y1 <= q.y1 + 1;
+        if (!inside) add(n, 'box-overlap', label(p.el) + ' is partly covered by or runs out of the box ' + label(q.el));
+      });
+    });
+    for (var a = 0; a < leaves.length; a++) for (var b = a + 1; b < leaves.length; b++) {
+      var p = leaves[a], q = leaves[b];
+      if (p.el.contains(q.el) || q.el.contains(p.el)) continue;
+      var w = Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0), h = Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0);
+      if (w > 3 && h > 3) add(n, 'text-overlap', label(p.el) + ' overlaps ' + label(q.el));
+    }
+  });
+  var pre = document.createElement('pre');
+  pre.id = 'measure';
+  pre.textContent = JSON.stringify(out);
+  document.body.appendChild(pre);
+})();

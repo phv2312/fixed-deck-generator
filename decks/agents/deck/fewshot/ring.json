@@ -1,0 +1,7 @@
+{
+  "number": 3,
+  "purpose": "Dạy quy tắc tra cứu và trường hợp quay vòng qua 0",
+  "title": "Key thuộc node đầu tiên theo chiều kim đồng hồ",
+  "summary": "Với các node ở 20, 50 và 80, key ở 92 đi qua mốc 0 và thuộc A ở 20.",
+  "source": "Illustrative"
+}

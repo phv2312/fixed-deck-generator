@@ -1,13 +1,11 @@
 from typing import Self
 
-from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
 from decks.agents.events import EventSink
 from decks.agents.exceptions import (
     MetaLengthMismatchError,
     PlanIncompleteError,
     PlanMetaMissingError,
-    UnsupportedKindError,
 )
 from decks.agents.models import PlanUpdated
 from decks.models.plan import (
@@ -25,15 +23,13 @@ class InterviewService:
         self,
         plan: PlanRepository,
         sink: EventSink,
-        catalog: SlideCatalog,
     ) -> None:
         self._plan = plan
         self._sink = sink
-        self._catalog = catalog
 
     @classmethod
     def from_context(cls, ctx: ProjectContext) -> Self:
-        return cls(ctx.repos.plan, ctx.sink, ctx.catalog)
+        return cls(ctx.repos.plan, ctx.sink)
 
     async def read(self) -> Plan:
         return await self._plan.get()
@@ -59,7 +55,6 @@ class InterviewService:
         kind: str | None,
         content: ContentBlock,
     ) -> tuple[PlannedSlide, Plan]:
-        self._check_kind(kind)
         self._require_meta(await self._plan.get())
         draft, saved = await self._plan.add_slide(
             after_id=after_id, purpose=purpose, title=title, kind=kind, content=content
@@ -68,8 +63,6 @@ class InterviewService:
         return draft, saved
 
     async def add_slides(self, slides: list[PlannedSlideInput], *, after_id: str | None) -> Plan:
-        for item in slides:
-            self._check_kind(item.kind)
         self._require_meta(await self._plan.get())
         saved = await self._plan.add_slides(slides, after_id=after_id)
         await self._sink.emit(PlanUpdated.of(saved))
@@ -83,7 +76,6 @@ class InterviewService:
     async def update_slide(
         self, slide_id: str, patch: PlannedSlidePatch
     ) -> tuple[PlannedSlide, Plan]:
-        self._check_kind(patch.kind)
         draft, saved = await self._plan.update_slide(slide_id, patch)
         await self._sink.emit(PlanUpdated.of(saved))
         return draft, saved
@@ -110,7 +102,3 @@ class InterviewService:
         gaps = plan.meta_gaps
         if gaps:
             raise PlanMetaMissingError(gaps)
-
-    def _check_kind(self, kind: str | None) -> None:
-        if kind is not None and kind not in self._catalog:
-            raise UnsupportedKindError(kind)

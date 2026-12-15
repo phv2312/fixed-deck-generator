@@ -1,0 +1,18 @@
+<section class="slide">
+<div class="t">Cân số token theo tải và chi phí vận hành</div>
+<div class="abs" style="left:64px;top:128px;width:1152px;height:70px">
+  <svg class="abs" style="left:0;top:0" width="1152" height="70" viewBox="0 0 1152 70" fill="none">
+    <path d="M0 40H1140" stroke="var(--muted)" stroke-width="2.5"/><path d="M1130 32L1140 40L1130 48" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="10" cy="40" r="7" fill="var(--primary)"/><circle cx="1050" cy="40" r="7" fill="var(--accent)"/></svg>
+  <div class="h dark" style="position:absolute;left:0;top:0">Số token mỗi máy</div>
+  <div class="h" style="position:absolute;left:0;top:54px">ít</div>
+  <div class="h" style="position:absolute;left:1020px;top:54px;color:var(--primary)">nhiều</div>
+</div>
+<div class="abs" style="left:64px;top:224px;width:1152px"><table class="k" style="font-size:17px;line-height:1.45">
+<tr><th style="width:190px"></th><th style="font-size:15px">Ít token mỗi máy</th><th class="hot" style="font-size:15px">Nhiều token mỗi máy</th></tr>
+<tr><td style="padding:18px 12px">Metadata</td><td style="padding:18px 12px">Metadata nhỏ hơn; mỗi máy giữ ít khoảng băm hơn.</td><td style="padding:18px 12px">Nhiều metadata hơn; mỗi thay đổi có thể đụng tới nhiều khoảng nhỏ.</td></tr>
+<tr><td style="padding:18px 12px">Độ đều của key</td><td style="padding:18px 12px">Các khoảng lớn lệch nhau dễ làm số key theo máy chênh lệch.</td><td style="padding:18px 12px">Các khoảng rải rác giúp phân bố key thường đều hơn, không bảo đảm cân bằng tuyệt đối.</td></tr>
+<tr><td style="padding:18px 12px">Máy khác cấu hình</td><td style="padding:18px 12px">Khó tinh chỉnh phân bổ cho cụm có máy khác cấu hình.</td><td style="padding:18px 12px">Có thể cấp nhiều token hơn cho máy mạnh, rồi kiểm chứng bằng tải thực tế.</td></tr>
+</table></div>
+<div class="take soft">Virtual nodes có thể làm đều số key mỗi máy giữ, nhưng không chia được lưu lượng của một hot key.</div>
+</section>

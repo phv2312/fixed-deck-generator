@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     token_budget: int = Field(default=DEFAULT_TOKEN_BUDGET, gt=0)  # tokens of a new project
     upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
     upload_max_count: int = Field(default=20, gt=0)  # pictures of one project
+    writer_max_attempts: int = Field(default=3, gt=0)  # tries of the writer for one slide
+    writer_concurrency: int = Field(default=4, gt=0)  # slides that the writer makes at once
+    critic_enabled: bool = True  # a model looks at the picture of each slide
     azure: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
     title: str = "Slide Deck Generator"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
