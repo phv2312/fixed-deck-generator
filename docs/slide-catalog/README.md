@@ -2,14 +2,12 @@
 
 A generator makes these pages from the builder registry. Each family page shows its slides with a preview, the LLM-facing description, and the parameters that an LLM must supply.
 
-Do not edit these pages. Change the builder or the spec model, then run the generator again.
+Do not edit these pages. Change the builder or the spec model, then run `uv run python -m examples.build_slide_catalog`.
 
 | family | description | slides |
 |---|---|---:|
-| [analytics](analytics.md) | Charts and data-driven slides. | 4 |
-| [body](body.md) | Text, table, key-figure and terminal slides. | 7 |
-| [decisions](decisions.md) | Options, assessments and decisions. | 7 |
-| [diagram](diagram.md) | Process and concept diagrams. | 12 |
-| [layout](layout.md) | Opening, divider, agenda, text and closing slides. | 6 |
-| [pictures](pictures.md) | Slides built around a picture. | 2 |
-| [programme](programme.md) | Plans, timelines and project status. | 5 |
+| [frame](frame.md) | the slides that open, divide and close a deck. They carry no takeaway banner. | 3 |
+| [argument](argument.md) | slides that make a claim, set options side by side or show a piece of code. | 5 |
+| [data](data.md) | slides built around a table or a chart. The source of the numbers is required. | 2 |
+| [diagram](diagram.md) | slides drawn from structure: a flow, a matrix, a funnel, a breakdown. | 4 |
+| [pictures](pictures.md) | a slide around one picture, such as an architecture diagram or a mockup. | 1 |

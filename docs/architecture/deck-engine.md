@@ -35,7 +35,7 @@ The `Deck` is the middle form. An editor can change one element in it without a 
 
 ## Builders
 
-The builders are in families, such as `layout`, `analytics`, and `diagram`. The [slide catalog](../slide-catalog/README.md) lists each kind. To add a kind, follow [builder authoring](../builder-authoring.md).
+The builders are in five families: `frame` (cover, chapter, closing), `argument` (claim, cards, compare, decision, code), `data` (chart, table), `diagram` (flow, funnel, matrix, breakdown) and `pictures` (figure). A kind that carries a point inherits `FramedSlide` from `decks/builders/slides.py`: it adds the title, the takeaway banner and, with `SourcedSlide`, the source line. The [slide catalog](../slide-catalog/README.md) lists each kind. To add a kind, follow [builder authoring](../builder-authoring.md).
 
 The LLM reads the `Field(description=...)` of each spec field as its instructions. Thus each field needs one.
 

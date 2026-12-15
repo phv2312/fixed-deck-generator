@@ -23,7 +23,7 @@ You need a deck. A new deck works for steps 1 to 4. Step 5 needs a deck with the
 ## If it fails
 
 - The upload fails: check the size. The limit is 10 MB.
-- The picture is cut at the sides: the title and statement slides crop a wide picture. Ask for a figure slide.
+- The picture is cut at the sides: only a figure slide shows a picture. Ask for a figure slide.
 
 ## Known limits
 

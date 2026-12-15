@@ -6,18 +6,18 @@ One class renders each slide type. The class inherits `BaseBuilder` from `decks/
 
 ```python
 from decks.builders.base import BaseBuilder
-from decks.builders.diagram.cycle.spec import CycleSlide
+from decks.builders.diagram.flow.spec import FlowSlide
 from decks.models.elements import Element
 
 
-class CycleBuilder(BaseBuilder[CycleSlide]):
-    """Render a circular cycle of stages around a centre label."""
+class FlowBuilder(BaseBuilder[FlowSlide]):
+    """Render 3 to 6 ordered steps as cards joined by arrows."""
 
-    TYPE = "cycle"
-    DESCRIPTION = "Use for a repeating or circular process with 3-6 stages."
-    SPEC = CycleSlide
+    TYPE = "flow"
+    DESCRIPTION = "Use for a process of 3 to 6 ordered steps."
+    SPEC = FlowSlide
 
-    def build(self, spec: CycleSlide) -> list[Element]: ...
+    def build(self, spec: FlowSlide) -> list[Element]: ...
 ```
 
 - `TYPE` is the slide key in `DeckSpec` and in the registry. It must be unique.
@@ -27,6 +27,10 @@ class CycleBuilder(BaseBuilder[CycleSlide]):
 - `builder_schema()` returns the description and the spec JSON schema.
 - Use absolute imports (`from decks.builders.base import ...`) or one-dot imports (`from .base import ...`). Ruff `TID252` and the contract test ban parent-relative imports (`from ..` / `from ...`).
 - Add a `Field(description=...)` to each field of each spec model. Thus an LLM can generate correct parameters. The contract test examines nested schemas and fails on a field without a description.
+
+## One point for each slide
+
+A kind that carries a point (every kind except `cover`, `chapter` and `closing`) inherits its spec from `FramedSlide` in `decks/builders/slides.py`. It then has a required `title` and a required `takeaway`, and `self.frame()` returns the title and the takeaway banner. A kind that shows numbers inherits `SourcedSlide`, which also requires a `source` (a real origin, or the word "Illustrative"). The body of the kind fits `BODY_TOP` to `BODY_BOTTOM` (`BODY_H` high) in `decks/design.py`. `tests/agents/test_catalog.py` checks these rules for every kind.
 
 ## Folder layout
 
@@ -54,7 +58,7 @@ A spec error inherits `ModelError` from `decks/models/exceptions.py`. A type or 
 4. Export the class from the family package:
 
    ```python
-   BUILDERS: list[type[BaseBuilder]] = [CycleBuilder, ...]
+   BUILDERS: list[type[BaseBuilder]] = [FlowBuilder, ...]
    ```
 
    The root registry in `decks/builders/__init__.py` finds the classes through the `BUILDERS` list of each family.
@@ -91,13 +95,17 @@ Import design values from `decks.design`. Do not write bare numbers for these va
 | Line width | `RULE["hair"]`, `RULE["thin"]`, `RULE["thick"]` |
 | Status colours | `GREEN`, `AMBER`, `RED`, `GREY`, `TREND_ARROWS` |
 
-A number that belongs to one slide kind can stay in the builder. Examples are the Venn circle centres, the cycle radius, and the matrix plot box. Add a token to `decks/design.py` when two builders need the same value.
+A number that belongs to one slide kind can stay in the builder. Examples are the matrix plot box and the width of the funnel. Add a token to `decks/design.py` when two builders need the same value.
 
 ## Story and layout helpers
 
 - The shared primitives (`title_el`, `bullets`, `banner`, ...) are in `decks/builders/common.py`. Do not put feature logic in this module.
 - Chart drawing is in `decks/builders/charts/renderer.py` (`ChartRenderer`). Use `render()` for the standard layout. Use `draw(x, y, w, h)` to scale the chart into a box.
 - Text fitting for full-bleed layouts uses `TextMetrics.fit_font_size` in `decks/text_metrics.py`. Pass `snap=True` to get a size on the type scale.
+
+## The slide catalog
+
+`docs/slide-catalog/` is generated. After you add or change a kind, run `uv run python -m examples.build_slide_catalog`. It needs Chrome for the previews. Do not edit the pages by hand.
 
 ## Verification
 

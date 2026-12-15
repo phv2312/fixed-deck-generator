@@ -10,7 +10,7 @@
 3. It builds the slide with the builder of that kind.
 4. `LayoutFitter` shrinks overflowing text. `DeckChecker` checks the slide.
 5. An `error` issue makes the generator fill the slide again, up to `MAX_FILL_ATTEMPTS` times. Each new attempt gets the issues as feedback. A validation error counts as an attempt.
-6. When the attempts end, `SlideFallback` makes a `content` slide, and the report has a warning.
+6. When the attempts end, `SlideFallback` makes a `cards` slide, and the report has a warning.
 7. The generator saves the deck and sets the phase `generated`.
 
-An unknown kind in a saved plan goes to `KIND_ALIASES` in `decks/agents/catalog.py`. An alias names the kind that replaced a removed kind. A kind that has no alias falls back to `content`.
+An unknown kind in a saved plan falls back to `cards` (`FALLBACK_KIND` in `decks/agents/catalog.py`).

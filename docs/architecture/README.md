@@ -66,7 +66,7 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 - **Layout errors cost no LLM call when possible.** `LayoutFitter` fixes overflow before the checker asks for a new fill.
 - **Advice does not block.** `VarietyPolicy` returns advice in the tool result. It never stops `/approve`.
 - **One writer for each project.** The HTTP layer locks the project for each write. The lock is in memory, so run one worker.
-- **A merged kind keeps old plans alive.** `KIND_ALIASES` maps a removed kind to its successor.
+- **A slide makes one point.** Every body kind needs a `takeaway`. A kind that shows numbers needs a `source`. The spec enforces both, so the LLM cannot skip them.
 
 ## Rules
 
