@@ -18,22 +18,6 @@ class SlideIndexNotFoundError(DeckApiError):
 
 
 @dataclass(eq=False)
-class ElementIdNotFoundError(DeckApiError):
-    TEMPLATE = "slide {index} has no element {element_id}"
-    STATUS_CODE = HTTPStatus.NOT_FOUND
-    index: int
-    element_id: str
-
-
-@dataclass(eq=False)
-class InvalidElementChangeError(DeckApiError):
-    TEMPLATE = "element {element_id} cannot take this change: {reason}"
-    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
-    element_id: str
-    reason: str
-
-
-@dataclass(eq=False)
 class StaleDeckRevisionError(DeckApiError):
     TEMPLATE = "the deck is at revision {current}, not {given}"
     STATUS_CODE = HTTPStatus.CONFLICT

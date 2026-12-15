@@ -18,7 +18,17 @@ export function ChatSidebar({ projectId, turn, unavailable, open }: ChatSidebarP
     <Box
       component="aside"
       className="lg:col-start-1 lg:row-start-1"
-      sx={{ display: open ? "block" : { xs: "block", lg: "none" }, height: { xs: "32rem", lg: "auto" }, minHeight: 0, overflow: "hidden" }}
+      sx={{
+        display: open ? "block" : { xs: "block", lg: "none" },
+        height: { xs: "32rem", lg: "auto" },
+        minHeight: 0,
+        overflow: "hidden",
+        borderColor: "divider",
+        borderStyle: "solid",
+        borderWidth: 0,
+        borderTopWidth: { xs: 1, lg: 0 },
+        borderRightWidth: { xs: 0, lg: 1 },
+      }}
     >
       <ChatPanel
         projectId={projectId}

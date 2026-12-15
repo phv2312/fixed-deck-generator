@@ -1,11 +1,12 @@
 from collections.abc import AsyncIterator
+from unittest.mock import create_autospec
 
 import pytest
 from agents import Model, RunConfig
 
-from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
 from decks.agents.deck.factories import build_deck_agent
+from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.models import StreamEvent
 from decks.agents.runner import DEFAULT_MAX_TURNS, ProjectRunner
@@ -18,7 +19,7 @@ def approved_plan() -> Plan:
     slides = [
         PlannedSlide(
             id=f"p{i}",
-            kind="content",
+            kind="cards",
             purpose="explain",
             title=f"Slide {i}",
             content=ContentBlock(points=["Revenue grew 42%"]),
@@ -33,8 +34,18 @@ def approved_plan() -> Plan:
     )
 
 
-def make_context(repos: Repos, model: Model | None = None) -> ProjectContext:
-    return ProjectContext.create(repos, run_config=RunConfig(model=model, tracing_disabled=True))
+def make_writer() -> SlideWriter:
+    return create_autospec(SlideWriter, instance=True)
+
+
+def make_context(
+    repos: Repos, model: Model | None = None, writer: SlideWriter | None = None
+) -> ProjectContext:
+    return ProjectContext.create(
+        repos,
+        writer=writer if writer is not None else make_writer(),
+        run_config=RunConfig(model=model, tracing_disabled=True),
+    )
 
 
 def make_runner(
@@ -44,7 +55,7 @@ def make_runner(
     max_turns: int = DEFAULT_MAX_TURNS,
 ) -> ProjectRunner:
     return runner_class(
-        build_interview_agent(SlideCatalog().prompt),
+        build_interview_agent(),
         build_deck_agent(),
         run_config=run_config,
         max_turns=max_turns,

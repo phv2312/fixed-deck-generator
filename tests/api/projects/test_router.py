@@ -84,19 +84,19 @@ async def test_delete_removes_the_project(client: AsyncClient) -> None:
     assert after.status_code == 404
 
 
-async def test_thumbnail_points_to_a_working_slide_page(
+async def test_thumbnail_points_to_the_page_of_the_first_slide(
     client: AsyncClient, app: FastAPI, deck: Deck
 ) -> None:
     created = await create(client)
     await save_deck(app, str(created["id"]), deck)
     body = (await client.get(f"/api/v1/projects/{created['id']}")).json()
     assert body["slide_count"] == 2
-    assert body["thumbnail_url"] == SLIDE_HTML_URL.format(project_id=created["id"], index=0)
-    page = await client.get(body["thumbnail_url"])
+    url = SLIDE_HTML_URL.format(project_id=created["id"], index=0)
+    assert body["thumbnail_url"] == url
+    page = await client.get(url)
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
     assert "Slide 1" in page.text
-    assert "Slide 2" not in page.text
 
 
 def test_every_route_is_documented() -> None:

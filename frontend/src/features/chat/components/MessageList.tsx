@@ -55,7 +55,7 @@ function TurnTail({ turn, pending, uploads }: TailProps): React.JSX.Element {
 /** A new chat says what to write first, so the white space has a use. */
 function EmptyChat(): React.JSX.Element {
   return (
-    <div className="m-auto flex max-w-64 flex-col gap-1 text-center">
+    <div className="m-auto flex max-w-72 flex-col gap-1 text-center">
       <Typography variant="h3" component="p">
         {CHAT_TEXTS.empty.title}
       </Typography>

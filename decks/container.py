@@ -7,15 +7,21 @@ from agents.memory import SessionSettings
 from openai import AsyncAzureOpenAI
 from openai.types.shared import Reasoning
 
-from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
+from decks.agents.deck.prompts import DeckPrompts
+from decks.agents.deck.services.checker import SlideChecker
+from decks.agents.deck.services.critic import SlideCritic
+from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
 from decks.agents.upload.services import ImageDescriber
-from decks.builders.templates import TemplateLibrary
 from decks.repos import ProjectRepositories
 from decks.settings import Settings
+from decks.slides.chrome import Chrome
+from decks.slides.measure import LayoutMeasurer
+from decks.slides.pages import DeckPages
+from decks.slides.render import SlideRenderer
 from decks.storages.local import LocalStorage
 
 
@@ -70,18 +76,48 @@ class Container:
         )
 
     @cached_property
-    def slide_catalog(self) -> SlideCatalog:
-        return SlideCatalog()
+    def prompts(self) -> DeckPrompts:
+        return DeckPrompts()
 
     @cached_property
-    def template_library(self) -> TemplateLibrary:
-        return TemplateLibrary()
+    def chrome(self) -> Chrome:
+        return Chrome()
+
+    @cached_property
+    def pages(self) -> DeckPages:
+        return DeckPages()
+
+    @cached_property
+    def checker(self) -> SlideChecker:
+        return SlideChecker(LayoutMeasurer(self.chrome, self.pages))
+
+    @cached_property
+    def critic(self) -> SlideCritic:
+        from decks.agents.deck.factories import build_slide_critic_agent
+
+        renderer = SlideRenderer(self.chrome, self.pages)
+        return SlideCritic(build_slide_critic_agent(), renderer, self.prompts, self.run_config)
+
+    @cached_property
+    def slide_writer(self) -> SlideWriter:
+        from decks.agents.deck.factories import build_slide_writer_agent
+
+        settings = self._settings
+        return SlideWriter(
+            build_slide_writer_agent(),
+            self.prompts,
+            self.checker,
+            self.critic if settings.critic_enabled else None,
+            self.run_config,
+            max_attempts=settings.writer_max_attempts,
+            concurrency=settings.writer_concurrency,
+        )
 
     @cached_property
     def interview_agent(self) -> Agent[ProjectContext]:
         from decks.agents.interview.factories import build_interview_agent
 
-        return build_interview_agent(self.slide_catalog.prompt)
+        return build_interview_agent()
 
     @cached_property
     def deck_agent(self) -> Agent[ProjectContext]:
@@ -91,7 +127,9 @@ class Container:
 
     @cached_property
     def element_ai(self) -> ElementAiEditor:
-        return ElementAiEditor(self.run_config)
+        from decks.agents.element.factories import build_element_agent
+
+        return ElementAiEditor(build_element_agent(), self.run_config)
 
     @cached_property
     def image_describer(self) -> ImageDescriber:

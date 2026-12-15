@@ -4,7 +4,6 @@ import pytest
 from agents import Agent, FunctionTool, RunConfig, RunContextWrapper, Runner
 from agents.testing import ScriptedModel, assistant_message, function_call
 
-from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
 from decks.agents.deck.tools import DECK_TOOLS
 from decks.agents.interview.factories import build_interview_agent
@@ -24,7 +23,7 @@ def test_tool_schema_is_strict_and_dict_free(tool: FunctionTool) -> None:
 
 
 def _interviewer() -> Agent[ProjectContext]:
-    return build_interview_agent(SlideCatalog().prompt)
+    return build_interview_agent()
 
 
 async def test_interviewer_records_a_fact_and_replies(repos: Repos) -> None:

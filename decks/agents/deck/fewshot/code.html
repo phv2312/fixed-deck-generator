@@ -1,0 +1,20 @@
+<section class="slide">
+<div class="t">Tìm node kế tiếp bằng tìm kiếm nhị phân</div>
+<div class="abs" style="left:64px;top:122px;width:700px;height:340px;background:var(--primary);border-radius:8px;padding:30px 36px;overflow:hidden">
+  <div class="code"><span class="kw">def</span> <span class="fn">owner</span>(key, tokens):
+    <span class="kw">if not</span> tokens:
+        <span class="kw">raise</span> ValueError(<span class="st">'empty ring'</span>)
+    h = hash_key(key)
+<span class="hl">    i = lower_bound(tokens, h)</span>
+    <span class="kw">if</span> i == len(tokens):
+        i = 0
+    <span class="kw">return</span> tokens[i].node</div></div>
+<div class="abs" style="left:812px;top:122px;width:404px">
+  <div class="mono" style="font-size:60px;color:var(--accent);line-height:1.15">O(log T)</div>
+  <div style="font-size:16px;color:var(--muted);margin-top:8px;line-height:1.4">phép so sánh cho mỗi lần tra cứu, với T token đã sắp xếp.</div>
+  <div style="margin-top:28px">
+  <div class="rule first"><b class="mono" style="font-size:16px">lower_bound</b><span>Trả về chỉ số token đầu tiên có vị trí ≥ h. Nếu hết danh sách, quay về token 0.</span></div>
+  <div class="rule"><b>Dùng chung một hàm băm</b><span>Mọi thành phần định tuyến phải dùng cùng hàm băm ổn định và cùng phiên bản danh sách token.</span></div></div>
+</div>
+<div class="take soft">Với T token đã sắp xếp, một lần tra cứu cần O(log T) phép so sánh.</div>
+</section>

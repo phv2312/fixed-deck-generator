@@ -1,0 +1,6 @@
+{
+  "number": 2,
+  "purpose": "Cho thấy hai luồng độc lập chỉ gặp nhau ở chỉ mục dùng chung",
+  "title": "Hai luồng gặp nhau ở một chỉ mục dùng chung",
+  "summary": "Mỗi tham số ở phần sau thuộc về một luồng: biết nó ở luồng nào là biết nên đo nó bằng gì."
+}

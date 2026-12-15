@@ -1,0 +1,5 @@
+Your slide has problems. Fix every one and return the whole corrected <section> again, nothing else.
+
+{% for issue in issues %}
+- [{{ issue.code }}] {{ issue.message }}
+{% endfor %}

@@ -5,7 +5,7 @@ from decks.models.plan import ContentBlock, Plan, PlannedSlide, PlannedSlideInpu
 
 
 def _draft(slide_id: str, title: str = "T") -> PlannedSlide:
-    return PlannedSlide(id=slide_id, kind="content", purpose="why", title=title)
+    return PlannedSlide(id=slide_id, kind="cards", purpose="why", title=title)
 
 
 def _plan(*ids: str) -> Plan:
@@ -43,7 +43,7 @@ def test_inserted_after_an_unknown_id_raises() -> None:
 
 
 def test_drafts_continue_the_numbering() -> None:
-    item = PlannedSlideInput(purpose="why", title="A", kind="content", content=ContentBlock())
+    item = PlannedSlideInput(purpose="why", title="A", kind="cards", content=ContentBlock())
     drafts = _plan("p1", "p4").drafts_from([item, item])
     assert [d.id for d in drafts] == ["p5", "p6"]
     assert drafts[0].title == "A"
@@ -77,7 +77,7 @@ def test_patched_changes_only_the_given_fields() -> None:
     draft = _draft("p1")
     content = ContentBlock(points=["x"])
     changed = draft.patched(PlannedSlidePatch(title="New", content=content))
-    assert (changed.title, changed.purpose, changed.kind) == ("New", "why", "content")
+    assert (changed.title, changed.purpose, changed.kind) == ("New", "why", "cards")
     assert changed.content == content
     assert draft.title == "T"
 
@@ -114,7 +114,7 @@ def test_first_title_is_trimmed_and_empty_without_slides() -> None:
     assert Plan(slides=[_draft("p1", "  Intro "), _draft("p2", "Next")]).first_title == "Intro"
 
 
-def test_image_ids_list_the_project_pictures_of_the_slides() -> None:
+def test_image_ids_list_the_uploaded_pictures_of_the_slides() -> None:
     def with_image(slide_id: str, image: str | None) -> PlannedSlide:
         return _draft(slide_id).model_copy(update={"content": ContentBlock(image=image)})
 
@@ -122,9 +122,19 @@ def test_image_ids_list_the_project_pictures_of_the_slides() -> None:
         slides=[
             with_image("p1", "assets/v1.png"),
             with_image("p2", "assets/u2.jpg"),
+            with_image("p5", "assets/u3.png"),
             with_image("p3", "https://example.com/a.png"),
             with_image("p4", None),
         ]
     )
 
-    assert plan.image_ids == {"v1", "u2"}
+    assert plan.image_ids == {"u2", "u3"}
+
+
+def test_picture_of_a_slide_names_the_file_of_an_upload() -> None:
+    slide = _draft("p1").model_copy(update={"content": ContentBlock(image="assets/u2.jpg")})
+    picture = slide.picture
+
+    assert picture is not None
+    assert (picture.id, picture.name) == ("u2", "u2.jpg")
+    assert _draft("p2").picture is None

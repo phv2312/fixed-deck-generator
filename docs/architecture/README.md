@@ -1,55 +1,58 @@
 # Architecture
 
-This folder shows how the system is built. Read it before you change more than one module. Use [../builder-authoring.md](../builder-authoring.md) to add a slide type. Use [../slide-catalog/](../slide-catalog/README.md) for the list of slide types.
+This folder shows how the system is built. Read it before you change more than one module.
 
 | Page | Content |
 |---|---|
-| [deck-engine.md](deck-engine.md) | How a slide spec becomes HTML, and the rules that must stay true. |
+| [slide-html.md](slide-html.md) | What a slide is, the contract that its HTML must follow, and the checks. |
 | [agent-layer.md](agent-layer.md) | The agents, one chat turn, phases, project files and the rules that must stay true. |
 | [deck-generation.md](deck-generation.md) | How `DeckGenerator` turns a plan into a deck. |
-| [visual-agent.md](visual-agent.md) | How the interview agent makes diagrams and mockups. |
-| [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, errors. |
+| [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose
 
 The system makes a slide deck. It has two parts:
 
-1. A **deck engine**. It turns a JSON deck spec into positioned elements, and then into self-contained HTML. It uses no LLM.
-2. An **agent layer**. It turns a chat into a plan, and then a plan into a deck spec. It uses LLM agents and calls the deck engine.
+1. A **slide package** (`decks/slides/`). It measures the layout of a slide in Chrome, renders it, and puts slides in a page. It uses no LLM.
+2. An **agent layer**. It turns a chat into a plan, and then a plan into slides. It uses LLM agents and calls the slide package.
 
-The engine does not know the agent layer. The agent layer calls the engine.
+The slide package does not know the agent layer. The agent layer calls the slide package.
+
+A slide is one piece of HTML: a `<section class="slide">` element. The model writes it. The model chooses the layout, the diagram and the visual idea of each slide.
 
 ## Data flow
 
-```
-chat ──► interview agent ──► Plan ──► DeckGenerator ──► slide specs ──► builders ──► Deck ──► HTML
-                              │            ▲                                          │
-                              │            └── DeckChecker, LayoutFitter ◄────────────┘
-                              └── visual agent ──► SVG ──► PNG asset ──► figure slide
+```mermaid
+flowchart LR
+    Chat[Chat] --> Interview[Interview agent]
+    Interview --> Plan[(plan.json)]
+    Plan --> Gen[DeckGenerator]
+    Gen --> Writer[SlideWriter]
+    Writer --> Measurer[LayoutMeasurer<br/>Chrome]
+    Measurer --> Critic[SlideCritic<br/>picture review]
+    Critic --> Deck[(deck.json)]
+    Measurer -.->|issues| Writer
+    Critic -.->|issues| Writer
 ```
 
 | Stage | Input | Output | Code |
 |---|---|---|---|
-| Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/` |
-| Fill | `PlannedSlide` of the plan | Slide spec (one pydantic model per kind) | `decks/agents/deck/services/generator.py` |
-| Stage 1: build | `DeckSpec` | `Deck` (`deck.json`) | `decks/builders/` |
-| Stage 2: render | `Deck` | One HTML file | `decks/render/htmldoc/services.py` |
+| Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/interview/` |
+| Write | One `PlannedSlide` and the outline | The HTML of one slide | `decks/agents/deck/services/writer.py` |
+| Check | The HTML of a slide | Issues | `decks/slides/measure.py` |
+| Review | A PNG of the slide | Issues | `decks/agents/deck/services/critic.py` |
+| Save | The slides | `Deck` (`deck.json`) | `decks/agents/deck/services/generator.py` |
 
 ## Package map
 
 | Path | Role |
 |---|---|
-| `decks/models/` | Shared Pydantic models: `elements.py`, `chart.py`, `plan.py`, `build.py`, `theme.py`, `base.py` and `slides.py`. The spec of each slide kind is in `decks/builders/<family>/<kind>/spec.py`. |
-| `decks/builders/` | One builder class for each slide kind, grouped by family. Also the registry. |
-| `decks/builders/charts/` | The shared chart renderer. |
-| `decks/render/` | HTML renderer and the review gallery. |
+| `decks/models/` | Shared Pydantic models. `slides.py` has `Slide` and `Deck`. Also `plan.py`, `theme.py`, `upload.py`, `usage.py`. |
+| `decks/slides/` | The slide package: Chrome measure and render, page template, stylesheet. |
 | `decks/agents/` | The agent layer. |
 | `decks/repos/` | The project repositories. |
-| `decks/visuals/` | The visual agent: SVG check, Chrome measure, PNG render. |
 | `decks/prompting/` | The Jinja2 wrapper for prompts. |
-| `decks/design.py` | Design tokens: canvas size, type scale, spacing. |
-| `decks/text_metrics.py` | Text size estimate. Builders and the checker share it. |
-| `decks/settings.py` | Azure OpenAI and HTTP settings. |
+| `decks/settings.py` | Azure OpenAI, writer, critic and HTTP settings. |
 | `decks/api/` | The HTTP API. See [http-api.md](http-api.md). |
 | `decks/exceptions.py` | `AppError`, the base class of all errors. |
 
@@ -58,16 +61,17 @@ chat ──► interview agent ──► Plan ──► DeckGenerator ──► 
 | Command | Use |
 |---|---|
 | `uv run uvicorn decks.api.main:create_app --factory` | The HTTP API. |
+| `uv run python -m scripts.run_deck path/to/plan.json` | Generate a deck from a plan with the real model and Chrome. |
 
 ## Design decisions
 
-- **The engine is deterministic.** A builder has fixed coordinates and uses no LLM. Thus a slide is the same each time.
-- **The LLM fills parameters. It does not draw.** The spec model is the contract. A wrong spec fails validation, and the generator repairs it.
-- **Layout errors cost no LLM call when possible.** `LayoutFitter` fixes overflow before the checker asks for a new fill.
-- **Advice does not block.** `VarietyPolicy` returns advice in the tool result. It never stops `/approve`.
+- **The model writes the slide.** A fixed template limited the variety of slides. HTML and SVG let the model draw diagrams and free layouts.
+- **Rules check the model.** The Chrome measure finds broken slides. The model gets the issues and writes again.
+- **The slide is editable.** The HTML is clean and semantic. The editor opens it in an `iframe` and changes the DOM.
+- **A page is not stored.** `deck.json` holds only the theme and the HTML of each slide. The page (stylesheet, theme variables, page number, pictures) is made when a client asks for it.
+- **Chrome is required to generate.** The measure and the critic need Chrome or Chromium. See [slide-html.md](slide-html.md).
 - **One writer for each project.** The HTTP layer locks the project for each write. The lock is in memory, so run one worker.
-- **A merged kind keeps old plans alive.** `KIND_ALIASES` maps a removed kind to its successor.
 
 ## Rules
 
-Read [AGENTS.md](../../AGENTS.md) and the files in [rules/](../rules/) before you change code.
+Read [CLAUDE.md](../../CLAUDE.md) and the files in [rules/](../rules/) before you change code.

@@ -1,13 +1,33 @@
+import re
 from typing import Self, get_args
 
 from pydantic import BaseModel, Field
 
 from decks.models.build import BUILD_PHASES, Phase
-from decks.models.elements import ImageSource
 from decks.models.exceptions import InvalidSlideCountError, InvalidThemeError
 from decks.models.theme import DEFAULT_THEME, ThemeName
 
 REQUIRED_META = ("audience", "slide_count", "theme")
+
+_UPLOAD_PATH = re.compile(r"(?:^|/)assets/(u\d+)\.(?:png|jpg)$")
+
+
+class ImageRef(BaseModel):
+    """A picture that the user uploaded to the project, such as ``assets/u2.png``."""
+
+    id: str = Field(pattern=r"^u\d+$", description="Upload id, such as u2.")
+    path: str = Field(description="Path in the project, such as assets/u2.png.")
+
+    @classmethod
+    def of_path(cls, path: str) -> "ImageRef | None":
+        """The reference that ``path`` names, or ``None`` when it is not an upload path."""
+        found = _UPLOAD_PATH.search(path)
+        return None if found is None else cls(id=found.group(1), path=path)
+
+    @property
+    def name(self) -> str:
+        """The file name, such as ``u2.png``. A slide shows it as ``assets/<name>``."""
+        return self.path.rsplit("/", 1)[-1]
 
 
 class ContentItem(BaseModel):
@@ -64,6 +84,11 @@ class PlannedSlide(BaseModel):
         return f"{self.id} [{self.kind or '?'}] {self.title} - {self.purpose}{picture}"
 
     @property
+    def picture(self) -> ImageRef | None:
+        """The uploaded picture of the slide, or ``None``."""
+        return ImageRef.of_path(self.content.image) if self.content.image else None
+
+    @property
     def as_text(self) -> str:
         return self.model_dump_json(include={"kind", "title", "content"})
 
@@ -75,11 +100,16 @@ class PlannedSlide(BaseModel):
 
 
 class PlannedSlideInput(BaseModel):
-    """One slide to add to the plan: purpose, title, kind from the catalog and content."""
+    """One slide to add to the plan: purpose, title, a layout hint and content."""
 
     purpose: str = Field(description="Why the slide exists.")
     title: str = Field(description="Slide title, a statement.")
-    kind: str = Field(description="Slide kind from the catalog.")
+    kind: str = Field(
+        description=(
+            "A free-text hint of the layout, such as cover, closing, comparison, flow or "
+            "architecture. The slide writer may choose another layout."
+        )
+    )
     content: ContentBlock = Field(description="Semantic content of the slide.")
 
 
@@ -115,9 +145,9 @@ class Plan(BaseModel):
 
     @property
     def image_ids(self) -> set[str]:
-        """Ids of the project pictures that the slides use."""
-        sources = (ImageSource.of_path(s.content.image) for s in self.slides if s.content.image)
-        return {source.id for source in sources if source is not None}
+        """Ids of the uploaded pictures that the slides use."""
+        refs = (ImageRef.of_path(s.content.image) for s in self.slides if s.content.image)
+        return {ref.id for ref in refs if ref is not None}
 
     def slide(self, slide_id: str) -> PlannedSlide | None:
         return next((s for s in self.slides if s.id == slide_id), None)

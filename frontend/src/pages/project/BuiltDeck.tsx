@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-import { DeckEditor, useDeck, useRefreshDeck } from "@/features/deck-editor";
-import { TemplateDialog } from "@/features/template-library";
+import { AddSlideDialog, DeckEditor, useDeck } from "@/features/deck-editor";
 
 interface BuiltDeckProps {
   projectId: string;
@@ -10,28 +9,25 @@ interface BuiltDeckProps {
   chatToggle: React.ReactNode;
 }
 
-/** The deck editor with the template library that adds slides to it. */
+/** The deck editor with the dialog that adds slides to it. */
 export function BuiltDeck({ projectId, locked, onAskAi, chatToggle }: BuiltDeckProps): React.JSX.Element {
   const [insert, setInsert] = useState<{ afterId: string | null } | null>(null);
   const [added, setAdded] = useState<{ id: string } | null>(null);
-  const refresh = useRefreshDeck(projectId);
   const deck = useDeck(projectId).data;
   return (
     <>
       <DeckEditor projectId={projectId} locked={locked} onAskAi={onAskAi} leading={chatToggle} focusSlide={added}
         onAddSlide={(afterId) => setInsert({ afterId })} />
       {insert && deck ? (
-        <TemplateDialog
+        <AddSlideDialog
           projectId={projectId}
-          // The loaded deck, so a second try works after the deck changed elsewhere.
-          target={{ ...insert, revision: deck.revision, theme: deck.theme, width: deck.width, height: deck.height }}
+          index={insert.afterId === null ? deck.slides.length : deck.slides.findIndex((s) => s.id === insert.afterId) + 1}
+          canDuplicate={deck.slides.length > 0}
           onClose={() => setInsert(null)}
           onAdded={(slideId) => {
             setAdded({ id: slideId });
             setInsert(null);
-            void refresh();
           }}
-          onFailed={() => void refresh()}
         />
       ) : null}
     </>

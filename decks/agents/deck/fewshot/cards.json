@@ -1,0 +1,20 @@
+{
+  "number": 8,
+  "purpose": "Tách quyền sở hữu logic khỏi độ sẵn sàng và di chuyển dữ liệu",
+  "title": "Đổi tuyến không đồng nghĩa với di chuyển dữ liệu",
+  "summary": "Vòng băm chỉ xác định đích; cách lấy lại dữ liệu phụ thuộc vào hệ thống lưu trữ.",
+  "items": [
+    {
+      "label": "Cache phân tán",
+      "value": "Key đổi chủ có thể bị cache miss; nạp lại từ nguồn và giới hạn tốc độ nạp để tránh dồn tải."
+    },
+    {
+      "label": "Kho dữ liệu phân mảnh",
+      "value": "Khi chuyển shard có kế hoạch, sao chép khoảng bị ảnh hưởng, đồng bộ ghi mới rồi mới cắt tuyến."
+    },
+    {
+      "label": "Máy hỏng đột ngột",
+      "value": "Định tuyến sang node kế tiếp không làm dữ liệu xuất hiện ở đó; cần bản sao để tiếp tục phục vụ."
+    }
+  ]
+}

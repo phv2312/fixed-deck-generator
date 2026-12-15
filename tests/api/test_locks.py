@@ -4,15 +4,8 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-ELEMENT = "/deck/slides/0/elements/s1e1"
 WRITES = [
     ("POST", "/chat", {"message": "hi"}),
-    ("POST", "/deck/slides/0/elements", {"kind": "text"}),
-    ("PATCH", ELEMENT, {"changes": {"text": "x"}}),
-    ("DELETE", ELEMENT, None),
-    ("POST", ELEMENT + "/duplicate", {}),
-    ("POST", ELEMENT + "/order", {"move": "front"}),
-    ("POST", ELEMENT + "/ai-edit", {"instruction": "shorter"}),
     ("POST", "/plan/approve", None),
     ("PUT", "/usage/budget", {"budget": 1000}),
     ("DELETE", "", None),

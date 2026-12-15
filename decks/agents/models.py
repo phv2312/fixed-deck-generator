@@ -5,22 +5,22 @@ from pydantic import BaseModel, Field
 from decks.models.build import Phase
 from decks.models.plan import Plan
 from decks.models.usage import ProjectUsage
+from decks.slides.models import Issue
 
 
-class LayoutIssue(BaseModel):
-    """One layout problem found on a slide, with a suggested fix."""
+class SlideIssue(BaseModel):
+    """One problem that a check found in a slide, with the fix when the check knows it."""
 
-    code: Literal[
-        "text_overflow",
-        "out_of_bounds",
-        "empty_slide",
-        "number_mismatch",
-    ]
-    severity: Literal["error", "warning"]
     slide_id: str
-    element_id: str | None = None
+    code: str
+    severity: Literal["error", "warning"]
     message: str
-    suggestion: str
+
+    @classmethod
+    def of(cls, slide_id: str, issue: Issue) -> "SlideIssue":
+        return cls(
+            slide_id=slide_id, code=issue.code, severity=issue.severity, message=issue.message
+        )
 
 
 class Question(BaseModel):
@@ -30,17 +30,6 @@ class Question(BaseModel):
     options: list[str] | None = None
     allow_multiple: bool = False
     free_text: bool = True
-
-
-class VarietyViolation(BaseModel):
-    """A variety rule that the slide kinds break. ``slide_id`` is the slide to change."""
-
-    slide_id: str
-    message: str
-
-    @property
-    def line(self) -> str:
-        return f"slide {self.slide_id}: {self.message}"
 
 
 class _Event(BaseModel):

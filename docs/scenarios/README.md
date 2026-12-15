@@ -6,7 +6,7 @@ Each scenario is a short walk through the app. Use a scenario to learn the app. 
 |---|---|---|
 | [1. Create a project](./01-create-project.md) | Make an empty deck from the start page. | No |
 | [2. Make a deck in the chat](./02-chat-to-deck.md) | Talk to the assistant, approve the plan, get a deck. | Yes |
-| [3. Edit elements](./03-edit-elements.md) | Change text, move shapes, add elements. | No (needs a built deck) |
+| [3. Edit slides](./03-edit-slides.md) | Change text and tables, ask the AI, add and move slides. | Only the AI steps (needs a built deck) |
 | [4. Work with the layout](./04-layout-and-navigation.md) | Fold the chat, move between decks, see the deck name. | No |
 | [5. Delete a deck](./05-delete-a-deck.md) | Remove a deck and its chat. | No |
 | [6. Use your pictures](./06-use-your-pictures.md) | Upload a picture and mention it in the chat. | Yes |
@@ -16,7 +16,7 @@ Do the scenarios in order the first time. Scenario 3 needs a deck that scenario 
 
 ## Before you start
 
-1. Fill in `.env` with the Azure OpenAI values. See `.env.example`. Scenario 2 needs them. The others do not.
+1. Fill in `.env` with the Azure OpenAI values. See `.env.example`. Scenario 2 needs them. The others do not. Scenario 2 also needs Chrome or Chromium on the machine. Set `CHROME_PATH` when the app cannot find it.
 2. Start the API and the app, each in its own terminal:
 
    ```bash

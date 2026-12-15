@@ -3,7 +3,7 @@ from typing import Literal
 ThemeName = Literal["green", "orange"]
 DEFAULT_THEME: ThemeName = "green"
 
-# Semantic tokens. Elements reference these names; the palette is embedded in deck.json.
+# Semantic tokens. Slides reference these names as CSS variables.
 THEMES: dict[str, dict[str, str]] = {
     "green": {
         "bg": "#FFFFFF",
@@ -29,6 +29,18 @@ THEMES: dict[str, dict[str, str]] = {
         "tint": "#F4F1EE",
         "grid": "#D9D5D0",
     },
+}
+# What each token is for. The slide writer reads this list in its prompt.
+TOKEN_ROLES: dict[str, str] = {
+    "primary": "headings and key text; the strongest dark shade",
+    "accent": "the one highlighted series, node or number",
+    "light": "secondary fills next to accent",
+    "tint": "soft background panels and bands",
+    "muted": "axis labels, captions and secondary text",
+    "grid": "axes, grid lines and borders",
+    "text": "default body text",
+    "ink": "text on a primary or accent fill",
+    "bg": "the slide background; also text on a primary or accent fill",
 }
 # One family on purpose (the owner's reference decks are sans); fonts that exist on every machine
 # keep a later PPTX export predictable.

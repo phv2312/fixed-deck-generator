@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ title | e }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+{% for name, value in palette.items() %}
+  --{{ name }}:{{ value }};
+{% endfor %}
+  --font:{{ font }};
+}
+{{ css }}
+</style>
+</head>
+<body>
+{% for slide in slides %}
+<div class="frame">{{ slide }}</div>
+{% endfor %}
+{% if script %}
+<script>
+{{ script }}
+</script>
+{% endif %}
+</body>
+</html>

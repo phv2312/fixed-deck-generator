@@ -27,13 +27,6 @@ class PlanNotApprovedError(PlanError):
 
 
 @dataclass
-class ElementNotFoundError(PlanError):
-    TEMPLATE = "element {element_id} does not exist in slide {slide_id}"
-    slide_id: str
-    element_id: str
-
-
-@dataclass
 class DeckError(AgentsError):
     pass
 
@@ -53,72 +46,10 @@ class LastSlideError(DeckError):
 
 
 @dataclass
-class RepairBudgetExceededError(DeckError):
-    TEMPLATE = "no repair attempts remain for project {project_id}"
-    project_id: str
-
-
-@dataclass
 class TurnInProgressError(DeckError):
     TEMPLATE = "a chat turn is already running for project {project_id}"
     STATUS_CODE = HTTPStatus.CONFLICT
     project_id: str
-
-
-@dataclass
-class UnsupportedKindError(DeckError):
-    TEMPLATE = "slide kind {kind} is not registered"
-    kind: str
-
-
-@dataclass
-class FillFailedError(DeckError):
-    TEMPLATE = "could not fill slide {slide_id} of kind {kind}: {reason}"
-    kind: str
-    slide_id: str
-    reason: str
-
-
-@dataclass
-class StyleNotSupportedError(DeckError):
-    TEMPLATE = "element {element_id} of type {element_type} does not support {field}"
-    element_id: str
-    element_type: str
-    field: str
-
-
-@dataclass
-class FieldNotEditableError(DeckError):
-    TEMPLATE = "an edit of element {element_id} may not change {field}"
-    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
-    element_id: str
-    field: str
-
-
-@dataclass
-class ChartSeriesCountError(DeckError):
-    TEMPLATE = (
-        "a doughnut chart shows one series, got {count}: keep one, and say which in your reply"
-    )
-    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
-    count: int
-
-
-@dataclass
-class ElementNotEditableError(DeckError):
-    TEMPLATE = "element {element_id} of type {element_type} cannot be edited with AI: {reason}"
-    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
-    element_id: str
-    element_type: str
-    reason: str
-
-
-@dataclass
-class ElementEditFailedError(DeckError):
-    TEMPLATE = "the AI could not change element {element_id}: {reason}"
-    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
-    element_id: str
-    reason: str
 
 
 @dataclass
@@ -140,13 +71,14 @@ class NoSlidesError(PlanError):
 
 
 @dataclass
-class PictureNotFoundError(PlanError):
-    TEMPLATE = "{path} is not a picture of this project; use a path from the picture lists"
-    path: str
+class SlideNotWrittenError(DeckError):
+    TEMPLATE = "the writer made no slide {slide_id}: {reason}"
+    slide_id: str
+    reason: str
 
 
 @dataclass
-class KindCannotShowPictureError(PlanError):
-    TEMPLATE = "slide kind {kind} cannot show a picture; pass kind as one of: {allowed}"
-    kind: str
-    allowed: str
+class ElementEditFailedError(DeckError):
+    TEMPLATE = "the AI could not change the element: {reason}"
+    STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
+    reason: str

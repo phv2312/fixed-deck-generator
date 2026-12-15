@@ -24,7 +24,7 @@ sequenceDiagram
     C->>A: chat message that asks for the deck
     A-->>C: progress events
     C->>A: read the deck and the slide pages
-    C->>A: edit the deck
+    C->>A: save, add, delete or move slides
 ```
 
 The approval does not build the deck. The next chat message does. All paths start with `/api/v1`.
@@ -38,8 +38,7 @@ Each feature is one folder in `decks/api/`.
 | `projects/` | List, create, read and delete projects. |
 | `chat/` | Send a message, read the history, read a large tool value. |
 | `plan/` | Read and approve the plan. |
-| `deck/` | Read the built deck, edit elements, add and delete slides. |
-| `templates/` | List and preview sample slides. It needs no project. |
+| `deck/` | Read the deck and the page of a slide. Save, add, delete and move slides. Edit an element with AI. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
 | `usage/` | Read the token usage of a project, and change its budget. |
 
@@ -117,15 +116,35 @@ A chat turn holds the lock until its stream ends. See [one chat turn](agent-laye
 
 **Deck**
 
-- Each edit is saved at once. Send `base_revision` to protect against a stale edit (409 `StaleDeckRevisionError`).
-- Each slide has its own `revision`, a hash of its content. It is also the `ETag` of the slide page. Reload a slide only when it changes.
-- Each element in the slide page has `data-element-id`. For a line or a polygon, draw the selection box from `x, y, w, h`, not from the DOM.
-- To change the rows of a table, send the whole `rows` list with the new `highlight_row` and `highlight_col`. A new or removed row or column sizes the table again.
-- A layout issue never blocks an edit. The response lists it in `issues`.
-- The API cannot move or duplicate a slide.
-- An image has no `alt` field.
+- The deck is a list of slide ids, a theme and a revision. The HTML of a slide has its own endpoint.
+- Each write is saved at once. Send `base_revision` to protect against a stale write (409 `StaleDeckRevisionError`). Each write returns the new deck.
+- The slide page is a full HTML page of one slide. Its `ETag` is the deck revision and the slide index. A client that holds the page sends `If-None-Match` and gets 304 when nothing changed.
+- A page with no `<section>` gives 422 `SlideParseError`. Nothing else is checked on a save: the layout needs Chrome, which is slow. A client can save a slide that overflows.
+- Adding, deleting and moving slides need the phase `generated`. Else the API gives 409 `DeckNotReadyError`.
 
-For the AI edit and for adding or deleting a slide, see [agent layer](agent-layer.md).
+For adding a slide with AI, see [deck generation](deck-generation.md).
+
+## The editing model
+
+The editor is in the browser. It does not draw the slide. It shows the page of the slide in an `iframe` and changes the DOM of that page.
+
+```mermaid
+sequenceDiagram
+    participant E as Editor
+    participant F as iframe with the slide page
+    participant A as HTTP API
+    E->>A: GET slide page
+    A-->>F: HTML page
+    E->>F: select or edit an element in the DOM
+    E->>A: PUT slide, with html and base_revision
+    A->>A: SlideHtml.parse
+    A-->>E: the deck with the next revision
+```
+
+- The `iframe` has `sandbox="allow-same-origin"` and no scripts. The editor reads and changes its DOM from outside.
+- The editor sends the `<section>` of the slide, without the page number. The server also removes a page number that it finds.
+- Each save sends one slide. A client sends saves one after the other, each with the latest revision, and it undoes a change that the server refuses.
+- **AI edit.** `POST …/slides/{index}/ai-edit` takes the `outer_html` of one element and an instruction. It returns the new `outer_html`. The server saves nothing. The client puts the fragment in the DOM and saves the slide with `PUT`. The call needs a project that has tokens left (409 `TokenBudgetExceededError`).
 
 ## Security guards
 
@@ -134,8 +153,7 @@ Do not remove these.
 | Guard | Reason |
 |---|---|
 | A project id matches `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`. | An id cannot leave the projects folder. |
-| An image `src` that a client sends is an `http(s)` URL or a `data:image` URI. | A client cannot name a file of the server. |
-| The API renders slides with `read_files=False`. | A model can write a `src`. The renderer must not read a server file for it. |
+| The page of a slide replaces `assets/<name>` only with a picture of the same project. | A slide cannot read the pictures of another project. |
 | An upload is checked by its content, its size, and its pixel count, and then written again. | The file name and the content type are not trusted. Metadata does not stay. |
 | An uploaded picture has a `sandbox` Content-Security-Policy and `nosniff`. | A browser does not run the file. |
 | A tool value has a `sandbox` Content-Security-Policy and `nosniff`. | A script in an SVG cannot run. |

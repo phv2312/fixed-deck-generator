@@ -5,9 +5,10 @@ from pydantic import ValidationError
 from structlog.testing import capture_logs
 
 from decks.agents.tool_errors import GENERIC_TOOL_ERROR, tool_error
-from decks.models.chart import ChartSpec
-from decks.models.exceptions import TableRowIndexError
+from decks.models.exceptions import InvalidThemeError
+from decks.models.plan import ImageRef
 from decks.repos.exceptions import SlideNotFoundError
+from decks.slides.exceptions import ChromeNotFoundError
 
 CTX: RunContextWrapper[Any] = RunContextWrapper(None)
 
@@ -17,17 +18,21 @@ def test_feature_error_gives_its_message() -> None:
 
 
 def test_model_error_gives_its_message() -> None:
-    error = TableRowIndexError(index=9, last=2)
+    error = InvalidThemeError(theme="purple", allowed=["green"])
     assert tool_error(CTX, error) == str(error)
 
 
 def test_validation_error_gives_each_message_without_the_input() -> None:
     try:
-        ChartSpec(type="column", categories=["a", "b"], series={"S": [1]})
+        ImageRef(id="x", path="assets/x.png")
     except ValidationError as error:
         text = tool_error(CTX, error)
-    assert "series 'S' needs 2 values" in text
+    assert text.startswith("id:")
     assert "input_value" not in text
+
+
+def test_slide_engine_error_gives_its_message() -> None:
+    assert tool_error(CTX, ChromeNotFoundError()) == str(ChromeNotFoundError())
 
 
 def test_invalid_arguments_give_the_sdk_message() -> None:

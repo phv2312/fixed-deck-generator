@@ -1,95 +1,85 @@
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
-import BarChartOutlined from "@mui/icons-material/BarChartOutlined";
-import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
-import ImageOutlined from "@mui/icons-material/ImageOutlined";
+import ContentCopy from "@mui/icons-material/ContentCopy";
+import DeleteOutline from "@mui/icons-material/Delete";
+import Redo from "@mui/icons-material/Redo";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
-import TextFields from "@mui/icons-material/TextFields";
-import WarningAmber from "@mui/icons-material/WarningAmber";
+import Undo from "@mui/icons-material/Undo";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import { ImageUrlDialog } from "@/features/deck-editor/components/toolbar/dialogs";
-import { NEW_ELEMENT_DEFAULTS, PAGE_STEP } from "@/features/deck-editor/constants";
+import { AiEditDialog } from "@/features/deck-editor/components/AiEditDialog";
 import type { DeckEditorState } from "@/features/deck-editor/hooks/useDeckEditor";
 import { EDITOR_TEXTS } from "@/features/deck-editor/texts";
-import type { NewKind } from "@/features/deck-editor/types";
+import type { TableOp } from "@/features/deck-editor/types";
 
 const B = EDITOR_TEXTS.bar;
-const ICONS: Record<NewKind, React.JSX.Element> = {
-  text: <TextFields />, image: <ImageOutlined />, table: <TableChartOutlined />,
-  shape: <CategoryOutlined />, chart: <BarChartOutlined />,
-};
-const KINDS = Object.keys(ICONS) as NewKind[];
+const TABLE_OPS = Object.keys(B.tableOps) as TableOp[];
 
-/** One icon per element kind. A click adds that element to the slide. */
-function AddButtons({ editor }: { editor: DeckEditorState }): React.JSX.Element {
-  const [imageOpen, setImageOpen] = useState(false);
-  const shift = ((editor.slide?.elements.length ?? 0) % 8) * PAGE_STEP;
-  const place = (kind: NewKind): Record<string, number | string | object> => {
-    const base: Record<string, number | string | object> = { ...NEW_ELEMENT_DEFAULTS[kind] };
-    return { ...base, x: Number(base.x) + shift, y: Number(base.y) + shift };
-  };
-  const pick = (kind: NewKind): void => {
-    if (kind === "image") setImageOpen(true);
-    else editor.add(kind, place(kind));
-  };
+/** The save state of the slide. */
+export function EditorStatus({ editor }: { editor: DeckEditorState }): React.JSX.Element {
+  return (
+    <Typography variant="caption" color="text.secondary" role="status" noWrap>
+      {editor.saving ? B.saving : B.saved}
+    </Typography>
+  );
+}
+
+function TableMenu({ editor }: { editor: DeckEditorState }): React.JSX.Element {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
-      {KINDS.map((kind) => (
-        <IconButton key={kind} aria-label={B.kinds[kind]} title={B.kinds[kind]} disabled={editor.locked} onClick={() => pick(kind)}>
-          {ICONS[kind]}
-        </IconButton>
-      ))}
-      <ImageUrlDialog open={imageOpen} initial="" onClose={() => setImageOpen(false)}
-        onSave={(src) => {
-          setImageOpen(false);
-          editor.add("image", { ...place("image"), src });
-        }} />
+      <IconButton aria-label={B.table} title={B.table} aria-haspopup="menu" disabled={editor.kind !== "cell"}
+        onClick={(event) => setAnchor(event.currentTarget)}>
+        <TableChartOutlined />
+      </IconButton>
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
+        {TABLE_OPS.map((op) => (
+          <MenuItem key={op} onClick={() => {
+            setAnchor(null);
+            editor.table(op);
+          }}>{B.tableOps[op]}</MenuItem>
+        ))}
+      </Menu>
     </>
   );
 }
 
 interface EditorBarProps {
   editor: DeckEditorState;
-  /** Opens the chat sidebar, so the user can ask the assistant. */
+  /** Opens the chat sidebar, so the user can talk to the assistant. */
   onAskAi: () => void;
 }
 
-/** The save state and the warnings of the slide. */
-export function EditorStatus({ editor }: { editor: DeckEditorState }): React.JSX.Element {
-  const { issues, saving } = editor;
-  return (
-    <div className="flex items-center gap-2">
-      <Typography variant="caption" color="text.secondary" role="status" noWrap>
-        {saving ? B.saving : B.saved}
-      </Typography>
-      {issues.length > 0 && (
-        <Chip icon={<WarningAmber />} color="warning" variant="outlined" label={EDITOR_TEXTS.issues.label(issues.length)}
-          title={issues.map((issue) => issue.suggestion).join("\n")} />
-      )}
-    </div>
-  );
-}
-
-/** One short bar: add an element, ask the assistant. A notice shows under it. */
+/** One short bar: undo, redo, block actions, table actions, AI. A notice shows under it. */
 export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Element {
-  const { notice } = editor;
+  const [aiOpen, setAiOpen] = useState(false);
+  const { notice, path } = editor;
+  const off = editor.locked || editor.aiBusy;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex justify-center">
         <Paper elevation={0} sx={{ display: "flex", alignItems: "center", gap: 0.5, p: 0.5, borderRadius: 1, boxShadow: 2 }}>
-          <AddButtons editor={editor} />
+          <IconButton aria-label={B.undo} title={B.undo} disabled={!editor.canUndo} onClick={editor.undo}><Undo /></IconButton>
+          <IconButton aria-label={B.redo} title={B.redo} disabled={!editor.canRedo} onClick={editor.redo}><Redo /></IconButton>
           <Divider orientation="vertical" flexItem />
-          <Button startIcon={<AutoAwesome />} onClick={onAskAi} sx={{ borderRadius: 0.5, whiteSpace: "nowrap" }}>{B.askAi}</Button>
+          <IconButton aria-label={B.duplicate} title={B.duplicate} disabled={off || !path} onClick={editor.duplicate}><ContentCopy /></IconButton>
+          <IconButton aria-label={B.delete} title={B.delete} disabled={off || !path} onClick={editor.remove}><DeleteOutline /></IconButton>
+          <TableMenu editor={{ ...editor, kind: off ? null : editor.kind }} />
+          <Divider orientation="vertical" flexItem />
+          <Button startIcon={<AutoAwesome />} disabled={off || !editor.dom.html()} onClick={() => setAiOpen(true)}
+            sx={{ borderRadius: 0.5, whiteSpace: "nowrap" }}>{B.askAi}</Button>
+          <Button onClick={onAskAi} sx={{ borderRadius: 0.5, whiteSpace: "nowrap" }}>{B.assistant}</Button>
         </Paper>
       </div>
       {notice && <Alert severity="info" onClose={editor.dismissNotice}>{notice}</Alert>}
+      <AiEditDialog open={aiOpen} scope={path ? "selection" : "slide"} onClose={() => setAiOpen(false)} onSubmit={editor.aiEdit} />
     </div>
   );
 }

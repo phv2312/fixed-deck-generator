@@ -12,7 +12,7 @@ class PlanSlideResponse(BaseModel):
     """One slide of the plan."""
 
     id: str = Field(description="Id of the plan slide.")
-    kind: str | None = Field(description="Slide kind from the catalog, or null while undecided.")
+    kind: str | None = Field(description="Free-text layout hint, or null while undecided.")
     purpose: str = Field(description="Why the slide exists.")
     title: str = Field(description="Slide title.")
     summary: str = Field(description="One or two sentences of the key message. May be empty.")
@@ -43,7 +43,12 @@ class PlanResponse(BaseModel):
     )
     slides: list[PlanSlideResponse] = Field(description="The planned slides, in order.")
     missing: list[str] = Field(description="What the plan still lacks: meta keys or `slides`.")
-    variety: list[str] = Field(description="Advice about the variety of slide kinds.")
+    variety: list[str] = Field(
+        description=(
+            "Notes on what the plan still needs before the writer can use it. The name is kept "
+            "for existing clients."
+        )
+    )
     pending_question: QuestionResponse | None = Field(
         description="The question that waits for an answer, or null."
     )
@@ -60,6 +65,6 @@ class PlanResponse(BaseModel):
             meta=plan.meta,
             slides=[PlanSlideResponse.from_draft(d) for d in plan.slides],
             missing=plan.missing,
-            variety=[v.line for v in snapshot.variety],
+            variety=snapshot.issues,
             pending_question=QuestionResponse.from_question(question) if question else None,
         )

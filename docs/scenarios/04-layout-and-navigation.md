@@ -24,9 +24,9 @@ You need a built deck. Use the deck of [scenario 2](./02-chat-to-deck.md).
 - The page has no top bar with a title. The start page shows **Bộ slide của bạn** at the top.
 - The row in the chat column is one line. A long deck name ends with `…`. Point at the name to see all of it.
 - Folding and opening the chat does not lose messages.
-- The slides and their frames stay lined up after you fold or open the chat. Select an element before and after: the frame is on the element.
+- The slides and their frames stay lined up after you fold or open the chat. Select a block before and after: the outline is on the block.
 - The rail has two icons: the way back and the chat.
 
 ## If it fails
 
-- The frame of a selected element is not on the element after you fold the chat: select another slide and select the element again. Tell the team, because this is a bug.
+- The outline of a selected block is not on the block after you fold the chat: select another slide and select the block again. Tell the team, because this is a bug.

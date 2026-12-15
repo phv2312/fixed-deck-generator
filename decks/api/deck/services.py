@@ -1,383 +1,189 @@
-import asyncio
-import base64
-from collections.abc import Callable
-from uuid import uuid4
+from collections.abc import Mapping
 
-from pydantic import TypeAdapter, ValidationError
+from agents import RunConfig
 
-from decks.agents.catalog import SlideCatalog
 from decks.agents.context import ProjectContext
+from decks.agents.deck.models import BLANK_KIND
+from decks.agents.deck.services.generator import DeckGenerator
+from decks.agents.deck.services.images import SlideImages
+from decks.agents.deck.services.placeholder import SlidePlaceholder
+from decks.agents.deck.services.slide_ops import BLANK_TITLE, OpsResult, SlideOps
+from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import DeckNotReadyError
-from decks.agents.interview.services.variety import VarietyPolicy
-from decks.agents.services.deck_editor import DeckEditor
-from decks.agents.services.slide_ops import NewSlide, OpsResult, SlideOps
 from decks.agents.usage import UsageMeter
 from decks.api.deck.exceptions import (
-    ElementIdNotFoundError,
-    InvalidElementChangeError,
     SlideIndexNotFoundError,
     StaleDeckRevisionError,
 )
-from decks.api.deck.models import (
-    NEW_DEFAULTS,
-    NEW_TYPES,
-    READ_ONLY_FIELDS,
-    DeckInfo,
-    EditResult,
-    ElementInfo,
-    NewKind,
-    SlideDigest,
-    SlideHtml,
-    SlideInfo,
-)
-from decks.api.pages import EMBEDDED_PAGE
-from decks.builders.templates import TemplateLibrary
-from decks.models.elements import Element, Image, Table
-from decks.models.slides import Deck, Slide, ZMove
-from decks.render.htmldoc.services import HtmlRenderer
+from decks.api.deck.models import SlidePage
+from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
-from decks.table_layout import TableLayout
-from decks.visuals.service import VisualService
+from decks.slides.models import SlideHtml
+from decks.slides.pages import DeckPages
 
-SAFE_IMAGE_PREFIXES = ("http://", "https://", "data:image/")
-ROWS = TypeAdapter(list[list[str]])
-
-
-def new_element_id() -> str:
-    return f"e{uuid4().hex[:8]}"
+TITLE_CHARS = 60  # longest plan title that an AI slide takes from its instruction
 
 
 class DeckService:
     def __init__(
         self,
         repositories: ProjectRepositories,
-        element_ai: ElementAiEditor,
         *,
-        slide_catalog: SlideCatalog,
-        templates: TemplateLibrary,
-        new_id: Callable[[], str] = new_element_id,
-        table_layout: TableLayout | None = None,
+        element_ai: ElementAiEditor,
+        pages: DeckPages,
+        writer: SlideWriter,
+        run_config: RunConfig,
     ) -> None:
         self._repositories = repositories
         self._element_ai = element_ai
-        self._catalog = slide_catalog
-        self._templates = templates
-        self._new_id = new_id
-        self._tables = table_layout or TableLayout()
+        self._pages = pages
+        self._writer = writer
+        self._run_config = run_config
 
-    async def get(self, project_id: str) -> DeckInfo:
+    async def get(self, project_id: str) -> Deck:
         repos = await self._repositories.for_project(project_id)
-        return await self._info(repos)
+        return await repos.deck.get()
 
-    async def slide_html(
-        self, project_id: str, index: int, known_revision: str | None
-    ) -> SlideHtml:
+    async def slide_page(self, project_id: str, index: int, known_etag: str | None) -> SlidePage:
+        """The full page of one slide, or only its tag when ``known_etag`` is still current."""
         repos = await self._repositories.for_project(project_id)
-        return await self._slide_html(repos, index, known_revision)
-
-    async def add_slide(
-        self, project_id: str, new: NewSlide, base_revision: int | None
-    ) -> OpsResult:
-        repos = await self._repositories.for_project(project_id)
-        return await self._add_slide(repos, new, base_revision)
-
-    async def remove_slide(
-        self, project_id: str, slide_id: str, base_revision: int | None
-    ) -> OpsResult:
-        repos = await self._repositories.for_project(project_id)
-        return await self._remove_slide(repos, slide_id, base_revision)
-
-    async def update_element(
-        self,
-        project_id: str,
-        index: int,
-        element_id: str,
-        changes: dict[str, object],
-        base_revision: int | None,
-    ) -> EditResult:
-        return await self._edit(
-            project_id,
-            index,
-            base_revision,
-            lambda slide: (self._patched(slide, index, element_id, changes), element_id),
+        deck = await repos.deck.get()
+        slide = self._slide(repos, deck, index)
+        etag = f"{deck.revision}-{index}"
+        if etag == known_etag:
+            return SlidePage(etag, None)
+        shown = SlideHtml(text=slide.html)
+        images = await SlideImages(repos.assets).uris(shown.asset_names)
+        html = self._pages.render(
+            [shown], deck.theme, title=f"Slide {index + 1}", images=images, first_page=index + 1
         )
+        return SlidePage(etag, html)
 
-    async def add_element(
-        self,
-        project_id: str,
-        index: int,
-        kind: NewKind,
-        props: dict[str, object],
-        base_revision: int | None,
-    ) -> EditResult:
-        element_id = self._new_id()
-        return await self._edit(
-            project_id,
-            index,
-            base_revision,
-            lambda slide: (slide.appended(self._built(kind, element_id, props)), element_id),
-        )
-
-    async def delete_element(
-        self, project_id: str, index: int, element_id: str, base_revision: int | None
-    ) -> EditResult:
-        def change(slide: Slide) -> tuple[Slide, str | None]:
-            self._require(slide, index, element_id)
-            return slide.without(element_id), None
-
-        return await self._edit(project_id, index, base_revision, change)
-
-    async def duplicate_element(
-        self, project_id: str, index: int, element_id: str, base_revision: int | None
-    ) -> EditResult:
-        copy_id = self._new_id()
-
-        def change(slide: Slide) -> tuple[Slide, str | None]:
-            self._require(slide, index, element_id)
-            try:
-                return slide.duplicated(element_id, copy_id), copy_id
-            except KeyError as error:
-                reason = "only a top-level element that is not a group can be duplicated"
-                raise InvalidElementChangeError(element_id, reason) from error
-
-        return await self._edit(project_id, index, base_revision, change)
-
-    async def reorder_element(
-        self, project_id: str, index: int, element_id: str, move: ZMove, base_revision: int | None
-    ) -> EditResult:
-        def change(slide: Slide) -> tuple[Slide, str | None]:
-            self._require(slide, index, element_id)
-            try:
-                return slide.reordered(element_id, move), element_id
-            except KeyError as error:
-                reason = "only a top-level element has a stacking order"
-                raise InvalidElementChangeError(element_id, reason) from error
-
-        return await self._edit(project_id, index, base_revision, change)
-
-    async def ai_edit(
-        self,
-        project_id: str,
-        index: int,
-        element_id: str,
-        instruction: str,
-        base_revision: int | None,
-    ) -> EditResult:
+    async def save_slide(self, project_id: str, index: int, html: str, base_revision: int) -> Deck:
         repos = await self._repositories.for_project(project_id)
-        return await self._ai_edit(repos, index, element_id, instruction, base_revision)
-
-    async def _add_slide(self, repos: Repos, new: NewSlide, base_revision: int | None) -> OpsResult:
-        ops = await self._slide_ops(repos, base_revision)
-        return await ops.add(new)
-
-    async def _remove_slide(
-        self, repos: Repos, slide_id: str, base_revision: int | None
-    ) -> OpsResult:
-        ops = await self._slide_ops(repos, base_revision)
-        result = await ops.remove(slide_id)
-        await self._prune_pictures(repos, await repos.deck.get())
-        return result
-
-    async def _slide_ops(self, repos: Repos, base_revision: int | None) -> SlideOps:
-        if base_revision is not None:
-            await self._current(repos, base_revision)
-        phase = (await repos.plan.get()).phase(await repos.project.phase())
-        if phase != "generated":
-            raise DeckNotReadyError(phase)
-        context = ProjectContext.create(repos, slide_catalog=self._catalog)
-        return SlideOps(
-            repos.plan, repos.deck, VarietyPolicy.from_context(context), self._templates
-        )
-
-    async def _edit(
-        self,
-        project_id: str,
-        index: int,
-        base_revision: int | None,
-        change: Callable[[Slide], tuple[Slide, str | None]],
-    ) -> EditResult:
-        repos = await self._repositories.for_project(project_id)
-        return await self._apply(repos, index, base_revision, change)
-
-    async def _apply(
-        self,
-        repos: Repos,
-        index: int,
-        base_revision: int | None,
-        change: Callable[[Slide], tuple[Slide, str | None]],
-    ) -> EditResult:
-        deck = await self._current(repos, base_revision)
-        updated, element_id = change(self._slide(repos, deck, index))
-        revision = await repos.deck.commit(deck.with_slide(index, updated))
-        return await self._result(repos, revision, updated, element_id)
-
-    async def _ai_edit(
-        self,
-        repos: Repos,
-        index: int,
-        element_id: str,
-        instruction: str,
-        base_revision: int | None,
-    ) -> EditResult:
         deck = await self._current(repos, base_revision)
         slide = self._slide(repos, deck, index)
-        self._require(slide, index, element_id)
+        uris = await SlideImages(repos.assets).uris(SlideHtml(text=slide.html).asset_names)
+        checked = self._checked(html, uris)
+        await repos.deck.commit(deck.with_slide(index, Slide(id=slide.id, html=checked.text)))
+        return await repos.deck.get()
+
+    async def add_slide(
+        self,
+        project_id: str,
+        mode: str,
+        index: int,
+        instruction: str | None,
+        base_revision: int,
+    ) -> Deck:
+        repos = await self._repositories.for_project(project_id)
+        deck = await self._current(repos, base_revision)
+        await self._require_generated(repos)
+        if index > len(deck.slides) or (mode == "duplicate" and index == 0):
+            raise SlideIndexNotFoundError(project_id, index)
+        after_id = deck.slides[index - 1].id if index > 0 else None
+        ops = SlideOps(repos.plan, repos.deck)
+        if mode == "duplicate":
+            result = await ops.duplicate(after_id or "")
+        elif mode == "ai":
+            await repos.usage.ensure_available()
+            result = await self._write_new(repos, ops, after_id, instruction or "")
+        else:
+            result = await ops.add_blank(after_id)
+        if mode != "ai":
+            await self._place_first(ops, result.slide_id, after_id, deck)
+        return await repos.deck.get()
+
+    async def remove_slide(self, project_id: str, index: int, base_revision: int) -> Deck:
+        repos = await self._repositories.for_project(project_id)
+        deck = await self._current(repos, base_revision)
+        slide = self._slide(repos, deck, index)
+        await self._require_generated(repos)
+        await SlideOps(repos.plan, repos.deck).remove(slide.id)
+        return await repos.deck.get()
+
+    async def move_slide(self, project_id: str, index: int, to: int, base_revision: int) -> Deck:
+        repos = await self._repositories.for_project(project_id)
+        deck = await self._current(repos, base_revision)
+        slide = self._slide(repos, deck, index)
+        if to >= len(deck.slides):
+            raise SlideIndexNotFoundError(project_id, to)
+        await self._require_generated(repos)
+        rest = [s for s in deck.slides if s.id != slide.id]
+        after_id = rest[to - 1].id if to > 0 else None
+        await SlideOps(repos.plan, repos.deck).move(slide.id, after_id)
+        return await repos.deck.get()
+
+    async def ai_edit(self, project_id: str, index: int, outer_html: str, instruction: str) -> str:
+        """The new HTML of one element. The deck is not changed: the client saves the slide."""
+        repos = await self._repositories.for_project(project_id)
+        slide = self._slide(repos, await repos.deck.get(), index)
         await repos.usage.ensure_available()
         meter = UsageMeter()
+        # The page that the client edits shows data URIs. The model sees and returns ``assets/``.
+        uris = await SlideImages(repos.assets).uris(SlideHtml(text=slide.html).asset_names)
+        outer = SlideHtml(text=outer_html).without_page_number().with_asset_names(uris)
+
+        async def budget_check() -> None:
+            await repos.usage.ensure_available(meter.total)
+
         try:
-            await self._element_ai.edit(
-                repos.plan, repos.deck, repos.assets, slide.id, element_id, instruction, meter
+            edited = await self._element_ai.edit(
+                outer.text, instruction, slide.html, meter=meter, budget_check=budget_check
             )
-            return await self._finish_ai_edit(repos, index, element_id)
-        except BaseException:
-            await repos.deck.save(deck)
-            await self._prune_pictures(repos, deck)
-            raise
+            return SlideHtml(text=edited).with_images(uris).text
         finally:
             await repos.usage.record(meter.total)  # the tokens are used, also when the edit failed
 
-    async def _finish_ai_edit(
-        self,
-        repos: Repos,
-        index: int,
-        element_id: str,
-    ) -> EditResult:
+    @staticmethod
+    async def _place_first(ops: SlideOps, slide_id: str, after_id: str | None, deck: Deck) -> None:
+        """An insert without a previous slide goes last: move it to the start."""
+        if after_id is None and deck.slides:
+            await ops.move(slide_id, None)
+
+    async def _write_new(
+        self, repos: Repos, ops: SlideOps, after_id: str | None, instruction: str
+    ) -> OpsResult:
+        deck, plan = await repos.deck.get(), await repos.plan.get()
+        context = ProjectContext.create(repos, writer=self._writer, run_config=self._run_config)
+        try:
+            result = await ops.insert(
+                SlidePlaceholder.html(BLANK_TITLE),
+                after_id=after_id,
+                title=instruction[:TITLE_CHARS],
+                purpose=instruction,
+                kind=BLANK_KIND,
+            )
+            # The writer must see the slide at its place, so move it before it draws.
+            await self._place_first(ops, result.slide_id, after_id, deck)
+            await DeckGenerator.from_context(context).rewrite(
+                await repos.plan.get(), result.slide_id, instruction
+            )
+        except BaseException:
+            await repos.deck.save(deck)
+            await repos.plan.save(plan)
+            raise
+        finally:
+            await repos.usage.record(context.meter.total)
+        return result
+
+    def _checked(self, html: str, uris: Mapping[str, str]) -> SlideHtml:
+        return SlideHtml.parse(html).without_page_number().with_asset_names(uris)
+
+    async def _current(self, repos: Repos, base_revision: int) -> Deck:
         deck = await repos.deck.get()
-        await self._prune_pictures(repos, deck)
-        return await self._result(repos, deck.revision, deck.slides[index], element_id)
-
-    async def _prune_pictures(self, repos: Repos, deck: Deck) -> None:
-        plan = await repos.plan.get()
-        await VisualService(repos.assets).prune(deck.visual_ids | plan.image_ids)
-
-    async def _result(
-        self,
-        repos: Repos,
-        revision: int,
-        slide: Slide,
-        element_id: str | None = None,
-    ) -> EditResult:
-        return EditResult(
-            revision=revision,
-            element=self._element(slide, element_id),
-            issues=await DeckEditor(repos.plan, repos.deck).check_slide(slide),
-        )
-
-    async def _current(self, repos: Repos, base_revision: int | None) -> Deck:
-        deck = await repos.deck.get()
-        if base_revision is not None and base_revision != deck.revision:
+        if base_revision != deck.revision:
             raise StaleDeckRevisionError(base_revision, deck.revision)
         return deck
 
-    def _slide(self, repos: Repos, deck: Deck, index: int) -> Slide:
+    async def _require_generated(self, repos: Repos) -> None:
+        phase = (await repos.plan.get()).phase(await repos.project.phase())
+        if phase != "generated":
+            raise DeckNotReadyError(phase)
+
+    @staticmethod
+    def _slide(repos: Repos, deck: Deck, index: int) -> Slide:
         if not 0 <= index < len(deck.slides):
             raise SlideIndexNotFoundError(repos.project_id, index)
         return deck.slides[index]
-
-    async def _info(self, repos: Repos) -> DeckInfo:
-        deck = await repos.deck.get()
-        plan = await repos.plan.get()
-        digest = SlideDigest(deck)
-        slides = []
-        for index, slide in enumerate(deck.slides):
-            draft = plan.slide(slide.id)
-            title = draft.title if draft else None
-            slides.append(SlideInfo.of(index, slide, title, digest.of(slide)))
-        return DeckInfo(
-            revision=deck.revision,
-            theme=deck.theme,
-            width=deck.width,
-            height=deck.height,
-            slides=slides,
-        )
-
-    async def _slide_html(self, repos: Repos, index: int, known_revision: str | None) -> SlideHtml:
-        deck = await repos.deck.get()
-        revision = SlideDigest(deck).of(self._slide(repos, deck, index))
-        if revision == known_revision:
-            return SlideHtml(revision=revision, html=None)
-        images = await self._pictures(repos, deck.slides[index])
-        # A model can write a `src`, so the API never reads a file of the server for it.
-        renderer = HtmlRenderer(deck, EMBEDDED_PAGE, images=images, read_files=False)
-        html = await asyncio.to_thread(renderer.slide_document, index)
-        return SlideHtml(revision=revision, html=html)
-
-    async def _pictures(self, repos: Repos, slide: Slide) -> dict[str, str]:
-        pictures: dict[str, str] = {}
-        for element in slide.flat:
-            if not isinstance(element, Image):
-                continue
-            if not await repos.assets.exists(element.src):
-                continue
-            data = base64.b64encode(await repos.assets.read(element.src)).decode()
-            mime = "image/jpeg" if element.src.endswith(".jpg") else "image/png"
-            pictures[element.src] = f"data:{mime};base64,{data}"
-        return pictures
-
-    def _element(self, slide: Slide, element_id: str | None) -> ElementInfo | None:
-        if element_id is None:
-            return None
-        return next((e for e in SlideInfo.elements_of(slide) if e.id == element_id), None)
-
-    def _require(self, slide: Slide, index: int, element_id: str) -> Element:
-        element = slide.element(element_id)
-        if element is None:
-            raise ElementIdNotFoundError(index, element_id)
-        return element
-
-    def _patched(
-        self, slide: Slide, index: int, element_id: str, changes: dict[str, object]
-    ) -> Slide:
-        element = self._require(slide, index, element_id)
-        editable = set(type(element).model_fields) - READ_ONLY_FIELDS
-        unknown = sorted(set(changes) - editable)
-        if not changes or unknown:
-            reason = f"fields that cannot be edited: {unknown}" if unknown else "no change given"
-            raise InvalidElementChangeError(element_id, reason)
-        self._check_source(element_id, changes, element.src if isinstance(element, Image) else None)
-        if isinstance(element, Image) and changes.get("src", element.src) != element.src:
-            changes = {**changes, "source": None}  # the picture is not the one that was drawn
-        try:
-            return slide.patched(element_id, self._relaid(element, changes))
-        except ValidationError as error:
-            raise InvalidElementChangeError(element_id, self._reason(error)) from error
-
-    def _relaid(self, element: Element, changes: dict[str, object]) -> dict[str, object]:
-        if not isinstance(element, Table) or "rows" not in changes:
-            return changes
-        try:
-            rows = ROWS.validate_python(changes["rows"])
-        except ValidationError:
-            return changes  # the validation of the whole element reports it
-        candidate = element.model_copy(update={**changes, "rows": rows})
-        # What the client sent wins over what the layout computed.
-        return {**self._tables.layout_changes(element, candidate), **changes}
-
-    def _built(self, kind: NewKind, element_id: str, props: dict[str, object]) -> Element:
-        model = NEW_TYPES[kind]
-        unknown = sorted(set(props) - (set(model.model_fields) - READ_ONLY_FIELDS))
-        if unknown:
-            raise InvalidElementChangeError(element_id, f"fields that do not exist: {unknown}")
-        self._check_source(element_id, props, None)
-        try:
-            return model.model_validate({**NEW_DEFAULTS[kind], **props, "id": element_id})
-        except ValidationError as error:
-            raise InvalidElementChangeError(element_id, self._reason(error)) from error
-
-    @staticmethod
-    def _check_source(element_id: str, changes: dict[str, object], current: str | None) -> None:
-        """Refuse an image source that the renderer would read from the server disk."""
-        source = changes.get("src")
-        if source is None or source == current:
-            return
-        if not (isinstance(source, str) and source.startswith(SAFE_IMAGE_PREFIXES)):
-            reason = "an image source must be an http(s) URL or a data:image URI"
-            raise InvalidElementChangeError(element_id, reason)
-
-    @staticmethod
-    def _reason(error: ValidationError) -> str:
-        return "; ".join(
-            f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}"
-            for item in error.errors()
-        )

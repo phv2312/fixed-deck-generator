@@ -23,7 +23,7 @@ RunnerDep = Annotated[ProjectRunner, Depends(get_runner)]
 
 async def get_chat_turn_service(container: ContainerDep, runner: RunnerDep) -> ChatTurnService:
     return ChatTurnService(
-        container.repositories, runner, container.slide_catalog, container.run_config
+        container.repositories, runner, container.slide_writer, container.run_config
     )
 
 

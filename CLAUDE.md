@@ -23,9 +23,9 @@ Read these documents to learn how the system works. Do this before you change mo
 
 | Document | Read it when |
 |---|---|
-| [docs/architecture/](./docs/architecture/README.md) | You need to know how the system is built: the deck engine, the agent layer, deck generation, and the visual agent. |
-| [docs/builder-authoring.md](./docs/builder-authoring.md) | You add or change a slide kind. |
-| [docs/slide-catalog/](./docs/slide-catalog/README.md) | You need the list of slide kinds, their parameters, and their previews. Do not edit it by hand. |
+| [docs/architecture/](./docs/architecture/README.md) | You need to know how the system is built: the slide HTML contract, the agent layer, deck generation, and the HTTP API. |
+| [docs/architecture/slide-html.md](./docs/architecture/slide-html.md) | You change the slide HTML contract, a validator rule, or the writer prompt. |
+| [docs/scenarios/](./docs/scenarios/README.md) | You need the steps to use the app, or a light smoke test. |
 
 Update the matching document when you change one of these areas.
 

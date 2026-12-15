@@ -1,0 +1,24 @@
+{
+  "number": 10,
+  "purpose": "Đưa ra các đánh đổi để người học biết khi nào giữ hoặc mở rộng thiết kế",
+  "title": "Cân số token theo tải và chi phí vận hành",
+  "summary": "Virtual nodes có thể làm đều số key mỗi máy giữ, nhưng không chia được lưu lượng của một hot key.",
+  "rows": [
+    [
+      "Ít token mỗi máy",
+      "Nhiều token mỗi máy"
+    ],
+    [
+      "Metadata nhỏ hơn; mỗi máy giữ ít khoảng băm hơn.",
+      "Nhiều metadata hơn; mỗi thay đổi có thể đụng tới nhiều khoảng nhỏ."
+    ],
+    [
+      "Các khoảng lớn lệch nhau dễ làm số key theo máy chênh lệch.",
+      "Các khoảng rải rác giúp phân bố key thường đều hơn, không bảo đảm cân bằng tuyệt đối."
+    ],
+    [
+      "Khó tinh chỉnh phân bổ cho cụm có máy khác cấu hình.",
+      "Có thể cấp nhiều token hơn cho máy mạnh, rồi kiểm chứng bằng tải thực tế."
+    ]
+  ]
+}

@@ -10,10 +10,10 @@ export const INTERVIEW_TEXTS = {
     typeAnswer: "Nhập câu trả lời để tiếp tục.",
     waiting: "Trợ lý đang làm việc. Bạn trả lời được khi nó xong.",
   },
-  working: { title: "Trợ lý đang làm việc", hint: "Câu hỏi tiếp theo hoặc kế hoạch sẽ hiện ở đây khi sẵn sàng." },
+  working: { title: "Trợ lý đang làm việc" },
   start: {
-    title: "Kể cho trợ lý nghe về bộ slide của bạn",
-    hint: "Mô tả chủ đề và người xem trong khung chat. Trợ lý sẽ hỏi thêm những gì còn thiếu.",
+    title: "Slide đầu tiên bắt đầu từ lời kể của bạn",
+    hint: "Bộ slide sẽ hiện ở đây. Hãy mô tả chủ đề và người xem trong khung chat, trợ lý sẽ hỏi thêm phần còn thiếu.",
   },
   plan: {
     heading: "Xem lại kế hoạch",

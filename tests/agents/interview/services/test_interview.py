@@ -5,7 +5,6 @@ from decks.agents.exceptions import (
     MetaLengthMismatchError,
     PlanIncompleteError,
     PlanMetaMissingError,
-    UnsupportedKindError,
 )
 from decks.agents.interview.services.interview import InterviewService
 from decks.models.exceptions import InvalidSlideCountError, InvalidThemeError
@@ -29,7 +28,7 @@ async def test_phase_moves_from_draft_to_review(ctx: ProjectContext) -> None:
     await InterviewService.from_context(ctx).set_metas(REQUIRED, VALUES)
     assert await phase_of(ctx.repos) == "interviewing"
     await InterviewService.from_context(ctx).add_slide(
-        after_id=None, purpose="open", title="Hi", kind="title", content=ContentBlock()
+        after_id=None, purpose="open", title="Hi", kind="cover", content=ContentBlock()
     )
     assert await phase_of(ctx.repos) == "review"
     assert (await InterviewService.from_context(ctx).read()).revision == 2
@@ -95,19 +94,24 @@ async def test_slide_crud(ctx: ProjectContext) -> None:
         after_id=first.id, purpose="b", title="B", kind=None, content=ContentBlock()
     )
     assert [s.id for s in (await svc.read()).slides] == [first.id, second.id, third.id]
-    changed, _ = await svc.update_slide(second.id, PlannedSlidePatch(title="B2", kind="statement"))
-    assert (changed.title, changed.kind) == ("B2", "statement")
+    changed, _ = await svc.update_slide(second.id, PlannedSlidePatch(title="B2", kind="closing"))
+    assert (changed.title, changed.kind) == ("B2", "closing")
     plan = await svc.remove_slide(first.id)
     assert [s.id for s in plan.slides] == [second.id, third.id]
 
 
-async def test_unknown_slide_and_kind(ctx: ProjectContext) -> None:
+async def test_unknown_slide(ctx: ProjectContext) -> None:
     with pytest.raises(SlideNotFoundError):
         await InterviewService.from_context(ctx).remove_slide("p9")
-    with pytest.raises(UnsupportedKindError):
-        await InterviewService.from_context(ctx).add_slide(
-            after_id=None, purpose="x", title="x", kind="nope", content=ContentBlock()
-        )
+
+
+async def test_a_kind_is_a_free_hint(ctx: ProjectContext) -> None:
+    svc = InterviewService.from_context(ctx)
+    await svc.set_metas(REQUIRED, VALUES)
+    draft, _ = await svc.add_slide(
+        after_id=None, purpose="x", title="x", kind="a ring of nodes", content=ContentBlock()
+    )
+    assert draft.kind == "a ring of nodes"
 
 
 def _slide(title: str, kind: str) -> PlannedSlideInput:
@@ -129,15 +133,15 @@ async def test_set_metas_rejects_unequal_lists(ctx: ProjectContext) -> None:
 
 async def test_slides_need_the_required_meta(ctx: ProjectContext) -> None:
     with pytest.raises(PlanMetaMissingError):
-        await InterviewService.from_context(ctx).add_slides([_slide("A", "title")], after_id=None)
+        await InterviewService.from_context(ctx).add_slides([_slide("A", "cover")], after_id=None)
 
 
 async def test_add_slides_inserts_in_order_in_one_commit(ctx: ProjectContext) -> None:
     svc = InterviewService.from_context(ctx)
     await svc.set_metas(REQUIRED, VALUES)
-    plan = await svc.add_slides([_slide("A", "title"), _slide("C", "content")], after_id=None)
+    plan = await svc.add_slides([_slide("A", "cover"), _slide("C", "cards")], after_id=None)
     revision = plan.revision
-    plan = await svc.add_slides([_slide("B", "content")], after_id="p1")
+    plan = await svc.add_slides([_slide("B", "cards")], after_id="p1")
     assert [s.title for s in plan.slides] == ["A", "B", "C"]
     assert [s.id for s in plan.slides] == ["p1", "p3", "p2"]
     assert plan.revision == revision + 1
@@ -146,7 +150,7 @@ async def test_add_slides_inserts_in_order_in_one_commit(ctx: ProjectContext) ->
 async def test_move_slide(ctx: ProjectContext) -> None:
     svc = InterviewService.from_context(ctx)
     await svc.set_metas(REQUIRED, VALUES)
-    await svc.add_slides([_slide(t, "content") for t in "ABC"], after_id=None)
+    await svc.add_slides([_slide(t, "cards") for t in "ABC"], after_id=None)
     plan = await svc.move_slide("p1", "p3")
     assert [s.title for s in plan.slides] == ["B", "C", "A"]
     plan = await svc.move_slide("p1", None)

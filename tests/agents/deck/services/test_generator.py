@@ -1,256 +1,214 @@
-import json
+import asyncio
+from unittest.mock import AsyncMock
 
 import pytest
-from agents import RunConfig, Runner
-from agents.testing import ScriptedModel, assistant_message, function_call
-from agents.usage import Usage
 
-from decks.agents.deck.factories import build_deck_agent
+from decks.agents.context import ProjectContext
+from decks.agents.deck.models import SlideBrief, WrittenSlide
 from decks.agents.deck.services.generator import DeckGenerator
-from decks.agents.exceptions import (
-    PlanNotApprovedError,
-)
+from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.exceptions import PlanNotApprovedError, SlideNotWrittenError
+from decks.agents.usage import UsageMeter
 from decks.models.plan import Plan
 from decks.repos import Repos
-from decks.repos.exceptions import TokenBudgetExceededError
-from tests.agents.conftest import make_context
+from decks.repos.exceptions import SlideNotFoundError, TokenBudgetExceededError
+from decks.slides.models import Issue, SlideHtml
+from tests.agents.conftest import make_context, make_writer
+from tests.agents.deck.conftest import SECTION
+from tests.conftest import phase_of
 
 
-def _content(title: str, body: str = "Revenue grew 42%") -> list:
-    spec = {"type": "content", "title": title, "body": [body]}
-    return [assistant_message(json.dumps(spec))]
+def written(text: str = SECTION, issues: list[Issue] | None = None) -> WrittenSlide:
+    return WrittenSlide(html=SlideHtml(text=text), issues=issues or [])
 
 
-async def test_generate_builds_all_slides(repos: Repos, approved_plan: Plan) -> None:
-    await repos.plan.save(approved_plan)
-    model = ScriptedModel([_content("One"), _content("Two")])
-    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
-        await repos.plan.get()
-    )
+def generator(repos: Repos, writer: SlideWriter) -> tuple[DeckGenerator, ProjectContext]:
+    ctx = make_context(repos, writer=writer)
+    return DeckGenerator.from_context(ctx), ctx
+
+
+async def test_every_plan_slide_becomes_a_slide_and_the_phase_follows(
+    repos: Repos, plan: Plan
+) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(side_effect=[written(f"{SECTION}1"), written(f"{SECTION}2")])
+    gen, ctx = generator(repos, writer)
+
+    report = await gen.generate(plan)
+
     deck = await repos.deck.get()
-    assert deck is not None
+    assert [(s.id, s.html) for s in deck.slides] == [("p1", f"{SECTION}1"), ("p2", f"{SECTION}2")]
+    assert (deck.theme, deck.revision) == ("green", 1)
     assert (report.built, report.failed, report.revision) == (2, [], 1)
-    assert [s.id for s in deck.slides] == ["p1", "p2"]
-    assert deck.slides[0].elements[0].id == "s1e1"
-    assert deck.slides[1].elements[0].id == "s2e1"
-    assert await repos.project.phase() == "generated"
-    model.assert_complete()
+    assert await phase_of(repos) == "generated"
+    await ctx.sink.close()
+    types = [e.type async for e in ctx.sink.events()]
+    assert types == ["deck_progress", "deck_progress", "deck_ready", "done"]
 
 
-async def test_second_run_rebuilds_every_slide(repos: Repos, approved_plan: Plan) -> None:
-    await repos.plan.save(approved_plan)
-    await DeckGenerator.from_context(
-        make_context(repos, ScriptedModel([_content("One"), _content("Two")]))
-    ).generate(await repos.plan.get())
-    model = ScriptedModel([_content("One v2"), _content("Two v2")])
-    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
-        await repos.plan.get()
-    )
-    assert (report.built, report.revision) == (2, 2)
-    model.assert_complete()
-
-
-async def test_bad_fill_falls_back_to_content(repos: Repos, approved_plan: Plan) -> None:
-    await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
-    bad = [assistant_message('{"type": "content"}')]
-    report = await DeckGenerator.from_context(
-        make_context(repos, ScriptedModel([bad, bad]))
-    ).generate(await repos.plan.get())
-    assert report.built == 1
-    assert any("fell back" in w for w in report.warnings)
-
-
-@pytest.mark.parametrize("approved", [False])
-async def test_precondition_not_approved(
-    repos: Repos, approved_plan: Plan, *, approved: bool
+async def test_the_writer_gets_the_brief_the_meter_and_the_budget_check(
+    repos: Repos, plan: Plan
 ) -> None:
-    await repos.plan.save(approved_plan.model_copy(update={"approved": approved}))
-    model = ScriptedModel([])
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, ctx = generator(repos, writer)
+
+    await gen.generate(plan)
+
+    brief = writer.write.await_args_list[0].args[0]
+    assert isinstance(brief, SlideBrief)
+    assert brief.slide_id == "p1"
+    kwargs = writer.write.await_args_list[0].kwargs
+    assert kwargs["meter"] is ctx.meter
+    assert kwargs["budget_check"] == ctx.ensure_budget
+
+
+async def test_a_slide_that_cannot_be_written_gets_a_plain_stand_in(
+    repos: Repos, plan: Plan
+) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(side_effect=[SlideNotWrittenError("p1", "no reply"), written()])
+    gen, _ = generator(repos, writer)
+
+    report = await gen.generate(plan)
+
+    deck = await repos.deck.get()
+    assert 'class="t">Slide 1<' in deck.slides[0].html
+    assert (report.built, report.failed) == (1, ["p1"])
+    assert "stands in" in report.warnings[0]
+
+
+async def test_remaining_errors_are_in_the_report(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    issue = Issue(code="visual", message="arrow missing")
+    writer.write = AsyncMock(return_value=written(issues=[issue]))
+    gen, _ = generator(repos, writer)
+
+    report = await gen.generate(plan)
+
+    assert {(i.slide_id, i.code) for i in report.issues} == {("p1", "visual"), ("p2", "visual")}
+    assert len(report.warnings) == 2
+
+
+async def test_an_unapproved_plan_is_refused(repos: Repos, plan: Plan) -> None:
+    gen, _ = generator(repos, make_writer())
+
     with pytest.raises(PlanNotApprovedError):
-        await DeckGenerator.from_context(make_context(repos, model)).generate(
-            await repos.plan.get()
-        )
-    assert model.calls == ()
+        await gen.generate(plan.model_copy(update={"approved": False}))
 
 
-async def test_fix_slide_rebuilds_one_slide(repos: Repos, approved_plan: Plan) -> None:
-    await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
-    model = ScriptedModel([_content("One"), _content("Fixed")])
-    generator = DeckGenerator.from_context(make_context(repos, model))
-    plan = await repos.plan.get()
-    await generator.generate(plan)
-    issues = await generator.fix_slide(plan, "p1", "shorter")
-    deck = await repos.deck.get()
-    assert (issues, deck.revision) == ([], 2)
-    model.assert_complete()
+async def test_a_failure_restores_the_phase(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(side_effect=TokenBudgetExceededError("demo", 10, 10))
+    gen, _ = generator(repos, writer)
 
-
-async def test_fix_slide_tool_uses_the_repair_budget(repos: Repos, approved_plan: Plan) -> None:
-    await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
-    filler = ScriptedModel([_content("One")] + [_content("Fixed")] * 3)
-    ctx = make_context(repos, filler)
-    await DeckGenerator.from_context(ctx).generate(await repos.plan.get())
-    fix = {"slide_id": "p1", "instructions": "shorter"}
-    agent_model = ScriptedModel(
-        [
-            *([function_call("fix_slide", fix, call_id=f"c{i}")] for i in range(4)),
-            [assistant_message("Done.")],
-        ]
-    )
-
-    await Runner.run(
-        build_deck_agent(),
-        "fix the slide",
-        context=ctx,
-        run_config=RunConfig(model=agent_model, tracing_disabled=True),
-    )
-
-    outputs = [
-        item["output"]
-        for item in agent_model.calls[-1].input
-        if item.get("type") == "function_call_output"
-    ]
-    assert ctx.repairs_remaining == 0
-    assert "no repair attempts remain" in outputs[-1]
-
-
-async def test_missing_asset_falls_back_to_text_slide(repos: Repos, approved_plan: Plan) -> None:
-    slide = approved_plan.slides[0].model_copy(
-        update={
-            "kind": "figure",
-            "content": approved_plan.slides[0].content.model_copy(
-                update={"image": "assets/v1.png"}
-            ),
-        }
-    )
-    await repos.plan.save(approved_plan.model_copy(update={"slides": [slide]}))
-    model = ScriptedModel([])
-    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
-        await repos.plan.get()
-    )
-    assert report.built == 1
-    assert any("assets/v1.png is missing" in w for w in report.warnings)
-    deck = await repos.deck.get()
-    assert deck is not None
-    assert deck.slides[0].kind == "content"
-    assert model.calls == ()
-
-
-async def test_asset_path_is_resolved_before_fill(repos: Repos, approved_plan: Plan) -> None:
-    from decks.visuals.models import VisualManifest
-
-    await repos.assets.save(
-        VisualManifest(id="v1", kind="diagram", alt="a", theme="green"), "<svg/>", b"png"
-    )
-    slide = approved_plan.slides[0].model_copy(
-        update={
-            "kind": "figure",
-            "content": approved_plan.slides[0].content.model_copy(
-                update={"image": "assets/v1.png"}
-            ),
-        }
-    )
-    await repos.plan.save(approved_plan.model_copy(update={"slides": [slide], "theme": "green"}))
-    spec = {"type": "figure", "title": "T", "image": "assets/v1.png", "caption": "c"}
-    model = ScriptedModel([[assistant_message(json.dumps(spec))]])
-    await DeckGenerator.from_context(make_context(repos, model)).generate(await repos.plan.get())
-    prompt = json.dumps([str(call) for call in model.calls])
-    assert "assets/v1.png" in prompt
-    model.assert_complete()
-
-
-async def test_image_kind_without_image_falls_back(repos: Repos, approved_plan: Plan) -> None:
-    slide = approved_plan.slides[0].model_copy(update={"kind": "figure"})
-    await repos.plan.save(approved_plan.model_copy(update={"slides": [slide]}))
-    model = ScriptedModel([])
-    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
-        await repos.plan.get()
-    )
-    deck = await repos.deck.get()
-    assert deck is not None
-    assert deck.slides[0].kind == "content"
-    assert any("needs an image" in w for w in report.warnings)
-    assert model.calls == ()
-
-
-async def test_fallback_keeps_the_picture_and_says_what_it_dropped(
-    repos: Repos, approved_plan: Plan
-) -> None:
-    from decks.models.elements import Image, Text
-    from decks.visuals.models import VisualManifest
-
-    await repos.assets.save(
-        VisualManifest(id="v1", kind="diagram", alt="a", theme="green"), "<svg/>", b"png"
-    )
-    content = approved_plan.slides[0].content.model_copy(
-        update={
-            "summary": "Attention(Q, K, V)",
-            "points": ["first point"],
-            "rows": [["Queries", "from the decoder"]],
-            "image": "assets/v1.png",
-        }
-    )
-    slide = approved_plan.slides[0].model_copy(update={"kind": "figure", "content": content})
-    await repos.plan.save(approved_plan.model_copy(update={"slides": [slide], "theme": "green"}))
-    bad = [assistant_message('{"type": "figure"}')]
-    report = await DeckGenerator.from_context(
-        make_context(repos, ScriptedModel([bad, bad]))
-    ).generate(await repos.plan.get())
-    deck = await repos.deck.get()
-    assert deck is not None
-    built = deck.slides[0]
-    assert built.kind == "figure"
-    assert any(isinstance(e, Image) for e in built.elements)
-    texts = " ".join(e.text for e in built.elements if isinstance(e, Text))
-    assert "Attention(Q, K, V)" in texts
-    expected = "fell back to a plain figure slide (figure: ModelBehaviorError"
-    assert any(expected in w for w in report.warnings)
-    assert any("2 text lines are not on the slide" in w for w in report.warnings)
-
-
-async def test_overflow_is_shrunk_instead_of_retried(repos: Repos, approved_plan: Plan) -> None:
-    title = "A very long headline that goes on and on and on and on and on and on and on and on"
-    await repos.plan.save(approved_plan.model_copy(update={"slides": approved_plan.slides[:1]}))
-    model = ScriptedModel([_content(title)])
-    report = await DeckGenerator.from_context(make_context(repos, model)).generate(
-        await repos.plan.get()
-    )
-    assert report.warnings == []
-    assert len(model.calls) == 1
-
-
-async def test_generate_adds_the_tokens_of_each_slide_to_the_meter(
-    repos: Repos, approved_plan: Plan
-) -> None:
-    await repos.plan.save(approved_plan)
-    model = ScriptedModel(
-        [_content("One"), _content("Two")],
-        default_usage=Usage(requests=1, input_tokens=100, output_tokens=20, total_tokens=120),
-    )
-    context = make_context(repos, model)
-    await DeckGenerator.from_context(context).generate(await repos.plan.get())
-    assert context.meter.total.requests == 2
-    assert context.meter.total.total == 240
-
-
-async def test_the_context_stops_work_when_pending_tokens_use_the_budget(repos: Repos) -> None:
-    await repos.usage.set_budget(100)
-    context = make_context(repos)
-    await context.ensure_budget()
-    context.meter.add(Usage(requests=1, input_tokens=100))
     with pytest.raises(TokenBudgetExceededError):
-        await context.ensure_budget()
+        await gen.generate(plan)
 
-
-async def test_a_build_stops_before_a_slide_when_the_budget_is_used_up(
-    repos: Repos, approved_plan: Plan
-) -> None:
-    await repos.plan.save(approved_plan)
-    await repos.usage.set_budget(100)
-    model = ScriptedModel([_content("One"), _content("Two")])
-    context = make_context(repos, model)
-    context.meter.add(Usage(requests=1, input_tokens=100))
-    with pytest.raises(TokenBudgetExceededError):
-        await DeckGenerator.from_context(context).generate(await repos.plan.get())
-    assert await repos.deck.find() is None
     assert await repos.project.phase() == "draft"
+    assert await repos.deck.find() is None
+
+
+async def test_a_failure_stops_the_other_slides(repos: Repos, plan: Plan) -> None:
+    started, cancelled = asyncio.Event(), asyncio.Event()
+
+    async def write(brief: SlideBrief, **_: object) -> WrittenSlide:
+        if brief.number == 1:
+            await started.wait()
+            raise TokenBudgetExceededError("demo", 10, 10)
+        started.set()
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return written()
+
+    writer = make_writer()
+    writer.write = AsyncMock(side_effect=write)
+    gen, _ = generator(repos, writer)
+
+    with pytest.raises(TokenBudgetExceededError):
+        await gen.generate(plan)
+
+    assert cancelled.is_set()
+
+
+async def test_generating_again_keeps_counting_the_revision(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, _ = generator(repos, writer)
+
+    await gen.generate(plan)
+    report = await gen.generate(plan)
+
+    assert report.revision == 2
+
+
+async def test_rewrite_changes_one_slide_and_sends_the_old_html(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written(f"{SECTION}old"))
+    gen, _ = generator(repos, writer)
+    await gen.generate(plan)
+    writer.write = AsyncMock(return_value=written(f"{SECTION}new"))
+
+    report = await gen.rewrite(plan, "p2", "make it red")
+
+    deck = await repos.deck.get()
+    assert [s.html for s in deck.slides] == [f"{SECTION}old", f"{SECTION}new"]
+    assert (deck.revision, report.ok) == (2, True)
+    brief = writer.write.await_args.args[0]
+    assert (brief.instruction, brief.current_html) == ("make it red", f"{SECTION}old")
+
+
+async def test_rewrite_of_an_unknown_slide(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, _ = generator(repos, writer)
+    await gen.generate(plan)
+
+    with pytest.raises(SlideNotFoundError):
+        await gen.rewrite(plan, "p9", "x")
+
+
+async def test_the_gate_of_the_writer_limits_the_slides_made_at_once() -> None:
+    from agents.testing import ScriptedModel, assistant_message
+
+    from tests.agents.deck.conftest import autospec_checker
+    from tests.agents.deck.conftest import make_writer as real_writer
+
+    checker = autospec_checker()
+    running, peak = 0, 0
+
+    async def check(*_: object) -> list[Issue]:
+        nonlocal running, peak
+        running += 1
+        peak = max(peak, running)
+        await asyncio.sleep(0.01)
+        running -= 1
+        return []
+
+    checker.check = AsyncMock(side_effect=check)
+    model = ScriptedModel([[assistant_message(SECTION)] for _ in range(4)])
+    writer = real_writer(model, checker, concurrency=2)
+    briefs = [
+        SlideBrief(
+            slide_id=f"p{i}",
+            number=i,
+            total=4,
+            audience="a",
+            theme="green",
+            outline=[],
+            request="{}",
+            picture=None,
+            picture_alt="",
+            pictures=[],
+            is_first=False,
+            is_last=False,
+        )
+        for i in range(4)
+    ]
+
+    await asyncio.gather(*(writer.write(b, meter=UsageMeter()) for b in briefs))
+
+    assert peak == 2

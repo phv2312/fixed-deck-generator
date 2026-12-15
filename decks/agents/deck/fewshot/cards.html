@@ -1,0 +1,22 @@
+<section class="slide">
+<div class="t">Đổi tuyến không đồng nghĩa với di chuyển dữ liệu</div>
+<div class="abs card" style="left:64px;top:128px;width:540px;height:150px;padding:34px 30px">
+  <div class="h">Vòng băm quyết định</div>
+  <div style="font-size:26px;font-weight:700;color:var(--primary);margin-top:6px">Request đi tới node nào</div>
+</div>
+<svg class="abs" style="left:604px;top:128px" width="72" height="150" viewBox="0 0 72 150" fill="none"><path d="M10 75H62" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="3 6" stroke-linecap="round"/><path d="M52 67L62 75L52 83" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="abs" style="left:676px;top:128px;width:540px;height:150px;padding:34px 30px;border:2px dashed var(--muted);border-radius:8px">
+  <div class="h">Hệ thống lưu trữ quyết định</div>
+  <div style="font-size:26px;font-weight:700;color:var(--primary);margin-top:6px">Dữ liệu có thật sự ở đó không</div>
+</div>
+<div class="abs" style="left:64px;top:330px;width:368px;height:230px;border-top:4px solid var(--primary);padding-top:16px">
+<div style="font-size:24px;font-weight:700;color:var(--primary);margin-bottom:12px">Cache phân tán</div>
+<div style="font-size:18px;line-height:1.5">Key đổi chủ có thể bị cache miss; nạp lại từ nguồn và giới hạn tốc độ nạp để tránh dồn tải.</div></div>
+<div class="abs" style="left:456px;top:330px;width:368px;height:230px;border-top:4px solid var(--primary);padding-top:16px">
+<div style="font-size:24px;font-weight:700;color:var(--primary);margin-bottom:12px">Kho dữ liệu phân mảnh</div>
+<div style="font-size:18px;line-height:1.5">Khi chuyển shard có kế hoạch, sao chép khoảng bị ảnh hưởng, đồng bộ ghi mới rồi mới cắt tuyến.</div></div>
+<div class="abs" style="left:848px;top:330px;width:368px;height:230px;border-top:4px solid var(--accent);padding-top:16px">
+<div style="font-size:24px;font-weight:700;color:var(--primary);margin-bottom:12px">Máy hỏng đột ngột</div>
+<div style="font-size:18px;line-height:1.5">Định tuyến sang node kế tiếp không làm dữ liệu xuất hiện ở đó; cần bản sao để tiếp tục phục vụ.</div></div>
+<div class="take soft">Vòng băm chỉ xác định đích; cách lấy lại dữ liệu phụ thuộc vào hệ thống lưu trữ.</div>
+</section>

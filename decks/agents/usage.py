@@ -1,7 +1,12 @@
+from collections.abc import Awaitable, Callable
+
 from agents.exceptions import AgentsException
 from agents.usage import Usage
 
 from decks.models.usage import TokenUsage
+
+# Called before each model call of a long operation. It raises when the token budget is used up.
+type BudgetCheck = Callable[[], Awaitable[None]]
 
 
 def usage_of(usage: Usage) -> TokenUsage:

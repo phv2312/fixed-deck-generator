@@ -1,9 +1,15 @@
 from pydantic import BaseModel, Field
 
-from decks.agents.models import VarietyViolation
 from decks.models.build import Phase
 from decks.models.plan import Plan
 from decks.repos.exceptions import SlideNotFoundError
+
+
+class CheckIssue(BaseModel):
+    """One plan problem found by final_check, with the slide to change and how to fix it."""
+
+    slide_id: str
+    fix: str
 
 
 class MetaView(BaseModel):
@@ -21,7 +27,7 @@ class SlideView(BaseModel):
 
     id: str
     summary: str
-    variety: list[str]
+    issues: list[str]
     phase: Phase
     next_action: str
 
@@ -30,7 +36,7 @@ class OrderView(BaseModel):
     """What a tool that changes the slide order returns: the ids in order."""
 
     order: list[str]
-    variety: list[str]
+    issues: list[str]
     phase: Phase
     next_action: str
 
@@ -44,18 +50,16 @@ class PlanView(BaseModel):
     meta: list[str]
     slides: dict[str, str]  # slide id -> summary
     missing: list[str]
-    variety: list[str]
+    issues: list[str]
     approved: bool
     next_action: str
-    variety_by_slide: dict[str, list[str]] = Field(default_factory=dict, exclude=True)
+    issues_by_slide: dict[str, list[str]] = Field(default_factory=dict, exclude=True)
 
     @classmethod
-    def of(
-        cls, plan: Plan, phase: Phase, variety: list[VarietyViolation], next_action: str
-    ) -> "PlanView":
+    def of(cls, plan: Plan, phase: Phase, issues: list[CheckIssue], next_action: str) -> "PlanView":
         by_slide: dict[str, list[str]] = {}
-        for violation in variety:
-            by_slide.setdefault(violation.slide_id, []).append(violation.line)
+        for issue in issues:
+            by_slide.setdefault(issue.slide_id, []).append(issue.fix)
         return cls(
             revision=plan.revision,
             phase=phase,
@@ -63,10 +67,10 @@ class PlanView(BaseModel):
             meta=[f"{k}={v}" for k, v in plan.meta.items()],
             slides={s.id: s.summary for s in plan.slides},
             missing=plan.missing,
-            variety=[v.line for v in variety],
+            issues=[f"slide {i.slide_id}: {i.fix}" for i in issues],
             approved=plan.approved,
             next_action=next_action,
-            variety_by_slide=by_slide,
+            issues_by_slide=by_slide,
         )
 
     @property
@@ -86,7 +90,7 @@ class PlanView(BaseModel):
         return SlideView(
             id=slide_id,
             summary=summary,
-            variety=self.variety_by_slide.get(slide_id, []),
+            issues=self.issues_by_slide.get(slide_id, []),
             phase=self.phase,
             next_action=self.next_action,
         )
@@ -95,17 +99,10 @@ class PlanView(BaseModel):
     def order_view(self) -> OrderView:
         return OrderView(
             order=list(self.slides),
-            variety=self.variety,
+            issues=self.issues,
             phase=self.phase,
             next_action=self.next_action,
         )
-
-
-class CheckIssue(BaseModel):
-    """One plan problem found by final_check, with the slide to change and how to fix it."""
-
-    slide_id: str
-    fix: str
 
 
 class PlanCheck(BaseModel):

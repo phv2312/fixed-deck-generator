@@ -7,19 +7,14 @@ from decks.api.deck.deps import DeckServiceDep
 from decks.api.deck.openapi.descriptions import DeckDocs
 from decks.api.deck.openapi.responses import DeckResponses
 from decks.api.deck.payloads import (
+    BaseRevision,
     DeckResponse,
-    EditResponse,
     ElementAiEdit,
-    ElementCreate,
-    ElementDuplicate,
-    ElementId,
-    ElementOrder,
-    ElementUpdate,
-    SlideCreate,
-    SlideCreatedResponse,
-    SlideId,
+    ElementAiEditResponse,
+    SlideAdd,
     SlideIndex,
-    SlidesResponse,
+    SlideMove,
+    SlideSave,
 )
 from decks.api.deps import ProjectLock
 from decks.api.etags import CACHE_CONTROL, ETags
@@ -27,10 +22,9 @@ from decks.api.projects.payloads import ProjectId
 
 router = APIRouter()
 
-
 DECK = "/{project_id}/deck"
-ELEMENTS = DECK + "/slides/{index}/elements"
-ElementPath = ELEMENTS + "/{element_id}"
+SLIDES = DECK + "/slides"
+SLIDE = SLIDES + "/{index}"
 
 
 @router.get(
@@ -41,11 +35,11 @@ ElementPath = ELEMENTS + "/{element_id}"
     responses=DeckResponses.READ,
 )
 async def read_deck(project_id: ProjectId, decks: DeckServiceDep) -> DeckResponse:
-    return DeckResponse.from_info(await decks.get(project_id))
+    return DeckResponse.from_deck(await decks.get(project_id))
 
 
 @router.get(
-    DECK + "/slides/{index}/html",
+    SLIDE + "/html",
     summary=DeckDocs.SLIDE_HTML.summary,
     description=DeckDocs.SLIDE_HTML.description,
     response_class=HTMLResponse,
@@ -57,163 +51,85 @@ async def read_slide_html(
     decks: DeckServiceDep,
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:
-    page = await decks.slide_html(project_id, index, ETags.revision_of(if_none_match))
-    headers = {"ETag": ETags.header_of(page.revision), "Cache-Control": CACHE_CONTROL}
+    page = await decks.slide_page(project_id, index, ETags.revision_of(if_none_match))
+    headers = {"ETag": ETags.header_of(page.etag), "Cache-Control": CACHE_CONTROL}
     if page.html is None:
         return Response(status_code=304, headers=headers)
     return HTMLResponse(page.html, headers=headers)
 
 
-@router.post(
-    DECK + "/slides",
-    status_code=201,
-    summary=DeckDocs.ADD_SLIDE.summary,
-    description=DeckDocs.ADD_SLIDE.description,
-    response_model=SlideCreatedResponse,
-    responses=DeckResponses.ADD_SLIDE,
+@router.put(
+    SLIDE,
+    summary=DeckDocs.SAVE.summary,
+    description=DeckDocs.SAVE.description,
+    response_model=DeckResponse,
+    responses=DeckResponses.SAVE,
     dependencies=[ProjectLock],
 )
-async def add_slide(
-    project_id: ProjectId, body: SlideCreate, decks: DeckServiceDep
-) -> SlideCreatedResponse:
-    result = await decks.add_slide(project_id, body.to_new_slide(), body.base_revision)
-    return SlideCreatedResponse.from_result(result)
+async def save_slide(
+    project_id: ProjectId, index: SlideIndex, body: SlideSave, decks: DeckServiceDep
+) -> DeckResponse:
+    deck = await decks.save_slide(project_id, index, body.html, body.base_revision)
+    return DeckResponse.from_deck(deck)
+
+
+@router.post(
+    SLIDES,
+    summary=DeckDocs.ADD.summary,
+    description=DeckDocs.ADD.description,
+    response_model=DeckResponse,
+    responses=DeckResponses.ADD,
+    dependencies=[ProjectLock],
+)
+async def add_slide(project_id: ProjectId, body: SlideAdd, decks: DeckServiceDep) -> DeckResponse:
+    deck = await decks.add_slide(
+        project_id, body.mode, body.index, body.instruction, body.base_revision
+    )
+    return DeckResponse.from_deck(deck)
 
 
 @router.delete(
-    DECK + "/slides/{slide_id}",
-    summary=DeckDocs.REMOVE_SLIDE.summary,
-    description=DeckDocs.REMOVE_SLIDE.description,
-    response_model=SlidesResponse,
-    responses=DeckResponses.REMOVE_SLIDE,
+    SLIDE,
+    summary=DeckDocs.REMOVE.summary,
+    description=DeckDocs.REMOVE.description,
+    response_model=DeckResponse,
+    responses=DeckResponses.REMOVE,
     dependencies=[ProjectLock],
 )
 async def delete_slide(
     project_id: ProjectId,
-    slide_id: SlideId,
+    index: SlideIndex,
+    base_revision: Annotated[BaseRevision, Query()],
     decks: DeckServiceDep,
-    base_revision: Annotated[
-        int | None, Query(description="The deck revision that the client saw.")
-    ] = None,
-) -> SlidesResponse:
-    return SlidesResponse.from_result(await decks.remove_slide(project_id, slide_id, base_revision))
+) -> DeckResponse:
+    return DeckResponse.from_deck(await decks.remove_slide(project_id, index, base_revision))
 
 
 @router.post(
-    ELEMENTS,
-    status_code=201,
-    summary=DeckDocs.CREATE.summary,
-    description=DeckDocs.CREATE.description,
-    response_model=EditResponse,
-    responses=DeckResponses.CREATE,
+    SLIDE + "/move",
+    summary=DeckDocs.MOVE.summary,
+    description=DeckDocs.MOVE.description,
+    response_model=DeckResponse,
+    responses=DeckResponses.MOVE,
     dependencies=[ProjectLock],
 )
-async def add_element(
-    project_id: ProjectId, index: SlideIndex, body: ElementCreate, decks: DeckServiceDep
-) -> EditResponse:
-    result = await decks.add_element(project_id, index, body.kind, body.props, body.base_revision)
-    return EditResponse.from_result(result)
-
-
-@router.patch(
-    ElementPath,
-    summary=DeckDocs.UPDATE.summary,
-    description=DeckDocs.UPDATE.description,
-    response_model=EditResponse,
-    responses=DeckResponses.EDIT,
-    dependencies=[ProjectLock],
-)
-async def update_element(
-    project_id: ProjectId,
-    index: SlideIndex,
-    element_id: ElementId,
-    body: ElementUpdate,
-    decks: DeckServiceDep,
-) -> EditResponse:
-    result = await decks.update_element(
-        project_id, index, element_id, body.changes, body.base_revision
-    )
-    return EditResponse.from_result(result)
-
-
-@router.delete(
-    ElementPath,
-    summary=DeckDocs.DELETE.summary,
-    description=DeckDocs.DELETE.description,
-    response_model=EditResponse,
-    responses=DeckResponses.EDIT,
-    dependencies=[ProjectLock],
-)
-async def delete_element(
-    project_id: ProjectId,
-    index: SlideIndex,
-    element_id: ElementId,
-    decks: DeckServiceDep,
-    base_revision: Annotated[
-        int | None, Query(description="The deck revision that the client saw.")
-    ] = None,
-) -> EditResponse:
-    result = await decks.delete_element(project_id, index, element_id, base_revision)
-    return EditResponse.from_result(result)
+async def move_slide(
+    project_id: ProjectId, index: SlideIndex, body: SlideMove, decks: DeckServiceDep
+) -> DeckResponse:
+    deck = await decks.move_slide(project_id, index, body.to, body.base_revision)
+    return DeckResponse.from_deck(deck)
 
 
 @router.post(
-    ElementPath + "/duplicate",
-    status_code=201,
-    summary=DeckDocs.DUPLICATE.summary,
-    description=DeckDocs.DUPLICATE.description,
-    response_model=EditResponse,
-    responses=DeckResponses.CREATE,
-    dependencies=[ProjectLock],
-)
-async def duplicate_element(
-    project_id: ProjectId,
-    index: SlideIndex,
-    element_id: ElementId,
-    body: ElementDuplicate,
-    decks: DeckServiceDep,
-) -> EditResponse:
-    result = await decks.duplicate_element(project_id, index, element_id, body.base_revision)
-    return EditResponse.from_result(result)
-
-
-@router.post(
-    ElementPath + "/order",
-    summary=DeckDocs.ORDER.summary,
-    description=DeckDocs.ORDER.description,
-    response_model=EditResponse,
-    responses=DeckResponses.EDIT,
-    dependencies=[ProjectLock],
-)
-async def reorder_element(
-    project_id: ProjectId,
-    index: SlideIndex,
-    element_id: ElementId,
-    body: ElementOrder,
-    decks: DeckServiceDep,
-) -> EditResponse:
-    result = await decks.reorder_element(
-        project_id, index, element_id, body.move, body.base_revision
-    )
-    return EditResponse.from_result(result)
-
-
-@router.post(
-    ElementPath + "/ai-edit",
+    SLIDE + "/ai-edit",
     summary=DeckDocs.AI_EDIT.summary,
     description=DeckDocs.AI_EDIT.description,
-    response_model=EditResponse,
+    response_model=ElementAiEditResponse,
     responses=DeckResponses.AI_EDIT,
     dependencies=[ProjectLock],
 )
 async def ai_edit_element(
-    project_id: ProjectId,
-    index: SlideIndex,
-    element_id: ElementId,
-    body: ElementAiEdit,
-    decks: DeckServiceDep,
-) -> EditResponse:
-    result = await decks.ai_edit(
-        project_id, index, element_id, body.instruction, body.base_revision
-    )
-    return EditResponse.from_result(result)
+    project_id: ProjectId, index: SlideIndex, body: ElementAiEdit, decks: DeckServiceDep
+) -> ElementAiEditResponse:
+    outer = await decks.ai_edit(project_id, index, body.outer_html, body.instruction)
+    return ElementAiEditResponse(outer_html=outer)

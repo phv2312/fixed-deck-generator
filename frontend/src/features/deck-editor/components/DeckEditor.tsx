@@ -9,7 +9,7 @@ import { useSlideFocus } from "@/features/deck-editor/hooks/useSlideFocus";
 import { EDITOR_TEXTS } from "@/features/deck-editor/texts";
 import { EmptyState, ErrorState, LoadingState } from "@/shared/ui";
 
-/** Edit the built deck: slide list, the slide with its element boxes, and a floating toolbar. */
+/** Edit the built deck: slide list, the slide in a frame, and the bar of edits. */
 interface DeckEditorProps {
   projectId: string;
   /** True while the assistant works on the deck. The editor shows it and takes no edit. */
@@ -31,7 +31,7 @@ export function DeckEditor({ projectId, locked, onAskAi, onAddSlide, focusSlide,
   if (query.isPending) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!deck || !slide) return <EmptyState title={EDITOR_TEXTS.empty.title} hint={EDITOR_TEXTS.empty.body} />;
-  const heading = EDITOR_TEXTS.slideLabel(slide.index + 1, slide.title);
+  const heading = EDITOR_TEXTS.slideLabel(slide.index + 1);
   // On a wide screen the editor is one framed workspace that fills the pane: the slide rail and the
   // stage scroll on their own, and the page does not. The frame is the only border; the rail is tinted.
   return (
@@ -51,7 +51,7 @@ export function DeckEditor({ projectId, locked, onAskAi, onAddSlide, focusSlide,
           <EditorBar editor={editor} onAskAi={onAskAi} />
           {/* The stage is sized from this box, so the whole slide fits without scrolling. */}
           <div className="flex justify-center lg:min-h-0 lg:flex-1 lg:items-start lg:[container-type:size]">
-            <SlideStage projectId={projectId} deck={deck} slide={slide} editor={editor} />
+            <SlideStage editor={editor} />
           </div>
         </div>
       </div>
