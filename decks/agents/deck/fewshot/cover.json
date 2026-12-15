@@ -1,0 +1,7 @@
+{
+  "number": 1,
+  "purpose": "Giới thiệu chủ đề và cho người nghe biết bài nói về điều gì",
+  "title": "Event sourcing: lưu sự kiện thay vì trạng thái",
+  "summary": "Trạng thái hiện tại là kết quả của việc phát lại các sự kiện đã xảy ra.",
+  "source": "System design · mức trung cấp"
+}

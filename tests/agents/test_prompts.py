@@ -58,7 +58,7 @@ def test_writer_prompt_carries_the_contract_and_every_example() -> None:
     system = DeckPrompts().writer(FewShotLibrary().load())
 
     assert "NEVER use `<text>`" in system
-    assert system.count("## Example") == 5
+    assert system.count("## Example") == 6
     assert "var(--accent)" in system
 
 

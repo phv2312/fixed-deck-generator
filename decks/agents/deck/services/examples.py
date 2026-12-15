@@ -8,7 +8,7 @@ FEWSHOT_DIR = Path(__file__).parent.parent / "fewshot"
 class FewShotLibrary:
     """Load ``fewshot/``: an example is ``<name>.json`` (input) and ``<name>.html`` (output)."""
 
-    ORDER = ("ring", "lanes", "code", "cards", "tradeoff")
+    ORDER = ("cover", "ring", "lanes", "code", "cards", "tradeoff")
 
     def __init__(self, directory: Path = FEWSHOT_DIR) -> None:
         self._directory = directory

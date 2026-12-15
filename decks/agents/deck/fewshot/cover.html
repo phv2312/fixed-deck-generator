@@ -1,0 +1,17 @@
+<section class="slide tint">
+<div class="abs chip" style="left:64px;top:190px;background:var(--bg)">System design · mức trung cấp</div>
+<div class="abs" style="left:64px;top:246px;width:640px;font-size:58px;line-height:1.12;font-weight:700;letter-spacing:-.02em;color:var(--primary)">Event sourcing: lưu sự kiện thay vì trạng thái</div>
+<div class="abs" style="left:64px;top:412px;width:72px;height:6px;border-radius:3px;background:var(--accent)"></div>
+<div class="abs" style="left:64px;top:446px;width:560px;font-size:22px;line-height:1.45;color:var(--text)">Trạng thái hiện tại là kết quả của việc phát lại các sự kiện đã xảy ra.</div>
+<div class="abs" style="left:800px;top:190px;width:416px;height:76px;border-radius:12px;background:var(--bg);border:2px solid var(--grid)"></div>
+<div class="abs" style="left:824px;top:218px;font-size:18px;font-weight:700;color:var(--primary)">OrderPlaced</div>
+<div class="abs mono" style="left:1100px;top:220px;font-size:14px;color:var(--muted)">#1</div>
+<div class="abs" style="left:800px;top:298px;width:416px;height:76px;border-radius:12px;background:var(--bg);border:2px solid var(--grid)"></div>
+<div class="abs" style="left:824px;top:326px;font-size:18px;font-weight:700;color:var(--primary)">PaymentReceived</div>
+<div class="abs mono" style="left:1100px;top:328px;font-size:14px;color:var(--muted)">#2</div>
+<div class="abs" style="left:800px;top:406px;width:416px;height:76px;border-radius:12px;background:var(--primary)"></div>
+<div class="abs" style="left:824px;top:434px;font-size:18px;font-weight:700;color:var(--bg)">OrderShipped</div>
+<div class="abs mono" style="left:1100px;top:436px;font-size:14px;color:var(--light)">#3</div>
+<svg class="abs" style="left:0;top:0" width="1280" height="720" viewBox="0 0 1280 720" fill="none"><path d="M1008 266V298" stroke="var(--grid)" stroke-width="3"/><path d="M1008 374V406" stroke="var(--grid)" stroke-width="3"/></svg>
+<div class="abs" style="left:800px;top:514px;width:416px;font-size:15px;color:var(--muted)">Mỗi sự kiện chỉ được thêm vào cuối, không bị sửa.</div>
+</section>
