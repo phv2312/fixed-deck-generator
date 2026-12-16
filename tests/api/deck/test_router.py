@@ -98,3 +98,26 @@ async def test_save_refuses_a_page_without_a_section(
 async def test_save_refuses_an_unknown_slide(client: AsyncClient, base: str) -> None:
     response = await client.put(base + "/slides/5", json={"html": section("x"), "base_revision": 1})
     assert (response.status_code, response.json()["code"]) == (404, "SlideIndexNotFoundError")
+
+
+async def test_preview_is_a_page_of_a_slide_that_is_not_saved(
+    client: AsyncClient, base: str
+) -> None:
+    html = '<section class="slide"><h1>Draft</h1></section>'
+    response = await client.post(base + "/slides/preview", json={"html": html, "number": 3})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Draft" in response.text
+    assert '<div class="pn">3</div>' in response.text
+    assert (await client.get(base)).json()["revision"] == 1
+
+
+async def test_preview_refuses_html_with_no_section(client: AsyncClient, base: str) -> None:
+    response = await client.post(base + "/slides/preview", json={"html": "<p>x</p>"})
+    assert (response.status_code, response.json()["code"]) == (422, "SlideParseError")
+
+
+async def test_preview_of_an_unknown_project_is_404(client: AsyncClient) -> None:
+    url = "/api/v1/projects/nope/deck/slides/preview"
+    response = await client.post(url, json={"html": '<section class="slide"></section>'})
+    assert (response.status_code, response.json()["code"]) == (404, "ProjectNotFoundError")

@@ -17,6 +17,13 @@ class DeckDocs:
         "the server answers 304 without a body when the deck has not changed. The `rev` query "
         "parameter only keeps the URL of a changed deck new; the server does not read it.",
     )
+    PREVIEW: ClassVar[RouteDoc] = RouteDoc(
+        "Show a slide that is not saved",
+        "Send the HTML of one slide, for example from a `slide_ready` event, and get the same "
+        "self-contained page as the slide endpoint, in the theme of the plan. The server saves "
+        "nothing and the call needs no deck. A chat turn in progress does not block it. The "
+        "server refuses a page with no section.",
+    )
     SAVE: ClassVar[RouteDoc] = RouteDoc(
         "Save a slide",
         "Replace the HTML of one slide. The server refuses a page with no "

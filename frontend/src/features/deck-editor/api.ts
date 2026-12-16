@@ -1,4 +1,4 @@
-import { apiRequest } from "@/shared/api";
+import { apiRequest, apiText } from "@/shared/api";
 import type { Deck, EditOp, RawDeck } from "@/features/deck-editor/types";
 
 const base = (projectId: string): string => `/api/v1/projects/${projectId}/deck`;
@@ -47,4 +47,9 @@ export function aiEditSlide(projectId: string, index: number, outerHtml: string,
     method: "POST",
     body: { outer_html: outerHtml, instruction },
   });
+}
+
+/** The page of a slide that is not saved yet, as the server renders it. */
+export function previewSlidePage(projectId: string, html: string, number: number, signal?: AbortSignal): Promise<string> {
+  return apiText(`${base(projectId)}/slides/preview`, { method: "POST", body: { html, number }, signal });
 }

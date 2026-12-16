@@ -4,7 +4,9 @@ import { useRef } from "react";
 import { useElementWidth } from "@/shared/hooks";
 
 interface ScaledFrameProps {
-  src: string;
+  /** The URL of the page. Give `srcDoc` instead when the page is in memory. */
+  src?: string;
+  srcDoc?: string;
   title: string;
   /** Size of the page inside the frame, in its own units. The frame scales it to fit the width. */
   width: number;
@@ -16,7 +18,7 @@ interface ScaledFrameProps {
 }
 
 /** A page of the backend, scaled to the width of its box. It ignores the mouse and the keyboard, unless `onLoad` is set. */
-export function ScaledFrame({ src, title, width, height, lazy = false, onLoad }: ScaledFrameProps): React.JSX.Element {
+export function ScaledFrame({ src, srcDoc, title, width, height, lazy = false, onLoad }: ScaledFrameProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const scale = useElementWidth(ref) / width;
   return (
@@ -24,6 +26,7 @@ export function ScaledFrame({ src, title, width, height, lazy = false, onLoad }:
       <iframe
         title={title}
         src={src}
+        srcDoc={srcDoc}
         sandbox={onLoad ? "allow-same-origin" : ""}
         onLoad={onLoad ? (event) => onLoad(event.currentTarget) : undefined}
         loading={lazy ? "lazy" : "eager"}

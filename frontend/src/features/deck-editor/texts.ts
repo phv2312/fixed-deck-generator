@@ -3,6 +3,8 @@ export const EDITOR_TEXTS = {
   loading: "Đang tải bộ slide",
   empty: { title: "Bộ slide này chưa có slide nào", body: "Hãy duyệt kế hoạch để trợ lý tạo các slide." },
   slides: "Các slide",
+  build: { label: "Tiến độ tạo bộ slide", progress: (done: number, total: number): string => `Đã tạo ${done}/${total} slide` },
+  previewTitle: (n: number): string => `Bản xem trước slide ${n}`,
   slideActions: (n: number): string => `Thao tác với slide ${n}`,
   addAfter: "Thêm slide phía sau",
   moveUp: "Đưa lên trên",

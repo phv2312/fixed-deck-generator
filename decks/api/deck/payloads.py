@@ -57,6 +57,17 @@ class SlideSave(BaseModel):
     base_revision: BaseRevision
 
 
+class SlidePreviewBody(BaseModel):
+    """Request body to show a slide that is not saved yet."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    html: Annotated[str, StringConstraints(min_length=1, max_length=200_000)] = Field(
+        description='One `<section class="slide">` element, as a `slide_ready` event has it.',
+    )
+    number: int = Field(default=1, ge=1, description="The page number to show, from 1.")
+
+
 class SlideAdd(BaseModel):
     """Request body to add a slide."""
 

@@ -59,6 +59,16 @@ class DeckService:
         )
         return SlidePage(etag, html)
 
+    async def preview_page(self, project_id: str, html: str, number: int) -> str:
+        """The page of a slide that is not saved, in the theme of the plan. Nothing is stored."""
+        repos = await self._repositories.for_project(project_id)
+        shown = SlideHtml.parse(html).without_page_number()
+        images = await SlideImages(repos.assets).uris(shown.asset_names)
+        theme = (await repos.plan.get()).effective_theme
+        return self._pages.render(
+            [shown], theme, title=f"Slide {number}", images=images, first_page=number
+        )
+
     async def save_slide(self, project_id: str, index: int, html: str, base_revision: int) -> Deck:
         repos = await self._repositories.for_project(project_id)
         deck = await self._current(repos, base_revision)

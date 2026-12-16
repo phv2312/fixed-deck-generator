@@ -13,7 +13,9 @@
 3. It makes one `SlideBrief` for each plan slide: the slide, the outline of the deck, the audience, the theme and the pictures.
 4. It gives the briefs to the `SlideWriter`. The slides are written in parallel.
 5. It saves the deck with the next revision and sets the phase `generated`.
-6. It sends a `DeckProgress` event after each slide, and `DeckReady` at the end.
+6. It sends a `SlideReady` event after each slide, and `DeckReady` at the end.
+
+`SlideReady` has the position, the total, the slide id, the HTML of the section, and `stood_in`. A client shows it as a preview. The slides finish in any order, so the client places each one by its position. The deck is saved once, at the end. A client that leaves early loses the slides.
 
 Every call rebuilds the whole deck. A failure sets the phase back to its old value.
 
