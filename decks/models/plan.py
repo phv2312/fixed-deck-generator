@@ -150,7 +150,9 @@ class Plan(BaseModel):
         numbers = [int(s.id[1:]) for s in self.slides if s.id[1:].isdigit()]
         return f"p{max(numbers, default=0) + 1}"
 
-    def drafts_from(self, items: list[PlannedSlideInput]) -> list[PlannedSlide]:
+    def drafts_from(
+        self, items: list[PlannedSlideInput], *, added: bool = False
+    ) -> list[PlannedSlide]:
         """Drafts with the next free ids, in order. The plan itself does not change."""
         first = int(self.next_slide_id[1:])
         return [
@@ -159,6 +161,7 @@ class Plan(BaseModel):
                 purpose=item.purpose,
                 title=item.title,
                 content=item.content,
+                added=added,
             )
             for offset, item in enumerate(items)
         ]

@@ -1,11 +1,14 @@
+from typing import Annotated
+
 from agents import RunContextWrapper, function_tool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from decks.agents.context import ProjectContext
 from decks.agents.deck.models import CheckReport
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.models import SlideIssue
 from decks.agents.tool_errors import tool_error
+from decks.models.plan import PlannedSlideInput
 from decks.repos.exceptions import SlideNotFoundError
 from decks.slides.models import SlideHtml
 
@@ -41,6 +44,24 @@ async def rewrite_slide(
 
 
 @function_tool(failure_error_function=tool_error)
+async def add_slides(
+    ctx: RunContextWrapper[ProjectContext],
+    slides: Annotated[list[PlannedSlideInput], Field(min_length=1)],
+    after_id: str | None = None,
+) -> str:
+    """Write new slides after `after_id`, or at the end, and add them to the plan and the deck.
+
+    It calls the writer model for each new slide. Call it only after the user agreed to the
+    slides. The other slides stay as they are.
+    """
+    context = ctx.context
+    async with context.edit_lock:
+        await context.ensure_budget()
+        report = await DeckGenerator.from_context(context).add_slides(slides, after_id)
+        return report.model_dump_json()
+
+
+@function_tool(failure_error_function=tool_error)
 async def read_slide(ctx: RunContextWrapper[ProjectContext], slide_id: str) -> str:
     """Read the HTML of one slide."""
     slide = (await ctx.context.repos.deck.get()).slide(slide_id)
@@ -68,4 +89,4 @@ async def check_deck(ctx: RunContextWrapper[ProjectContext], slide_id: str | Non
     return CheckReport.of(issues).model_dump_json()
 
 
-DECK_TOOLS = [generate_deck, rewrite_slide, read_slide, check_deck]
+DECK_TOOLS = [generate_deck, rewrite_slide, add_slides, read_slide, check_deck]
