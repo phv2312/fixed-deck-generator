@@ -5,7 +5,7 @@ from decks.models.plan import ContentBlock, Plan, PlannedSlide, PlannedSlideInpu
 
 
 def _draft(slide_id: str, title: str = "T") -> PlannedSlide:
-    return PlannedSlide(id=slide_id, kind="cards", purpose="why", title=title)
+    return PlannedSlide(id=slide_id, purpose="why", title=title)
 
 
 def _plan(*ids: str) -> Plan:
@@ -43,7 +43,7 @@ def test_inserted_after_an_unknown_id_raises() -> None:
 
 
 def test_drafts_continue_the_numbering() -> None:
-    item = PlannedSlideInput(purpose="why", title="A", kind="cards", content=ContentBlock())
+    item = PlannedSlideInput(purpose="why", title="A", content=ContentBlock())
     drafts = _plan("p1", "p4").drafts_from([item, item])
     assert [d.id for d in drafts] == ["p5", "p6"]
     assert drafts[0].title == "A"
@@ -77,7 +77,7 @@ def test_patched_changes_only_the_given_fields() -> None:
     draft = _draft("p1")
     content = ContentBlock(points=["x"])
     changed = draft.patched(PlannedSlidePatch(title="New", content=content))
-    assert (changed.title, changed.purpose, changed.kind) == ("New", "why", "cards")
+    assert (changed.title, changed.purpose) == ("New", "why")
     assert changed.content == content
     assert draft.title == "T"
 

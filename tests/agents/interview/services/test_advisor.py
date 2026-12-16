@@ -22,18 +22,14 @@ def ctx(repos: Repos) -> ProjectContext:
     return make_context(repos)
 
 
-def _slide(title: str, kind: str, summary: str = "") -> PlannedSlideInput:
-    return PlannedSlideInput(
-        purpose="p", title=title, kind=kind, content=ContentBlock(summary=summary)
-    )
+def _slide(title: str, summary: str = "") -> PlannedSlideInput:
+    return PlannedSlideInput(purpose="p", title=title, content=ContentBlock(summary=summary))
 
 
 async def test_a_middle_slide_without_a_takeaway_is_an_issue(ctx: ProjectContext) -> None:
     interview = InterviewService.from_context(ctx)
     await interview.set_metas(REQUIRED, VALUES)
-    plan = await interview.add_slides(
-        [_slide("A", "cover"), _slide("B", "flow"), _slide("C", "closing")], after_id=None
-    )
+    plan = await interview.add_slides([_slide("A"), _slide("B"), _slide("C")], after_id=None)
 
     assert [i.slide_id for i in PlanAdvisor().issues(plan)] == ["p2"]
     assert (await interview.approve()).approved
@@ -42,7 +38,7 @@ async def test_a_middle_slide_without_a_takeaway_is_an_issue(ctx: ProjectContext
 async def test_a_wrong_slide_count_is_an_issue(ctx: ProjectContext) -> None:
     interview = InterviewService.from_context(ctx)
     await interview.set_metas(REQUIRED, VALUES)
-    plan = await interview.add_slides([_slide("A", "cover"), _slide("B", "closing")], after_id=None)
+    plan = await interview.add_slides([_slide("A"), _slide("B")], after_id=None)
 
     [issue] = PlanAdvisor().issues(plan)
 
@@ -56,7 +52,7 @@ async def test_next_action_follows_the_plan_state(ctx: ProjectContext) -> None:
     plan = await interview.set_metas(REQUIRED, VALUES)
     assert "add_plan_slides" in advisor.next_action(plan)
     plan = await interview.add_slides(
-        [_slide("A", "cover"), _slide("B", "flow", "A fact."), _slide("C", "closing")],
+        [_slide("A"), _slide("B", "A fact."), _slide("C")],
         after_id=None,
     )
     assert "final_check" in advisor.next_action(plan)
@@ -68,9 +64,7 @@ async def test_final_check_stops_asking_after_two_revisions(ctx: ProjectContext)
     with pytest.raises(NoSlidesError):
         advisor.final_check(await interview.read(), 1)
     await interview.set_metas(REQUIRED, VALUES)
-    plan = await interview.add_slides(
-        [_slide("A", "cover"), _slide("B", "flow"), _slide("C", "closing")], after_id=None
-    )
+    plan = await interview.add_slides([_slide("A"), _slide("B"), _slide("C")], after_id=None)
     first = advisor.final_check(plan, 1)
     assert not first.ok
     assert first.issues[0].slide_id == "p2"
@@ -94,11 +88,11 @@ async def test_view_carries_the_phase(ctx: ProjectContext) -> None:
 async def test_view_lists_the_slides_and_the_next_step(ctx: ProjectContext) -> None:
     await InterviewService.from_context(ctx).set_metas(REQUIRED, VALUES)
     _, plan = await InterviewService.from_context(ctx).add_slide(
-        after_id=None, purpose="open", title="Hi", kind="cover", content=ContentBlock()
+        after_id=None, purpose="open", title="Hi", content=ContentBlock()
     )
     view = PlanAdvisor().view(plan, "review")
     assert (view.phase, view.revision, len(view.slides)) == ("review", 2, 1)
-    assert view.slides["p1"].startswith("p1 [cover] Hi")
+    assert view.slides["p1"].startswith("p1 Hi")
     assert view.order_view.order == ["p1"]
     assert view.slide_view("p1").id == "p1"
     assert view.meta_view.theme == view.theme
@@ -107,9 +101,7 @@ async def test_view_lists_the_slides_and_the_next_step(ctx: ProjectContext) -> N
 async def test_final_check_tool_counts_the_checks_of_the_turn(ctx: ProjectContext) -> None:
     interview = InterviewService.from_context(ctx)
     await interview.set_metas(REQUIRED, VALUES)
-    await interview.add_slides(
-        [_slide("A", "cover"), _slide("B", "flow"), _slide("C", "closing")], after_id=None
-    )
+    await interview.add_slides([_slide("A"), _slide("B"), _slide("C")], after_id=None)
     calls = [[function_call("final_check", {}, call_id=f"c{i}")] for i in range(3)]
     script = ScriptedModel([*calls, [assistant_message("done")]])
 

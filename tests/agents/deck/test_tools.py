@@ -33,6 +33,7 @@ def test_the_deck_agent_has_only_slide_tools() -> None:
     assert [t.name for t in DECK_TOOLS] == [
         "generate_deck",
         "rewrite_slide",
+        "add_slides",
         "read_slide",
         "check_deck",
     ]
@@ -75,6 +76,33 @@ async def test_rewrite_slide_returns_the_remaining_issues(repos: Repos, plan: Pl
     report = json.loads(str(output))
     assert report["ok"] is False
     assert report["issues"][0]["slide_id"] == "p1"
+
+
+async def test_add_slides_adds_the_slides_and_returns_the_report(repos: Repos, plan: Plan) -> None:
+    await repos.plan.save(plan)
+    await repos.deck.save(
+        Deck(theme="green", slides=[Slide(id="p1", html=SECTION), Slide(id="p2", html=SECTION)])
+    )
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=SECTION)))
+    ctx = make_context(repos, writer=writer)
+    slide = {"purpose": "close", "title": "Thanks", "content": {"summary": "Bye."}}
+
+    [output] = await run_tool(ctx, "add_slides", {"slides": [slide]})
+
+    report = json.loads(str(output))
+    assert (report["built"], report["failed"]) == (1, [])
+    assert [s.id for s in (await repos.deck.get()).slides] == ["p1", "p2", "p3"]
+
+
+async def test_add_slides_needs_at_least_one_slide(repos: Repos, plan: Plan) -> None:
+    await repos.plan.save(plan)
+    ctx = make_context(repos)
+
+    [output] = await run_tool(ctx, "add_slides", {"slides": []})
+
+    assert "slides" in str(output)
+    assert len((await repos.plan.get()).slides) == 2
 
 
 async def test_read_slide_returns_the_html(repos: Repos) -> None:

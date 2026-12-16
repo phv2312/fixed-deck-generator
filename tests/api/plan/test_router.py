@@ -26,7 +26,6 @@ async def save_plan(app: FastAPI, project_id: str, plan: Plan, phase: Phase = "d
 def complete_plan() -> Plan:
     slide = PlannedSlide(
         id="p1",
-        kind="title",
         purpose="Open",
         title="Autumn launch",
         content=ContentBlock(summary="What is new.", points=["One", "Two"]),
@@ -59,7 +58,6 @@ async def test_plan_has_meta_and_slides_with_key_info(client: AsyncClient, app: 
     assert body["slides"] == [
         {
             "id": "p1",
-            "kind": "title",
             "purpose": "Open",
             "title": "Autumn launch",
             "summary": "What is new.",

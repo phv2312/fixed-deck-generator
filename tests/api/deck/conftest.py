@@ -11,7 +11,7 @@ from decks.repos import Repos
 async def repos(client: AsyncClient, app: FastAPI, deck: Deck) -> Repos:
     created = (await client.post("/api/v1/projects", json={"name": "Deck"})).json()
     repos = await app.state.container.repositories.for_project(created["id"])
-    drafts = [PlannedSlide(id=s.id, kind="blank", purpose="p", title=s.id) for s in deck.slides]
+    drafts = [PlannedSlide(id=s.id, purpose="p", title=s.id) for s in deck.slides]
     plan = Plan(
         approved=True,
         meta={"audience": "board", "slide_count": "2"},

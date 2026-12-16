@@ -59,16 +59,12 @@ async def add_plan_slide(
     purpose: str,
     title: str,
     content: ContentBlock,
-    kind: str,
     after_id: str | None = None,
 ) -> str:
-    """Add one slide after `after_id`, or at the end. Prefer add_plan_slides for a draft.
-
-    `kind` is a free-text hint of the layout, such as cover, closing, comparison or flow.
-    """
+    """Add one slide after `after_id`, or at the end. Prefer add_plan_slides for a draft."""
     service = InterviewService.from_context(ctx.context)
     slide, plan = await service.add_slide(
-        after_id=after_id, purpose=purpose, title=title, kind=kind, content=content
+        after_id=after_id, purpose=purpose, title=title, content=content
     )
     view = await _view(ctx, plan)
     return view.slide_view(slide.id).model_dump_json()

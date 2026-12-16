@@ -43,3 +43,7 @@ class Deck(BaseModel):
 
     def with_slides(self, slides: list[Slide]) -> Self:
         return self.model_copy(update={"slides": slides})
+
+    def with_slides_inserted(self, new: list[Slide], position: int) -> Self:
+        """Insert ``new`` at the index ``position``. ``position_after`` gives that index."""
+        return self.with_slides([*self.slides[:position], *new, *self.slides[position:]])

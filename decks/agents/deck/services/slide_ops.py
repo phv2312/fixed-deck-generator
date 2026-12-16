@@ -2,7 +2,6 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from decks.agents.deck.models import BLANK_KIND
 from decks.agents.deck.services.placeholder import SlidePlaceholder
 from decks.agents.exceptions import LastSlideError
 from decks.models.plan import ContentBlock, Plan
@@ -36,7 +35,6 @@ class SlideOps:
         after_id: str | None,
         title: str,
         purpose: str,
-        kind: str,
         content: ContentBlock | None = None,
     ) -> OpsResult:
         """Add a slide with ``html`` after ``after_id``, or at the end when it is ``None``."""
@@ -49,8 +47,8 @@ class SlideOps:
                 after_id=after_id,
                 purpose=purpose,
                 title=title,
-                kind=kind,
                 content=content or ContentBlock(),
+                added=True,
             )
             slide = Slide(id=draft.id, html=html)
             slides = [*deck.slides[:position], slide, *deck.slides[position:]]
@@ -59,9 +57,7 @@ class SlideOps:
 
     async def add_blank(self, after_id: str | None) -> OpsResult:
         html = SlidePlaceholder.html(BLANK_TITLE)
-        return await self.insert(
-            html, after_id=after_id, title=BLANK_TITLE, purpose=BLANK_PURPOSE, kind=BLANK_KIND
-        )
+        return await self.insert(html, after_id=after_id, title=BLANK_TITLE, purpose=BLANK_PURPOSE)
 
     async def duplicate(self, slide_id: str) -> OpsResult:
         """Add a copy of the slide right after it."""
@@ -74,7 +70,6 @@ class SlideOps:
             after_id=slide_id,
             title=draft.title,
             purpose=draft.purpose,
-            kind=draft.kind or BLANK_KIND,
             content=draft.content,  # a later rewrite of the whole deck draws the copy from it
         )
 

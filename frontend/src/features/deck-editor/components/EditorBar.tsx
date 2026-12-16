@@ -53,12 +53,10 @@ function TableMenu({ editor }: { editor: DeckEditorState }): React.JSX.Element {
 
 interface EditorBarProps {
   editor: DeckEditorState;
-  /** Opens the chat sidebar, so the user can talk to the assistant. */
-  onAskAi: () => void;
 }
 
 /** One short bar: undo, redo, block actions, table actions, AI. A notice shows under it. */
-export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Element {
+export function EditorBar({ editor }: EditorBarProps): React.JSX.Element {
   const [aiOpen, setAiOpen] = useState(false);
   const { notice, path } = editor;
   const off = editor.locked || editor.aiBusy;
@@ -75,7 +73,6 @@ export function EditorBar({ editor, onAskAi }: EditorBarProps): React.JSX.Elemen
           <Divider orientation="vertical" flexItem />
           <Button startIcon={<AutoAwesome />} disabled={off || !editor.dom.html()} onClick={() => setAiOpen(true)}
             sx={{ borderRadius: 0.5, whiteSpace: "nowrap" }}>{B.askAi}</Button>
-          <Button onClick={onAskAi} sx={{ borderRadius: 0.5, whiteSpace: "nowrap" }}>{B.assistant}</Button>
         </Paper>
       </div>
       {notice && <Alert severity="info" onClose={editor.dismissNotice}>{notice}</Alert>}

@@ -9,7 +9,7 @@ from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.exceptions import PlanNotApprovedError, SlideNotWrittenError
 from decks.agents.usage import UsageMeter
-from decks.models.plan import Plan
+from decks.models.plan import ContentBlock, Plan, PlannedSlideInput
 from decks.repos import Repos
 from decks.repos.exceptions import SlideNotFoundError, TokenBudgetExceededError
 from decks.slides.models import Issue, SlideHtml
@@ -212,3 +212,125 @@ async def test_the_gate_of_the_writer_limits_the_slides_made_at_once() -> None:
     await asyncio.gather(*(writer.write(b, meter=UsageMeter()) for b in briefs))
 
     assert peak == 2
+
+
+def new_slides(count: int = 2) -> list[PlannedSlideInput]:
+    return [
+        PlannedSlideInput(
+            purpose="close", title=f"New {i}", content=ContentBlock(summary="A new fact.")
+        )
+        for i in range(1, count + 1)
+    ]
+
+
+async def built_deck(repos: Repos, plan: Plan, gen: DeckGenerator) -> None:
+    await repos.plan.save(plan)
+    await gen.generate(plan)
+
+
+async def test_add_slides_writes_only_the_new_slides_at_the_end(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written(f"{SECTION}old"))
+    gen, ctx = generator(repos, writer)
+    await built_deck(repos, plan, gen)
+    writer.write = AsyncMock(side_effect=[written(f"{SECTION}a"), written(f"{SECTION}b")])
+
+    report = await gen.add_slides(new_slides(), None)
+
+    deck, saved = await repos.deck.get(), await repos.plan.get()
+    assert [(s.id, s.html) for s in deck.slides][2:] == [
+        ("p3", f"{SECTION}a"),
+        ("p4", f"{SECTION}b"),
+    ]
+    assert [s.html for s in deck.slides][:2] == [f"{SECTION}old"] * 2
+    assert [s.id for s in saved.slides] == ["p1", "p2", "p3", "p4"]
+    assert [s.added for s in saved.slides] == [False, False, True, True]
+    assert saved.approved
+    assert (report.built, report.failed, report.revision) == (2, [], 2)
+    assert writer.write.await_count == 2
+    await ctx.sink.close()
+    types = [e.type async for e in ctx.sink.events()]
+    assert types[-5:] == [
+        "deck_progress",
+        "deck_progress",
+        "plan_updated",
+        "deck_ready",
+        "done",
+    ]
+
+
+async def test_the_brief_of_a_new_slide_knows_its_place_and_is_not_the_last(
+    repos: Repos, plan: Plan
+) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, _ = generator(repos, writer)
+    await built_deck(repos, plan, gen)
+    writer.write = AsyncMock(return_value=written())
+
+    await gen.add_slides(new_slides(1), None)
+
+    brief = writer.write.await_args.args[0]
+    assert (brief.slide_id, brief.number, brief.total, brief.is_last) == ("p3", 3, 3, False)
+
+
+async def test_add_slides_after_a_slide_inserts_in_the_middle(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, _ = generator(repos, writer)
+    await built_deck(repos, plan, gen)
+
+    await gen.add_slides(new_slides(1), "p1")
+
+    assert [s.id for s in (await repos.deck.get()).slides] == ["p1", "p3", "p2"]
+    assert [s.id for s in (await repos.plan.get()).slides] == ["p1", "p3", "p2"]
+
+
+async def test_add_slides_after_an_unknown_slide_changes_nothing(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, _ = generator(repos, writer)
+    await built_deck(repos, plan, gen)
+    before = await repos.plan.get()
+
+    with pytest.raises(SlideNotFoundError):
+        await gen.add_slides(new_slides(), "p9")
+
+    assert await repos.plan.get() == before
+    assert len((await repos.deck.get()).slides) == 2
+
+
+async def test_a_new_slide_that_cannot_be_written_gets_a_stand_in(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, _ = generator(repos, writer)
+    await built_deck(repos, plan, gen)
+    writer.write = AsyncMock(side_effect=[SlideNotWrittenError("p3", "no reply"), written()])
+
+    report = await gen.add_slides(new_slides(), None)
+
+    assert (report.built, report.failed) == (1, ["p3"])
+    assert len((await repos.deck.get()).slides) == 4
+
+
+async def test_a_failure_while_adding_restores_the_plan(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(return_value=written())
+    gen, _ = generator(repos, writer)
+    await built_deck(repos, plan, gen)
+    before = await repos.plan.get()
+    writer.write = AsyncMock(side_effect=TokenBudgetExceededError("demo", 10, 10))
+
+    with pytest.raises(TokenBudgetExceededError):
+        await gen.add_slides(new_slides(), None)
+
+    assert await repos.plan.get() == before
+    assert len((await repos.deck.get()).slides) == 2
+
+
+async def test_add_slides_refuses_a_plan_that_is_not_approved(repos: Repos, plan: Plan) -> None:
+    await repos.plan.save(plan.model_copy(update={"approved": False}))
+    gen, _ = generator(repos, make_writer())
+
+    with pytest.raises(PlanNotApprovedError):
+        await gen.add_slides(new_slides(), None)

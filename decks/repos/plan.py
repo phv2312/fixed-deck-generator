@@ -7,7 +7,7 @@ from decks.storages.interface import FileStorage
 class PlanRepository:
     """The plan of one project. Each change counts one revision of the plan.
 
-    It checks only that a slide exists. The caller checks the kind and the meta facts.
+    It checks only that a slide exists. The caller checks the meta facts.
     """
 
     def __init__(self, storage: FileStorage, key: str) -> None:
@@ -30,20 +30,23 @@ class PlanRepository:
         after_id: str | None,
         purpose: str,
         title: str,
-        kind: str | None,
         content: ContentBlock,
+        added: bool = False,
     ) -> tuple[PlannedSlide, Plan]:
         plan = await self.get()
         self._require_after(plan, after_id)
         draft = PlannedSlide(
-            id=plan.next_slide_id, kind=kind, purpose=purpose, title=title, content=content
+            id=plan.next_slide_id, purpose=purpose, title=title, content=content, added=added
         )
         return draft, await self.commit(plan.with_slides_inserted([draft], after_id))
 
-    async def add_slides(self, slides: list[PlannedSlideInput], *, after_id: str | None) -> Plan:
+    async def add_slides(
+        self, slides: list[PlannedSlideInput], *, after_id: str | None, added: bool = False
+    ) -> Plan:
         plan = await self.get()
         self._require_after(plan, after_id)
-        return await self.commit(plan.with_slides_inserted(plan.drafts_from(slides), after_id))
+        drafts = plan.drafts_from(slides, added=added)
+        return await self.commit(plan.with_slides_inserted(drafts, after_id))
 
     async def update_slide(
         self, slide_id: str, patch: PlannedSlidePatch

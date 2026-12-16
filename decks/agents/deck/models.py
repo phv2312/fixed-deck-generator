@@ -9,8 +9,6 @@ from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue, SlideHtml
 
-BLANK_KIND = "blank"  # the kind of a slide that the user adds
-
 
 class OutlineItem(BaseModel):
     """One line of the deck outline that every slide prompt carries."""
@@ -29,7 +27,7 @@ class SlideBrief(BaseModel):
     audience: str
     theme: ThemeName
     outline: list[OutlineItem]
-    request: str = Field(description="The plan slide as JSON: its kind, title, purpose, content.")
+    request: str = Field(description="The plan slide as JSON: its title, purpose, content.")
     picture: str | None = Field(description="File name of the picture that the slide must show.")
     picture_alt: str
     pictures: list[str] = Field(description="File names of every picture the slide may show.")
@@ -51,7 +49,7 @@ class SlideBrief(BaseModel):
         """The brief of ``slide``. ``uploads`` are the pictures of the project."""
         index = next(i for i, s in enumerate(plan.slides) if s.id == slide.id)
         number = index + 1
-        added = slide.kind == BLANK_KIND  # a slide that the user adds is never the cover or the end
+        added = slide.added
         alts = {u.path: u.alt for u in uploads}
         names = [u.path.rsplit("/", 1)[-1] for u in uploads]
         picture = slide.picture
@@ -105,7 +103,6 @@ class SlideBrief(BaseModel):
         content = slide.content.model_dump(exclude={"image"}, exclude_defaults=True)
         head = {
             "number": number,
-            "kind": slide.kind,
             "purpose": slide.purpose,
             "title": slide.title,
         }

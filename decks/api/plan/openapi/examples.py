@@ -15,7 +15,6 @@ class PlanExamples:
         slides=[
             PlanSlideResponse(
                 id="p1",
-                kind="title",
                 purpose="Open the deck",
                 title="Autumn launch",
                 summary="What is new this autumn.",

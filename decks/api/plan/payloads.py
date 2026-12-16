@@ -12,7 +12,6 @@ class PlanSlideResponse(BaseModel):
     """One slide of the plan."""
 
     id: str = Field(description="Id of the plan slide.")
-    kind: str | None = Field(description="Free-text layout hint, or null while undecided.")
     purpose: str = Field(description="Why the slide exists.")
     title: str = Field(description="Slide title.")
     summary: str = Field(description="One or two sentences of the key message. May be empty.")
@@ -22,7 +21,6 @@ class PlanSlideResponse(BaseModel):
     def from_draft(cls, draft: PlannedSlide) -> Self:
         return cls(
             id=draft.id,
-            kind=draft.kind,
             purpose=draft.purpose,
             title=draft.title,
             summary=draft.content.summary,

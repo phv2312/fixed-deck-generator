@@ -103,7 +103,6 @@ class DeckProgress(_Event):
     index: int
     total: int
     slide_id: str
-    kind: str
 
 
 class DeckReady(_Event):

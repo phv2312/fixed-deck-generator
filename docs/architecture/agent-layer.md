@@ -87,7 +87,7 @@ The phase is not one field that each step writes. Until the build starts, the ca
 
 The user approves with a button of the client, not with a chat message. The API call is `POST …/plan/approve`.
 
-After the approval, the deck agent has no plan tool. It can only start the generation, rewrite one slide, read one slide, and check the deck. In `generated`, the user can still add a blank slide, copy a slide, remove a slide, or move a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved. A new slide that the user asks AI to write uses the `SlideWriter`.
+After the approval, the deck agent has no plan tool. It can start the generation, rewrite one slide, add new slides, read one slide, and check the deck. In `generated`, the user can still add a blank slide, copy a slide, remove a slide, or move a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved. A new slide that the user asks AI to write uses the `SlideWriter`. The deck agent does this with `add_slides`: it asks the user in the chat for what is missing, shows the new slides, and calls the tool after a yes. A chat message is enough here because the phase and the approval do not change. `DeckGenerator.add_slides` adds the drafts to the plan with `added`, writes only those slides, and inserts them in the deck. If it fails, the plan is as it was.
 
 ## Where to look
 
@@ -95,7 +95,7 @@ After the approval, the deck agent has no plan tool. It can only start the gener
 |---|---|---|
 | `ProjectRunner` | Runs one chat turn and streams its events. | `agents/runner.py` |
 | Interview agent | Asks questions and edits the plan. | `agents/interview/` |
-| Deck agent | Starts the generation, rewrites one slide, reads and checks slides. Tools: `generate_deck`, `rewrite_slide`, `read_slide`, `check_deck`. | `agents/deck/` |
+| Deck agent | Starts the generation, rewrites one slide, adds new slides, reads and checks slides. Tools: `generate_deck`, `rewrite_slide`, `add_slides`, `read_slide`, `check_deck`. | `agents/deck/` |
 | `DeckGenerator`, `SlideWriter`, `SlideCritic` | Write and review the slides. | `agents/deck/services/` |
 | `SlideOps` | Adds, copies, removes and moves slides. | `agents/deck/services/slide_ops.py` |
 | `ElementAiEditor` | Changes one element with an instruction. | `agents/element/` |
@@ -126,11 +126,11 @@ Each project has a budget of tokens, input plus output. The default is `DECKS_TO
 | Work | Where the tokens are counted | When they are stored |
 |---|---|---|
 | A chat turn | `ProjectRunner`, from the usage of the SDK run. | At the end of the turn, also when it failed or the client left. |
-| The slides of a build, and `rewrite_slide` | `UsageMeter` of the `ProjectContext`. The writer and the critic add their usage to it. | With the turn. |
+| The slides of a build, `rewrite_slide` and `add_slides` | `UsageMeter` of the `ProjectContext`. The writer and the critic add their usage to it. | With the turn. |
 | An AI edit of an element, and a slide that AI adds | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
 | The description of an upload | `UploadService`, with a `UsageMeter`. | At the end of the upload. |
 
-The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the runs that are done, and the main run so far. `generate_deck` and `rewrite_slide` call it, and the writer and the critic call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
+The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the runs that are done, and the main run so far. `generate_deck`, `rewrite_slide` and `add_slides` call it, and the writer and the critic call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
 
 The writes hold the lock of the project, so `UsageRepository.add` can read and write without a second lock. A turn that used tokens sends a `usage` event before `done`.
 

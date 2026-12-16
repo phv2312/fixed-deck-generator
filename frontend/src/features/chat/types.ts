@@ -48,7 +48,7 @@ export type StreamEvent =
   | { type: "tool_finished"; name: string; ok: boolean }
   | ({ type: "question" } & Question)
   | { type: "plan_updated"; revision: number; slide_count: number; missing: string[] }
-  | { type: "deck_progress"; index: number; total: number; slide_id: string; kind: string }
+  | { type: "deck_progress"; index: number; total: number; slide_id: string }
   | { type: "deck_ready"; built: number; failed: string[]; warnings: string[] }
   | {
       type: "usage";
