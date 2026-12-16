@@ -8,6 +8,7 @@ from decks.agents.deck.models import SlideBrief, WrittenSlide
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.exceptions import PlanNotApprovedError, SlideNotWrittenError
+from decks.agents.models import SlideReady
 from decks.agents.usage import UsageMeter
 from decks.models.plan import ContentBlock, Plan, PlannedSlideInput
 from decks.repos import Repos
@@ -43,7 +44,26 @@ async def test_every_plan_slide_becomes_a_slide_and_the_phase_follows(
     assert await phase_of(repos) == "generated"
     await ctx.sink.close()
     types = [e.type async for e in ctx.sink.events()]
-    assert types == ["deck_progress", "deck_progress", "deck_ready", "done"]
+    assert types == ["slide_ready", "slide_ready", "deck_ready", "done"]
+
+
+async def test_each_slide_is_sent_as_it_is_written(repos: Repos, plan: Plan) -> None:
+    writer = make_writer()
+    writer.write = AsyncMock(
+        side_effect=[SlideNotWrittenError("p1", "no reply"), written(f"{SECTION}2")]
+    )
+    gen, ctx = generator(repos, writer)
+
+    await gen.generate(plan)
+
+    await ctx.sink.close()
+    ready = [e async for e in ctx.sink.events() if isinstance(e, SlideReady)]
+    assert [(e.index, e.total, e.slide_id, e.stood_in) for e in ready] == [
+        (1, 2, "p1", True),
+        (2, 2, "p2", False),
+    ]
+    assert ready[1].html == f"{SECTION}2"
+    assert 'class="t">Slide 1<' in ready[0].html
 
 
 async def test_the_writer_gets_the_brief_the_meter_and_the_budget_check(
@@ -251,8 +271,8 @@ async def test_add_slides_writes_only_the_new_slides_at_the_end(repos: Repos, pl
     await ctx.sink.close()
     types = [e.type async for e in ctx.sink.events()]
     assert types[-5:] == [
-        "deck_progress",
-        "deck_progress",
+        "slide_ready",
+        "slide_ready",
         "plan_updated",
         "deck_ready",
         "done",

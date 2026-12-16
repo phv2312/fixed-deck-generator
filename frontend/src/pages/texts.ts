@@ -8,7 +8,7 @@ export const PAGE_TEXTS = {
   buildDeckMessage: "Kế hoạch đã được duyệt. Hãy tạo bộ slide.",
   deck: {
     approved: { title: "Đã duyệt kế hoạch", hint: "Trợ lý sẽ tạo bộ slide tiếp theo. Theo dõi trong khung trò chuyện." },
-    generating: { title: "Đang tạo bộ slide", progress: (built: number, total: number): string => `Đã tạo ${built}/${total} slide` },
+    generating: { title: "Đang tạo bộ slide" },
     generated: { title: "Bộ slide đã sẵn sàng", hint: "Trình chỉnh sửa slide sẽ có ở bước tiếp theo.", slides: (count: number): string => `Đã tạo ${count} slide.` },
     working: "Đang bắt đầu tạo",
   },

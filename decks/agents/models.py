@@ -96,13 +96,15 @@ class PlanUpdated(_Event):
         return cls(revision=plan.revision, slide_count=len(plan.slides), missing=plan.missing)
 
 
-class DeckProgress(_Event):
-    """One slide of a generation finished."""
+class SlideReady(_Event):
+    """One slide of a run is written. ``html`` is the section only: a preview, not yet saved."""
 
-    type: Literal["deck_progress"] = "deck_progress"
+    type: Literal["slide_ready"] = "slide_ready"
     index: int
     total: int
     slide_id: str
+    html: str
+    stood_in: bool = False
 
 
 class DeckReady(_Event):
@@ -162,7 +164,7 @@ type StreamEvent = Annotated[
     | ToolFinished
     | QuestionEvent
     | PlanUpdated
-    | DeckProgress
+    | SlideReady
     | DeckReady
     | UsageUpdated
     | ErrorEvent

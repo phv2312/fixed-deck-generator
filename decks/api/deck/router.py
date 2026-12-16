@@ -14,6 +14,7 @@ from decks.api.deck.payloads import (
     SlideAdd,
     SlideIndex,
     SlideMove,
+    SlidePreviewBody,
     SlideSave,
 )
 from decks.api.deps import ProjectLock
@@ -56,6 +57,19 @@ async def read_slide_html(
     if page.html is None:
         return Response(status_code=304, headers=headers)
     return HTMLResponse(page.html, headers=headers)
+
+
+@router.post(
+    SLIDES + "/preview",
+    summary=DeckDocs.PREVIEW.summary,
+    description=DeckDocs.PREVIEW.description,
+    response_class=HTMLResponse,
+    responses=DeckResponses.PREVIEW,
+)
+async def preview_slide(
+    project_id: ProjectId, body: SlidePreviewBody, decks: DeckServiceDep
+) -> HTMLResponse:
+    return HTMLResponse(await decks.preview_page(project_id, body.html, body.number))
 
 
 @router.put(

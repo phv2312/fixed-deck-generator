@@ -38,6 +38,14 @@ class DeckResponses:
         HTTPStatus.NOT_MODIFIED: {"description": "The client already has this page"},
         HTTPStatus.NOT_FOUND: NOT_FOUND,
     }
+    PREVIEW: ClassVar[Responses] = {
+        HTTPStatus.OK: {
+            "description": "HTML page of the slide",
+            "content": {"text/html": {"example": "<!DOCTYPE html><html>…</html>"}},
+        },
+        HTTPStatus.NOT_FOUND: ErrorResponse(ProjectNotFoundError).to_openapi(),
+        HTTPStatus.UNPROCESSABLE_ENTITY: ErrorResponse(SlideParseError).to_openapi(),
+    }
     SAVE: ClassVar[Responses] = {
         HTTPStatus.OK: ExampleResponse(DeckExamples.DECK).to_openapi(),
         HTTPStatus.NOT_FOUND: NOT_FOUND,

@@ -10,7 +10,7 @@ from decks.agents.deck.services.placeholder import SlidePlaceholder
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
 from decks.agents.exceptions import PlanIncompleteError, PlanNotApprovedError, SlideNotWrittenError
-from decks.agents.models import DeckProgress, DeckReady, PlanUpdated, SlideIssue
+from decks.agents.models import DeckReady, PlanUpdated, SlideIssue, SlideReady
 from decks.agents.usage import BudgetCheck, UsageMeter
 from decks.models.plan import Plan, PlannedSlide, PlannedSlideInput
 from decks.models.slides import Deck, Slide
@@ -191,7 +191,15 @@ class DeckGenerator:
             errors = len(written.errors)
             warnings = [f"slide {draft.id}: {errors} error(s) remain"] if errors else []
             made = MadeSlide(slide, written.slide_issues(draft.id), warnings)
-        await self._sink.emit(DeckProgress(index=brief.number, total=total, slide_id=draft.id))
+        await self._sink.emit(
+            SlideReady(
+                index=brief.number,
+                total=total,
+                slide_id=draft.id,
+                html=made.slide.html,
+                stood_in=made.stood_in,
+            )
+        )
         return made
 
     async def _write(self, brief: SlideBrief) -> WrittenSlide:

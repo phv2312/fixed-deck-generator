@@ -38,7 +38,7 @@ Each feature is one folder in `decks/api/`.
 | `projects/` | List, create, read and delete projects. |
 | `chat/` | Send a message, read the history, read a large tool value. |
 | `plan/` | Read and approve the plan. |
-| `deck/` | Read the deck and the page of a slide. Save, add, delete and move slides. Edit an element with AI. |
+| `deck/` | Read the deck and the page of a slide. Show a slide that is not saved. Save, add, delete and move slides. Edit an element with AI. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
 | `usage/` | Read the token usage of a project, and change its budget. |
 
@@ -144,6 +144,7 @@ sequenceDiagram
 - The `iframe` has `sandbox="allow-same-origin"` and no scripts. The editor reads and changes its DOM from outside.
 - The editor sends the `<section>` of the slide, without the page number. The server also removes a page number that it finds.
 - Each save sends one slide. A client sends saves one after the other, each with the latest revision, and it undoes a change that the server refuses.
+- **Preview.** `POST …/slides/preview` takes the `html` of one section, as a `slide_ready` event has it, and a page `number`. It returns the same page as the slide page, in the theme of the plan. The server saves nothing. It takes no project lock, so it works while a chat turn runs. The event holds no pictures and no stylesheet. The page has them.
 - **AI edit.** `POST …/slides/{index}/ai-edit` takes the `outer_html` of one element and an instruction. It returns the new `outer_html`. The server saves nothing. The client puts the fragment in the DOM and saves the slide with `PUT`. The call needs a project that has tokens left (409 `TokenBudgetExceededError`).
 
 ## Security guards
