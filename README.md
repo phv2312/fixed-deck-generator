@@ -4,26 +4,9 @@
 [![pytest](https://github.com/phv2312/fixed-deck-generator/actions/workflows/pytest.yml/badge.svg)](https://github.com/phv2312/fixed-deck-generator/actions/workflows/pytest.yml)
 
 
-Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a
-plan. A slide writer agent then writes the HTML of each slide, with its own layout and diagrams.
-Rules and headless Chrome check each slide, and a critic looks at its picture. You can then edit
-a slide in the browser, by hand or with an instruction in plain words.
+![Demo: create a deck, answer the interview, approve the plan, and watch the slides appear](docs/images/demo.gif)
 
-You can upload your own pictures in the chat and mention one, for example `Use @u1 on the title
-slide`.
-
-```mermaid
-flowchart LR
-    Chat[Chat] --> Interview[Interview agent]
-    Interview --> Plan[Plan]
-    Plan --> Gen[DeckGenerator]
-    Gen --> Writer[SlideWriter]
-    Writer --> Check[Rules and Chrome]
-    Check --> Critic[SlideCritic]
-    Critic --> Deck[deck.json]
-    Check -.->|issues| Writer
-    Critic -.->|issues| Writer
-```
+Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a plan. A slide writer agent then writes the HTML of each slide, with its own layout and diagrams. Rules and headless Chrome check each slide, and a critic looks at its picture. You can then edit a slide in the browser, by hand or with an instruction in plain words.
 
 ## Quick start
 
