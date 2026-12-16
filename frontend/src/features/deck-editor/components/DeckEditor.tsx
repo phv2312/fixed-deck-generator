@@ -14,8 +14,6 @@ interface DeckEditorProps {
   projectId: string;
   /** True while the assistant works on the deck. The editor shows it and takes no edit. */
   locked: boolean;
-  /** Opens the chat sidebar. */
-  onAskAi: () => void;
   /** Opens what adds a slide. */
   onAddSlide: (afterId: string | null) => void;
   /** A slide to show once the deck has it, such as one that was just added. */
@@ -24,7 +22,7 @@ interface DeckEditorProps {
   leading?: React.ReactNode;
 }
 
-export function DeckEditor({ projectId, locked, onAskAi, onAddSlide, focusSlide, leading }: DeckEditorProps): React.JSX.Element {
+export function DeckEditor({ projectId, locked, onAddSlide, focusSlide, leading }: DeckEditorProps): React.JSX.Element {
   const editor = useDeckEditor(projectId, locked);
   useSlideFocus(editor, focusSlide);
   const { deck, slide, query } = editor;
@@ -48,7 +46,7 @@ export function DeckEditor({ projectId, locked, onAskAi, onAddSlide, focusSlide,
             disabled={locked || editor.saving || editor.aiBusy} onAdd={onAddSlide} />
         </Box>
         <div className="flex min-w-0 flex-1 flex-col gap-3 p-3 lg:min-h-0">
-          <EditorBar editor={editor} onAskAi={onAskAi} />
+          <EditorBar editor={editor} />
           {/* The stage is sized from this box, so the whole slide fits without scrolling. */}
           <div className="flex justify-center lg:min-h-0 lg:flex-1 lg:items-start lg:[container-type:size]">
             <SlideStage editor={editor} />

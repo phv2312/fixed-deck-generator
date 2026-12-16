@@ -20,7 +20,7 @@ export const EDITOR_TEXTS = {
   stageHint: "Di chuột để xem từng khối. Bấm vào chữ hoặc ô bảng để sửa nội dung, bấm vào khối khác để chọn.",
   bar: {
     undo: "Hoàn tác", redo: "Làm lại", delete: "Xóa khối", duplicate: "Nhân đôi khối",
-    askAi: "Sửa bằng AI", assistant: "Trợ lý", table: "Bảng",
+    askAi: "Sửa bằng AI", table: "Bảng",
     saving: "Đang lưu", saved: "Đã lưu",
     tableOps: {
       addRow: "Thêm hàng", removeRow: "Xóa hàng", addColumn: "Thêm cột", removeColumn: "Xóa cột",

@@ -25,8 +25,7 @@ export function ProjectPage(): React.JSX.Element {
         <main aria-label={PAGE_TEXTS.rightPane} className={`min-h-0 overflow-y-auto p-6 ${chatOpen ? "lg:col-start-2" : "lg:col-start-1"} lg:row-start-1 lg:p-4`}>
           {project.isPending ? <LoadingState /> : null}
           {project.isError ? <ErrorState error={project.error} onRetry={retry} /> : null}
-          {project.data ? <ProjectPane project={project.data} turn={turn} onAskAi={() => setChatOpen(true)}
-            chatToggle={<ChatToggle open={chatOpen} onToggle={() => setChatOpen(!chatOpen)} />} /> : null}
+          {project.data ? <ProjectPane project={project.data} turn={turn} chatToggle={<ChatToggle open={chatOpen} onToggle={() => setChatOpen(!chatOpen)} />} /> : null}
         </main>
         <ChatSidebar projectId={projectId} turn={turn} unavailable={project.isError} open={chatOpen} />
       </div>
