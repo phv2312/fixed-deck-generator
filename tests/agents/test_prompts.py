@@ -19,10 +19,9 @@ def make_plan() -> Plan:
         theme="green",
         meta={"audience": "engineers"},
         slides=[
-            PlannedSlide(id="p1", kind="cover", purpose="open", title="One"),
+            PlannedSlide(id="p1", purpose="open", title="One"),
             PlannedSlide(
                 id="p2",
-                kind="figure",
                 purpose="show",
                 title="Two",
                 content=ContentBlock(summary="the point", image="assets/u1.png", source=""),

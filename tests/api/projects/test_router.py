@@ -117,9 +117,7 @@ async def test_unnamed_project_takes_the_title_of_its_first_plan_slide(
     created = response.json()
     assert created["name"] == ""
     container: Container = app.state.container
-    plan = Plan(
-        slides=[PlannedSlide(id="s1", purpose="Open", title="Rate Limit là gì?", kind="title")]
-    )
+    plan = Plan(slides=[PlannedSlide(id="s1", purpose="Open", title="Rate Limit là gì?")])
     await (await container.repositories.for_project(created["id"])).plan.save(plan)
     body = (await client.get(f"/api/v1/projects/{created['id']}")).json()
     assert body["name"] == "Rate Limit là gì?"

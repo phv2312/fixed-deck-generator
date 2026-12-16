@@ -18,8 +18,8 @@ class PlanAdvisor:
             )
         if not plan.slides:
             return (
-                "Call add_plan_slides once with every slide. The first has kind cover; "
-                "the last has kind closing."
+                "Call add_plan_slides once with every slide. The first is the cover; "
+                "the last is the closing."
             )
         issues = self.issues(plan)
         if issues:

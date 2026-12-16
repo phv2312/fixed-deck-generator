@@ -52,12 +52,11 @@ class InterviewService:
         after_id: str | None,
         purpose: str,
         title: str,
-        kind: str | None,
         content: ContentBlock,
     ) -> tuple[PlannedSlide, Plan]:
         self._require_meta(await self._plan.get())
         draft, saved = await self._plan.add_slide(
-            after_id=after_id, purpose=purpose, title=title, kind=kind, content=content
+            after_id=after_id, purpose=purpose, title=title, content=content
         )
         await self._sink.emit(PlanUpdated.of(saved))
         return draft, saved

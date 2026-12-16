@@ -149,9 +149,7 @@ class DeckGenerator:
             errors = len(written.errors)
             warnings = [f"slide {draft.id}: {errors} error(s) remain"] if errors else []
             made = MadeSlide(slide, written.slide_issues(draft.id), warnings)
-        await self._sink.emit(
-            DeckProgress(index=brief.number, total=total, slide_id=draft.id, kind=draft.kind or "")
-        )
+        await self._sink.emit(DeckProgress(index=brief.number, total=total, slide_id=draft.id))
         return made
 
     async def _write(self, brief: SlideBrief) -> WrittenSlide:

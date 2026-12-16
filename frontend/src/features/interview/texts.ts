@@ -30,7 +30,6 @@ export const INTERVIEW_TEXTS = {
     changesLabel: "Cần chỉnh sửa gì?",
     sendChanges: "Gửi chỉnh sửa",
     approved: "Đã duyệt kế hoạch",
-    kindUnknown: "Chưa chọn loại slide",
     waiting: "Trợ lý đang làm việc. Bạn trả lời được khi nó xong.",
   },
   build: {

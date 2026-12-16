@@ -3,7 +3,6 @@ from collections.abc import Mapping
 from agents import RunConfig
 
 from decks.agents.context import ProjectContext
-from decks.agents.deck.models import BLANK_KIND
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.images import SlideImages
 from decks.agents.deck.services.placeholder import SlidePlaceholder
@@ -153,7 +152,6 @@ class DeckService:
                 after_id=after_id,
                 title=instruction[:TITLE_CHARS],
                 purpose=instruction,
-                kind=BLANK_KIND,
             )
             # The writer must see the slide at its place, so move it before it draws.
             await self._place_first(ops, result.slide_id, after_id, deck)

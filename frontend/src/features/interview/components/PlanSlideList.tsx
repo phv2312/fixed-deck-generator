@@ -21,12 +21,7 @@ export function PlanSlideList({ slides }: { slides: PlanSlide[] }): React.JSX.El
             {position + 1}
           </Typography>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex flex-wrap justify-between gap-2">
-              <Typography sx={{ fontWeight: 600 }}>{slide.title}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {slide.kind ?? INTERVIEW_TEXTS.plan.kindUnknown}
-              </Typography>
-            </div>
+            <Typography sx={{ fontWeight: 600 }}>{slide.title}</Typography>
             <Typography variant="body2" color="text.secondary">
               {slide.summary || slide.purpose || INTERVIEW_TEXTS.plan.noSummary}
             </Typography>

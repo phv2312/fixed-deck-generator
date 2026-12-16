@@ -20,7 +20,6 @@ def plan() -> Plan:
     slides = [
         PlannedSlide(
             id=f"p{i}",
-            kind="flow",
             purpose="explain",
             title=f"Slide {i}",
             content=ContentBlock(summary="A fact."),

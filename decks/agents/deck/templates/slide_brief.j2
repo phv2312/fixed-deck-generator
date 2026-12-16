@@ -9,7 +9,7 @@ Write slide {{ brief.number }} of {{ brief.total }}. Its input:
 {{ brief.request }}
 
 Notes:
-- `kind` is only a hint of the plan; choose the layout that explains the slide best.
+- Choose the layout that explains the slide best.
 {% if brief.picture %}
 - Show the uploaded picture `assets/{{ brief.picture }}` on this slide with an `<img>` in an `abs` box. It shows: {{ brief.picture_alt or "no description" }}. You cannot see it, so do not invent labels on it.
 {% elif brief.pictures %}

@@ -45,7 +45,7 @@ class ContentSeries(BaseModel):
 
 
 class ContentBlock(BaseModel):
-    """Semantic content of a slide. It does not depend on one slide kind."""
+    """Semantic content of a slide. It does not depend on a layout."""
 
     summary: str = Field(default="", description="One or two sentences of the key message.")
     points: list[str] = Field(default_factory=list, description="Bullet-style statements.")
@@ -63,17 +63,16 @@ class ContentBlock(BaseModel):
 class PlannedSlidePatch(BaseModel):
     """Fields of a slide draft to change. A field left as ``None`` stays as it is."""
 
-    kind: str | None = None
     purpose: str | None = None
     title: str | None = None
     content: ContentBlock | None = None
 
 
 class PlannedSlide(BaseModel):
-    """One slide of the plan: purpose, title, optional kind and semantic content."""
+    """One slide of the plan: purpose, title and semantic content."""
 
     id: str
-    kind: str | None = None
+    added: bool = False  # the user added it by hand, so it is never the cover or the end
     purpose: str
     title: str
     content: ContentBlock = Field(default_factory=ContentBlock)
@@ -81,7 +80,7 @@ class PlannedSlide(BaseModel):
     @property
     def summary(self) -> str:
         picture = f" (image: {self.content.image})" if self.content.image else ""
-        return f"{self.id} [{self.kind or '?'}] {self.title} - {self.purpose}{picture}"
+        return f"{self.id} {self.title} - {self.purpose}{picture}"
 
     @property
     def picture(self) -> ImageRef | None:
@@ -90,7 +89,7 @@ class PlannedSlide(BaseModel):
 
     @property
     def as_text(self) -> str:
-        return self.model_dump_json(include={"kind", "title", "content"})
+        return self.model_dump_json(include={"title", "content"})
 
     def patched(self, patch: PlannedSlidePatch) -> Self:
         changes = patch.model_dump(exclude_none=True, exclude={"content"})
@@ -100,16 +99,10 @@ class PlannedSlide(BaseModel):
 
 
 class PlannedSlideInput(BaseModel):
-    """One slide to add to the plan: purpose, title, a layout hint and content."""
+    """One slide to add to the plan: purpose, title and content."""
 
     purpose: str = Field(description="Why the slide exists.")
     title: str = Field(description="Slide title, a statement.")
-    kind: str = Field(
-        description=(
-            "A free-text hint of the layout, such as cover, closing, comparison, flow or "
-            "architecture. The slide writer may choose another layout."
-        )
-    )
     content: ContentBlock = Field(description="Semantic content of the slide.")
 
 
@@ -163,7 +156,6 @@ class Plan(BaseModel):
         return [
             PlannedSlide(
                 id=f"p{first + offset}",
-                kind=item.kind,
                 purpose=item.purpose,
                 title=item.title,
                 content=item.content,

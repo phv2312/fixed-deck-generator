@@ -7,7 +7,6 @@ export interface Question {
 
 export interface PlanSlide {
   id: string;
-  kind: string | null;
   purpose: string;
   title: string;
   summary: string;
