@@ -4,8 +4,9 @@ import Typography from "@mui/material/Typography";
 import { BuildWorkspace, type BuildSlides } from "@/features/deck-editor";
 import { BuildChecklist } from "@/features/interview";
 import type { Phase } from "@/features/projects";
-import { CancelRunButton, RunNotice, runProgress } from "@/features/runs";
+import { CancelRunButton, isBusy, RunNotice, runProgress } from "@/features/runs";
 import { BuiltDeck } from "@/pages/project/BuiltDeck";
+import { QuestionBox } from "@/pages/project/QuestionBox";
 import { useDeckRun } from "@/pages/project/useDeckRun";
 import { PAGE_TEXTS } from "@/pages/texts";
 
@@ -35,12 +36,18 @@ function Building({ projectId, progress, chatToggle }: { projectId: string; prog
 export function DeckPane({ projectId, phase, locked, chatToggle }: DeckPaneProps): React.JSX.Element {
   const texts = PAGE_TEXTS.deck;
   const { run, refresh } = useDeckRun(projectId, phase);
-  const notice = <RunNotice projectId={projectId} run={run} locked={locked} onRetried={refresh} />;
+  const busy = locked || (run?.orchestrating ?? false);
+  const notice = (
+    <>
+      <RunNotice projectId={projectId} run={run} locked={busy} onRetried={refresh} />
+      <QuestionBox projectId={projectId} locked={busy} poll={isBusy(run)} onAnswered={refresh} />
+    </>
+  );
   if (phase === "generated") {
     return (
       <div className="flex h-full min-h-0 flex-col gap-2">
         {notice}
-        <div className="min-h-0 flex-1"><BuiltDeck projectId={projectId} locked={locked} chatToggle={chatToggle} /></div>
+        <div className="min-h-0 flex-1"><BuiltDeck projectId={projectId} locked={busy} chatToggle={chatToggle} /></div>
       </div>
     );
   }

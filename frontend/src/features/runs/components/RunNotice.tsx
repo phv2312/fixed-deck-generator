@@ -1,6 +1,7 @@
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 
+import { CancelRunButton } from "@/features/runs/components/CancelRunButton";
 import { useRetryRun } from "@/features/runs/queries";
 import { RUN_TEXTS } from "@/features/runs/texts";
 import type { Run } from "@/features/runs/types";
@@ -27,9 +28,17 @@ function HeldAlert({ projectId, run, locked, onRetried }: RunNoticeProps & { run
   );
 }
 
-/** What the user must know about a run that ended: slides that are held or kept, a failure or a stop. */
+/** What the user must know about a run: writers at work, held or kept slides, a failure or a stop. */
 export function RunNotice(props: RunNoticeProps): React.JSX.Element | null {
   const { run } = props;
+  if (run?.status === "running") {
+    const count = run.slides.filter((slide) => slide.status === "queued" || slide.status === "writing").length;
+    return (
+      <Alert severity="info" action={<CancelRunButton projectId={props.projectId} onDone={props.onRetried} />}>
+        {RUN_TEXTS.writing(count)}
+      </Alert>
+    );
+  }
   if (run?.status === "failed") return <Alert severity="error">{RUN_TEXTS.failed}</Alert>;
   if (run?.status === "cancelled") return <Alert severity="info">{RUN_TEXTS.cancelled}</Alert>;
   if (run?.status !== "done") return null;
