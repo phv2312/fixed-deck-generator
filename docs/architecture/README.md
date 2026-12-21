@@ -6,7 +6,8 @@ This folder shows how the system is built. Read it before you change more than o
 |---|---|
 | [slide-html.md](slide-html.md) | What a slide is, the contract that its HTML must follow, and the checks. |
 | [agent-layer.md](agent-layer.md) | The agents, one chat turn, phases, project files and the rules that must stay true. |
-| [deck-generation.md](deck-generation.md) | How `DeckGenerator` turns a plan into a deck. |
+| [deck-generation.md](deck-generation.md) | How a writer makes one slide of the plan. |
+| [orchestration.md](orchestration.md) | How the deck agent directs the writers: inbox, runs, reports, questions. |
 | [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose

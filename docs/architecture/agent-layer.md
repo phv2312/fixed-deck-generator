@@ -10,7 +10,7 @@ A user starts with a rough idea. That is not enough to make good slides. Thus th
 
 The user reads the plan and approves it. This is the point of control: no deck is built from a plan without approval.
 
-Then the user asks for the deck, and the **deck agent** takes over. It reads the same chat history, so the user does not repeat anything. It starts the generation. A **slide writer** writes the HTML of each slide, and a **slide critic** looks at the picture of it. See [deck generation](deck-generation.md).
+Then the user asks for the deck, and the **deck agent** takes over. It reads the same chat history, so the user does not repeat anything. It directs the writers ([orchestration](orchestration.md)). A **slide writer** writes the HTML of each slide, and a **slide critic** looks at the picture of it. See [deck generation](deck-generation.md).
 
 Later, the user can want to change only one table or one text. A chat turn is too much for that. A small **element editor** changes only that element, outside the chat.
 
@@ -26,9 +26,10 @@ flowchart LR
     Runner --> Deck[Deck agent]
     Interview -->|writes| Plan[(plan.json)]
     Plan -->|read by| Deck
-    Deck -->|generate_deck| Jobs[DeckJobs]
+    Deck -->|spawn_writer, steer, close| Jobs[DeckJobs]
+    Jobs -->|reports| Deck
     Jobs --> Gen[DeckGenerator]
-    Deck -->|other tools| Gen
+    Deck -->|set_theme, status| Gen
     Gen --> Writer[SlideWriter]
     Writer -.-> Critic[SlideCritic]
     Gen -->|writes| Built[(deck.json)]
@@ -82,14 +83,14 @@ If the turn fails, the client gets an error event, and then `Done`.
 | `interviewing` | The plan still misses something. | Interview | The plan is complete: `review`. |
 | `review` | The plan is complete. | Interview | The user approves: `approved`. |
 | `approved` | The user approved the plan. | Deck | The user asks for the deck. |
-| `generating` | A background run generates the deck. | Deck | Success: `generated`. Failure or cancel: `generated` with a deck, else `approved`. |
+| `generating` | A background run writes every slide. | Deck | Success: `generated`. Failure or cancel: `generated` with a deck, else `approved`. |
 | `generated` | The deck is ready. | Deck | The deck agent repairs or edits it. |
 
 The phase is not one field that each step writes. Until the build starts, the caller derives it with `Plan.phase(stored)`, where `stored` comes from `ProjectRepository.phase()`: `draft` before the first edit, then `interviewing` or `review` by what is missing, and `approved` when the plan is approved. Only the build writes a phase, `generating` or `generated`, to `state.json`. A plan edit does not touch the state, so the plan has no dependency on it.
 
 The user approves with a button of the client, not with a chat message. The API call is `POST …/plan/approve`.
 
-After the approval, the deck agent has no plan tool. It can start the generation, rewrite one slide, add new slides, read one slide, and check the deck. In `generated`, the user can still add a blank slide, copy a slide, remove a slide, or move a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved. A new slide that the user asks AI to write uses the `SlideWriter`. The deck agent does this with `add_slides`: it asks the user in the chat for what is missing, shows the new slides, and calls the tool after a yes. A chat message is enough here because the phase and the approval do not change. `DeckGenerator.add_slides` adds the drafts to the plan with `added`, writes only those slides, and inserts them in the deck. If it fails, the plan is as it was.
+After the approval, the deck agent has no plan tool. It directs the writers: it can generate the deck, rewrite slides, add new slides, change the theme, read the state and ask the user. In `generated`, the user can still add a blank slide, copy a slide, remove a slide, or move a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved. A new slide that the user asks AI to write uses the `SlideWriter`. Before the deck agent adds slides, it asks the user in the chat for what is missing and shows the new slides. A chat message is enough here because the phase and the approval do not change. A run that is cancelled removes the new plan slides that the deck does not have.
 
 ## Where to look
 
@@ -97,8 +98,8 @@ After the approval, the deck agent has no plan tool. It can start the generation
 |---|---|---|
 | `ProjectRunner` | Runs one chat turn and streams its events. | `agents/runner.py` |
 | Interview agent | Asks questions and edits the plan. | `agents/interview/` |
-| Deck agent | Starts the generation, rewrites one slide, adds new slides, reads and checks slides. Tools: `generate_deck`, `rewrite_slide`, `add_slides`, `read_slide`, `check_deck`. | `agents/deck/` |
-| `DeckJobs` | Generates the deck in the background: keeps, holds, retries and cancels. | `jobs/` |
+| Deck agent | Directs the writers. Tools: `spawn_writer`, `steer`, `set_theme`, `status`, `ask_user`, `close`. | `agents/deck/` |
+| `DeckJobs`, `Orchestrator` | Run the writers in the background, and wake the deck agent for their reports. | `jobs/` |
 | `DeckGenerator`, `SlideWriter`, `SlideCritic` | Write and review the slides. | `agents/deck/services/` |
 | `SlideOps` | Adds, copies, removes and moves slides. | `agents/deck/services/slide_ops.py` |
 | `ElementAiEditor` | Changes one element with an instruction. | `agents/element/` |
@@ -129,11 +130,12 @@ Each project has a budget of tokens, input plus output. The default is `DECKS_TO
 | Work | Where the tokens are counted | When they are stored |
 |---|---|---|
 | A chat turn | `ProjectRunner`, from the usage of the SDK run. | At the end of the turn, also when it failed or the client left. |
-| `rewrite_slide` and `add_slides` | `UsageMeter` of the `ProjectContext`. The writer and the critic add their usage to it. | With the turn. |
+| A turn that the orchestrator starts | As a chat turn. | At the end of the turn. |
+| A writer of a run | One `UsageMeter` for each slide. The writer and the critic add their usage to it. | After each slide. |
 | An AI edit of an element, and a slide that AI adds | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
 | The description of an upload | `UploadService`, with a `UsageMeter`. | At the end of the upload. |
 
-The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the finished SDK runs of this turn, and the main SDK run so far. `generate_deck`, `rewrite_slide` and `add_slides` call it, and the writer and the critic call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
+The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the finished SDK runs of this turn, and the main SDK run so far. `spawn_writer` calls it, and the writer and the critic call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
 
 A background run stores the tokens of each slide while a turn can run, so `UsageRepository` has its own lock for each project. A turn that used tokens sends a `usage` event before `done`.
 
@@ -172,6 +174,7 @@ This is not a chat turn. It has no chat history and no phase. The client sends t
 ## Read more
 
 - [Deck generation](deck-generation.md)
+- [Orchestration](orchestration.md)
 - [Slide HTML](slide-html.md)
 - [HTTP API](http-api.md)
 - [AI rules](../rules/ai/README.md): tools, context, streams, and sessions.
