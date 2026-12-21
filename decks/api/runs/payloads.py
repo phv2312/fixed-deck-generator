@@ -8,8 +8,8 @@ from decks.jobs.models import HoldCode, Run, RunStatus, SlideTask, TaskStatus
 class SlideTaskResponse(BaseModel):
     """One slide of a run."""
 
-    slide_id: str
-    status: TaskStatus
+    slide_id: str = Field(description="Id of the slide in the plan.")
+    status: TaskStatus = Field(description="How far the slide is.")
     hold: HoldCode | None = Field(description="Why the slide is held, or null.")
     html: str | None = Field(description="The written slide, as a preview, or null.")
 
@@ -22,9 +22,9 @@ class SlideTaskResponse(BaseModel):
 class RunResponse(BaseModel):
     """One generation of the deck."""
 
-    id: str
-    status: RunStatus
-    slides: list[SlideTaskResponse] = Field(description="The slides, in the order of the plan.")
+    id: str = Field(description="Run id.")
+    status: RunStatus = Field(description="The run goes on only while it is `running`.")
+    slides: list[SlideTaskResponse] = Field(description="One entry for each slide of the run.")
     kept: list[str] = Field(description="Slides edited during the run, which were left as is.")
 
     @classmethod

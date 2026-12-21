@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import { changesDeck, changesPlan, useChatTurn, type ChatTurn } from "@/features/chat";
+import { changesDeck, changesPlan, changesRun, useChatTurn, type ChatTurn } from "@/features/chat";
 import { refreshDeck } from "@/features/deck-editor";
 import { refreshPlan } from "@/features/interview";
 import { invalidateProjects } from "@/features/projects";
+import { refreshRun } from "@/features/runs";
 import { refreshUsage } from "@/features/usage";
 
 const BUDGET_ERROR_CODE = "TokenBudgetExceededError";
@@ -19,6 +20,7 @@ export function useProjectTurn(projectId: string): ChatTurn {
         void invalidateProjects(client);
       }
       if (changesDeck(event)) void refreshDeck(client, projectId);
+      if (changesRun(event)) void refreshRun(client, projectId);
       if (event.type === "usage" || event.type === "done") void refreshUsage(client, projectId);
     },
     // Another tab can have used the budget, so the tab shows the blocked state after the refusal.

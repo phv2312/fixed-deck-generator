@@ -13,21 +13,29 @@ interface RunNoticeProps {
   onRetried: () => void;
 }
 
-/** What the user must know about a run that ended: slides that are held or kept, or a failure. */
-export function RunNotice({ projectId, run, locked, onRetried }: RunNoticeProps): React.JSX.Element | null {
+function HeldAlert({ projectId, run, locked, onRetried }: RunNoticeProps & { run: Run }): React.JSX.Element | null {
   const retry = useRetryRun(projectId, onRetried);
-  if (run?.status === "failed") return <Alert severity="error">{RUN_TEXTS.failed}</Alert>;
-  if (run?.status !== "done") return null;
   const codes = run.slides.flatMap((slide) => (slide.hold === null ? [] : [slide.hold]));
+  if (codes.length === 0) return null;
+  const lines = [RUN_TEXTS.held(codes.length), ...new Set(codes.map((code) => RUN_TEXTS.hold[code])), ...(retry.isError ? [RUN_TEXTS.actionFailed] : [])];
+  return (
+    <Alert severity="warning" action={
+      <Button color="inherit" size="small" disabled={locked || retry.isPending} onClick={() => retry.mutate()}>{RUN_TEXTS.retry}</Button>
+    }>
+      {lines.join(" ")}
+    </Alert>
+  );
+}
+
+/** What the user must know about a run that ended: slides that are held or kept, a failure or a stop. */
+export function RunNotice(props: RunNoticeProps): React.JSX.Element | null {
+  const { run } = props;
+  if (run?.status === "failed") return <Alert severity="error">{RUN_TEXTS.failed}</Alert>;
+  if (run?.status === "cancelled") return <Alert severity="info">{RUN_TEXTS.cancelled}</Alert>;
+  if (run?.status !== "done") return null;
   return (
     <>
-      {codes.length > 0 ? (
-        <Alert severity="warning" action={
-          <Button color="inherit" size="small" disabled={locked || retry.isPending} onClick={() => retry.mutate()}>{RUN_TEXTS.retry}</Button>
-        }>
-          {[RUN_TEXTS.held(codes.length), ...new Set(codes.map((code) => RUN_TEXTS.hold[code])), ...(retry.isError ? [RUN_TEXTS.actionFailed] : [])].join(" ")}
-        </Alert>
-      ) : null}
+      <HeldAlert {...props} run={run} />
       {run.kept.length > 0 ? <Alert severity="info">{RUN_TEXTS.kept(run.kept.length)}</Alert> : null}
     </>
   );

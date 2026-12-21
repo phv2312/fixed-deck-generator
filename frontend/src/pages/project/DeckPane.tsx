@@ -12,8 +12,6 @@ import { PAGE_TEXTS } from "@/pages/texts";
 interface DeckPaneProps {
   projectId: string;
   phase: Phase;
-  /** The slides that are done while the deck builds, from the running turn. */
-  progress: BuildSlides | null;
   /** True while the assistant works. The editor takes no edit. */
   locked: boolean;
   chatToggle: React.ReactNode;
@@ -34,7 +32,7 @@ function Building({ projectId, progress, chatToggle }: { projectId: string; prog
 }
 
 /** The deck editor once the deck is built; before that, the state of the build. */
-export function DeckPane({ projectId, phase, progress, locked, chatToggle }: DeckPaneProps): React.JSX.Element {
+export function DeckPane({ projectId, phase, locked, chatToggle }: DeckPaneProps): React.JSX.Element {
   const texts = PAGE_TEXTS.deck;
   const { run, refresh } = useDeckRun(projectId, phase);
   const notice = <RunNotice projectId={projectId} run={run} locked={locked} onRetried={refresh} />;
@@ -59,7 +57,7 @@ export function DeckPane({ projectId, phase, progress, locked, chatToggle }: Dec
   return (
     <Building
       projectId={projectId}
-      progress={running ? runProgress(run) : progress}
+      progress={running ? runProgress(run) : null}
       chatToggle={running ? <>{chatToggle}<CancelRunButton projectId={projectId} onDone={refresh} /></> : chatToggle}
     />
   );
