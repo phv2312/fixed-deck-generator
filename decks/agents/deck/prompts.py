@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from pathlib import Path
 
 from decks.agents.deck.models import FewShot, SlideBrief
@@ -27,6 +28,9 @@ class DeckPrompts:
 
     def retry(self, issues: list[Issue]) -> str:
         return self._templates.render("slide_retry.j2", issues=issues)
+
+    def decision(self, question: str, answers: Sequence[str], text: str) -> str:
+        return self._templates.render("decision.j2", question=question, answers=answers, text=text)
 
     @property
     def reviewer(self) -> str:

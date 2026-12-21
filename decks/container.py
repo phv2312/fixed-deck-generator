@@ -13,6 +13,7 @@ from openai.types.shared import Reasoning
 from decks.agents.context import ProjectContext
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
+from decks.agents.deck.services.decision import DecisionModel
 from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.agents.deck.services.routing import Deployments
 from decks.agents.deck.services.writer import SlideWriter
@@ -116,6 +117,16 @@ class Container:
         )
 
     @cached_property
+    def decisions(self) -> DecisionModel:
+        from decks.agents.deck.factories import build_decision_agent
+
+        easy = self._settings.azure.easy_deployment
+        run_config = (
+            self.run_config if easy is None else replace(self.run_config, model=self._model(easy))
+        )
+        return DecisionModel(build_decision_agent(), self.prompts, run_config)
+
+    @cached_property
     def slide_writer(self) -> SlideWriter:
         from decks.agents.deck.factories import build_slide_writer_agent
 
@@ -133,6 +144,7 @@ class Container:
                 normal=azure.deployment, easy=azure.easy_deployment, hard=azure.hard_deployment
             ),
             run_configs={d: replace(self.run_config, model=self._model(d)) for d in others},
+            decisions=self.decisions,
         )
 
     @cached_property

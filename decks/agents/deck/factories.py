@@ -24,6 +24,11 @@ def build_slide_writer_agent() -> Agent[None]:
     return Agent[None](name="slide-writer", instructions=prompts.writer(FewShotLibrary().load()))
 
 
+def build_decision_agent() -> Agent[None]:
+    """The agent that answers one closed question with one word. It has no tools."""
+    return Agent[None](name="decision", instructions="Answer the question with one word.")
+
+
 def build_slide_reviewer_agent() -> Agent[None]:
     """The agent that looks at a slide and answers with a ``Review``. It has no tools."""
     return Agent[None](

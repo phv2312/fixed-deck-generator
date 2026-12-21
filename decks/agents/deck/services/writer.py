@@ -12,6 +12,7 @@ from decks import limits
 from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
+from decks.agents.deck.services.decision import DecisionModel
 from decks.agents.deck.services.reviewer import ReviewSession, SlideReviewer
 from decks.agents.deck.services.routing import Deployments, Route
 from decks.agents.exceptions import SlideNotWrittenError, SlideReportedError
@@ -22,6 +23,12 @@ from decks.slides.exceptions import ChromeFailedError, SlideParseError
 from decks.slides.models import Issue, SlideHtml
 
 logger = structlog.get_logger()
+
+NOT_A_SLIDE = (
+    "A writer had to answer with the HTML of a slide. Is the text a refusal or a question "
+    "(refusal), or a slide that is badly formed (broken)?"
+)
+NOT_A_SLIDE_ANSWERS = ("refusal", "broken")
 
 # Entered while the reviewer looks at a try.
 type ReviewStage = Callable[[], AbstractAsyncContextManager[None]]
@@ -48,6 +55,7 @@ class SlideWriter:
         concurrency: int,
         deployments: Deployments | None = None,
         run_configs: Mapping[str, RunConfig] | None = None,
+        decisions: DecisionModel | None = None,
     ) -> None:
         self._agent = agent
         self._prompts = prompts
@@ -58,6 +66,7 @@ class SlideWriter:
         self._gate = asyncio.Semaphore(concurrency)
         self._deployments = deployments or Deployments(normal="default")
         self._run_configs = run_configs or {}  # of the deployments that are not ``normal``
+        self._decisions = decisions
 
     def route(self, brief: SlideBrief, *, escalations: int = 0) -> Route:
         return Route.of(brief.slide_type, self._deployments, escalations=escalations)
@@ -133,6 +142,8 @@ class SlideWriter:
             except SlideParseError as error:
                 issues = [Issue(code="root", message=str(error))]
                 cause = str(error)
+                if best is None:
+                    await self._raise_refusal(brief.slide_id, reply, meter, budget_check, beat)
             else:
                 issues, verdict = await self._check(
                     slide, brief, meter, images, budget_check, beat, session, reviewing
@@ -158,6 +169,31 @@ class SlideWriter:
     def _carried(prompt: str, reply: str, retry: TResponseInputItem) -> list[TResponseInputItem]:
         """The conversation for another deployment: the texts, without the items of the first."""
         return [{"role": "user", "content": prompt}, {"role": "assistant", "content": reply}, retry]
+
+    async def _raise_refusal(
+        self,
+        slide_id: str,
+        reply: str,
+        meter: UsageMeter,
+        budget_check: BudgetCheck | None,
+        beat: Heartbeat,
+    ) -> None:
+        """Stop the tries when the writer refused in words instead of with a report.
+
+        Code cannot tell such a reply from a broken slide, so the decision model does. When it
+        does not know, the writer is asked again.
+        """
+        if self._decisions is None or "<section" in reply.lower():
+            return
+        if budget_check is not None:
+            await budget_check()
+        beat()
+        answer = await self._decisions.decide(NOT_A_SLIDE, NOT_A_SLIDE_ANSWERS, reply, meter=meter)
+        beat()
+        if answer == "refusal":
+            said = " ".join(reply.split())[: limits.ERROR_DETAIL_CHARS.value]
+            reason = f"the writer answered with words, not a slide: {said}"
+            raise SlideReportedError(slide_id, reason, "needs_orchestrator", [])
 
     @staticmethod
     def _raise_report(slide_id: str, reply: str) -> None:
