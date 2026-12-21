@@ -88,7 +88,8 @@ async def test_a_slide_runs_no_script_and_reads_no_file(tmp_path: Path) -> None:
     slide = SlideHtml(
         text=f'<section class="slide"><iframe src="{secret.as_uri()}" '
         'style="width:1280px;height:720px;border:0"></iframe>'
-        f"<script>location.href='{secret.as_uri()}'</script></section>"
+        f"<script>location.href='{secret.as_uri()}'</script>"
+        f'<META http-equiv="refresh" content="0;url={secret.as_uri()}"></section>'
     )
     png = await SlideRenderer(Chrome(), DeckPages()).png(slide, "green")
     with Image.open(BytesIO(png)) as image:

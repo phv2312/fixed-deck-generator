@@ -11,6 +11,7 @@ type Severity = Literal["error", "warning"]
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 _SECTION = re.compile(r"<section\b[^>]*>.*</section>", re.DOTALL | re.IGNORECASE)
 _SECTION_END = re.compile(r"</section>\s*$", re.IGNORECASE)
+_META = re.compile(r"<(?=meta\b)", re.IGNORECASE)
 _PAGE_NUMBER = re.compile(r'<div class="pn">[^<]*</div>')
 _ASSET_SRC = re.compile(r"""src=(["'])assets/([A-Za-z0-9_.-]+)\1""")
 
@@ -48,6 +49,10 @@ class SlideHtml(BaseModel):
     def with_page_number(self, number: int) -> str:
         """The section with the page number box before its closing tag."""
         return _SECTION_END.sub(f'<div class="pn">{number}</div></section>', self.text)
+
+    def without_meta(self) -> Self:
+        """The slide with its ``<meta>`` tags as text: a refresh tag would leave the page."""
+        return self.model_copy(update={"text": _META.sub("&lt;", self.text)})
 
     def without_page_number(self) -> Self:
         """The slide without the page number box that a page adds, so that it is never saved."""
