@@ -22,7 +22,13 @@ class Chrome:
 
     CHROME_BAR = 160  # headless Chrome gives the page a shorter viewport than the window
     MEASURE_WINDOW = "--window-size=1400,900"
-    FLAGS = ("--headless=new", "--disable-gpu", "--hide-scrollbars")
+    # The page holds HTML that a model wrote: no host resolves, so it reaches no network.
+    FLAGS = (
+        "--headless=new",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+    )
 
     def __init__(
         self, *, executable: str | None = None, timeout: float = 40.0, concurrency: int = 2

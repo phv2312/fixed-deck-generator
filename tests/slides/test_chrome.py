@@ -1,5 +1,8 @@
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
+from threading import Thread
 
 import pytest
 from PIL import Image
@@ -37,3 +40,31 @@ async def test_slide_renders_to_a_canvas_sized_png() -> None:
     assert png.startswith(b"\x89PNG")
     with Image.open(BytesIO(png)) as image:
         assert image.size == (CANVAS_W, CANVAS_H)
+
+
+@pytest.fixture
+def server() -> Iterator[tuple[str, list[str]]]:
+    """A local HTTP server: its URL and the paths that were asked for."""
+    asked: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            asked.append(self.path)
+            self.send_response(204)
+            self.end_headers()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as httpd:
+        Thread(target=httpd.serve_forever, daemon=True).start()
+        yield f"http://127.0.0.1:{httpd.server_port}", asked
+        httpd.shutdown()
+
+
+@needs_chrome
+async def test_slide_reaches_no_network(server: tuple[str, list[str]]) -> None:
+    url, asked = server
+    slide = SlideHtml(
+        text=f'<section class="slide"><img src="{url}/img">'
+        f'<script>fetch("{url}/fetch")</script></section>'
+    )
+    await SlideRenderer(Chrome(), DeckPages()).png(slide, "green")
+    assert asked == []
