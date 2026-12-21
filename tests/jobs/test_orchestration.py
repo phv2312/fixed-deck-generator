@@ -219,7 +219,7 @@ async def test_a_theme_change_during_a_run_recolors_and_rechecks_the_deck(  # FR
     writer = fake_writer(wait)
     jobs = make_jobs(stores, repositories, writer)
     await spawn(jobs)
-    generator = DeckGenerator(project.plan, project.deck, project.assets, writer)
+    generator = DeckGenerator(project.plan, project.deck, project.assets, project.review, writer)
     await generator.set_theme("orange")
     release.set()
     await finished(jobs)

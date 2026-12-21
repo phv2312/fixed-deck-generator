@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from agents import OpenAIResponsesModel
 
 from decks.container import Container
 from decks.settings import Settings
@@ -69,10 +70,22 @@ async def test_the_writer_settings_have_defaults_and_read_the_environment(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert (settings.writer_max_attempts, settings.writer_concurrency) == (3, 4)
-    assert settings.critic_enabled
+    assert settings.reviewer_enabled
     monkeypatch.setenv("DECKS_WRITER_MAX_ATTEMPTS", "5")
     monkeypatch.setenv("DECKS_WRITER_CONCURRENCY", "2")
-    monkeypatch.setenv("DECKS_CRITIC_ENABLED", "false")
+    monkeypatch.setenv("DECKS_REVIEWER_ENABLED", "false")
     changed = Settings()
     assert (changed.writer_max_attempts, changed.writer_concurrency) == (5, 2)
-    assert not changed.critic_enabled
+    assert not changed.reviewer_enabled
+
+
+async def test_the_reviewer_uses_its_own_deployment_or_the_one_of_the_writer(  # FR-19
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with Container(settings) as container:
+        assert container.reviewer_run_config is container.run_config
+    monkeypatch.setenv("AZURE_OPENAI_REVIEWER_DEPLOYMENT", "judge")
+    async with Container(Settings()) as container:
+        model = container.reviewer_run_config.model
+        assert isinstance(model, OpenAIResponsesModel)
+        assert (model.model, container.openai_model.model) == ("judge", "gpt")

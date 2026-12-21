@@ -1,6 +1,7 @@
 import asyncio
 from collections import defaultdict
 from contextlib import AsyncExitStack
+from dataclasses import replace
 from functools import cached_property
 from typing import Self
 
@@ -12,7 +13,7 @@ from openai.types.shared import Reasoning
 from decks.agents.context import ProjectContext
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
-from decks.agents.deck.services.critic import SlideCritic
+from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
@@ -58,12 +59,12 @@ class Container:
 
     @cached_property
     def openai_model(self) -> OpenAIResponsesModel | OpenAIChatCompletionsModel:
-        azure = self._settings.azure
-        return (
-            OpenAIResponsesModel(model=azure.deployment, openai_client=self.azure_client)
-            if azure.api == "responses"
-            else OpenAIChatCompletionsModel(model=azure.deployment, openai_client=self.azure_client)
-        )
+        return self._model(self._settings.azure.deployment)
+
+    def _model(self, deployment: str) -> OpenAIResponsesModel | OpenAIChatCompletionsModel:
+        if self._settings.azure.api == "responses":
+            return OpenAIResponsesModel(model=deployment, openai_client=self.azure_client)
+        return OpenAIChatCompletionsModel(model=deployment, openai_client=self.azure_client)
 
     @cached_property
     def run_config(self) -> RunConfig:
@@ -98,11 +99,20 @@ class Container:
         return SlideChecker(LayoutMeasurer(self.chrome, self.pages))
 
     @cached_property
-    def critic(self) -> SlideCritic:
-        from decks.agents.deck.factories import build_slide_critic_agent
+    def reviewer_run_config(self) -> RunConfig:
+        deployment = self._settings.azure.reviewer_deployment
+        if deployment is None:
+            return self.run_config
+        return replace(self.run_config, model=self._model(deployment))
+
+    @cached_property
+    def reviewer(self) -> SlideReviewer:
+        from decks.agents.deck.factories import build_slide_reviewer_agent
 
         renderer = SlideRenderer(self.chrome, self.pages)
-        return SlideCritic(build_slide_critic_agent(), renderer, self.prompts, self.run_config)
+        return SlideReviewer(
+            build_slide_reviewer_agent(), renderer, self.prompts, self.reviewer_run_config
+        )
 
     @cached_property
     def slide_writer(self) -> SlideWriter:
@@ -113,7 +123,7 @@ class Container:
             build_slide_writer_agent(),
             self.prompts,
             self.checker,
-            self.critic if settings.critic_enabled else None,
+            self.reviewer if settings.reviewer_enabled else None,
             self.run_config,
             max_attempts=settings.writer_max_attempts,
             concurrency=settings.writer_concurrency,

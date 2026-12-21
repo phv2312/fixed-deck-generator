@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from decks.agents.deck.models import FewShot, SlideBrief
+from decks.models.review import Finding
 from decks.models.theme import TOKEN_ROLES
 from decks.prompting.services import PromptTemplates
 from decks.slides.models import Issue
@@ -9,7 +10,7 @@ TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 
 class DeckPrompts:
-    """The prompts of the deck agent, the slide writer and the slide critic."""
+    """The prompts of the deck agent, the slide writer and the slide reviewer."""
 
     def __init__(self, templates: PromptTemplates | None = None) -> None:
         self._templates = templates or PromptTemplates(TEMPLATE_DIR)
@@ -28,8 +29,11 @@ class DeckPrompts:
         return self._templates.render("slide_retry.j2", issues=issues)
 
     @property
-    def critic(self) -> str:
-        return self._templates.render("slide_critic.j2")
+    def reviewer(self) -> str:
+        return self._templates.render("slide_reviewer.j2")
 
-    def review(self, brief: str) -> str:
-        return self._templates.render("slide_review.j2", brief=brief)
+    def review(self, brief: str, html: str) -> str:
+        return self._templates.render("slide_review.j2", brief=brief, html=html)
+
+    def review_again(self, changes: str, findings: list[Finding]) -> str:
+        return self._templates.render("slide_review_again.j2", changes=changes, findings=findings)

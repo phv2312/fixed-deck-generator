@@ -1,10 +1,9 @@
-from unittest.mock import AsyncMock, create_autospec
+from unittest.mock import AsyncMock
 
 import pytest
 from agents.testing import ScriptedModel, assistant_message
 
 from decks.agents.deck.models import SlideBrief
-from decks.agents.deck.services.critic import SlideCritic
 from decks.agents.exceptions import SlideNotWrittenError
 from decks.agents.usage import UsageMeter
 from decks.models.plan import ContentBlock, Plan
@@ -73,21 +72,6 @@ async def test_no_section_in_any_try_raises(brief: SlideBrief) -> None:
         )
 
     assert info.value.slide_id == "p1"
-
-
-async def test_the_critic_runs_only_after_the_checks_pass(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message(BAD)], [assistant_message(SECTION)]])
-    checker = autospec_checker()
-    checker.check.side_effect = [[ERROR, ERROR], []]
-    critic = create_autospec(SlideCritic, instance=True)
-    critic.review = AsyncMock(return_value=[Issue(code="visual", message="arrow missing")])
-
-    written = await make_writer(model, checker, critic, max_attempts=2).write(
-        brief, meter=UsageMeter()
-    )
-
-    critic.review.assert_awaited_once()
-    assert [i.code for i in written.errors] == ["visual"]
 
 
 async def test_the_budget_is_checked_before_each_call(brief: SlideBrief) -> None:

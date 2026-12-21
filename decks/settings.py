@@ -18,6 +18,7 @@ class AzureOpenAISettings(BaseSettings):
     api_key: SecretStr
     api_version: str
     deployment: str
+    reviewer_deployment: str | None = None  # None: the reviewer uses `deployment` too
     api: Literal["chat_completions", "responses"] = "responses"
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
 
@@ -40,7 +41,7 @@ class Settings(BaseSettings):
     run_token_budget: int = Field(default=512_000, gt=0)  # tokens of one run of the writers
     task_token_budget: int = Field(default=150_000, gt=0)  # tokens of one slide in a run
     provider_retry_seconds: float = Field(default=1800, ge=0)  # wait for a failing model service
-    critic_enabled: bool = True  # a model looks at the picture of each slide
+    reviewer_enabled: bool = True  # a model looks at each slide that is written
     azure: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
     title: str = "Slide Deck Generator"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])

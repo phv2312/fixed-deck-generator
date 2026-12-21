@@ -1,11 +1,12 @@
 from collections.abc import Mapping
+from contextlib import nullcontext
 from typing import Self
 
 from decks.agents.context import ProjectContext
 from decks.agents.deck.models import CheckReport, MadeSlide, SlideBrief, WrittenSlide
 from decks.agents.deck.services.images import SlideImages
 from decks.agents.deck.services.placeholder import SlidePlaceholder
-from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.deck.services.writer import ReviewStage, SlideWriter
 from decks.agents.exceptions import PlanIncompleteError, PlanNotApprovedError
 from decks.agents.models import SlideIssue
 from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
@@ -15,6 +16,7 @@ from decks.models.theme import ThemeName
 from decks.repos import DeckRepository, PlanRepository
 from decks.repos.assets import AssetRepository
 from decks.repos.exceptions import SlideNotFoundError
+from decks.repos.review import ReviewRepository
 from decks.slides.models import SlideHtml
 
 
@@ -26,6 +28,7 @@ class DeckGenerator:
         plan: PlanRepository,
         deck: DeckRepository,
         assets: AssetRepository,
+        review: ReviewRepository,
         writer: SlideWriter,
         *,
         meter: UsageMeter | None = None,
@@ -34,6 +37,7 @@ class DeckGenerator:
         self._plan = plan
         self._deck = deck
         self._assets = assets
+        self._review = review
         self._writer = writer
         self._images = SlideImages(assets)
         self._meter = meter or UsageMeter()
@@ -45,6 +49,7 @@ class DeckGenerator:
             ctx.repos.plan,
             ctx.repos.deck,
             ctx.repos.assets,
+            ctx.repos.review,
             ctx.writer,
             meter=ctx.meter,
             budget_check=ctx.ensure_budget,
@@ -94,15 +99,26 @@ class DeckGenerator:
         if not plan.approved:
             raise PlanNotApprovedError
 
-    async def write(self, brief: SlideBrief, *, beat: Heartbeat = lambda: None) -> WrittenSlide:
+    async def write(
+        self,
+        brief: SlideBrief,
+        *,
+        beat: Heartbeat = lambda: None,
+        reviewing: ReviewStage = nullcontext,
+    ) -> WrittenSlide:
+        """Write the slide of ``brief``, and keep the verdict on it."""
         images: Mapping[str, str] = await self._images.uris(brief.picture_names)
-        return await self._writer.write(
+        written = await self._writer.write(
             brief,
             meter=self._meter,
             images=images,
             budget_check=self._budget_check,
             beat=beat,
+            reviewing=reviewing,
         )
+        if written.verdict is not None:
+            await self._review.record(written.verdict)
+        return written
 
     @staticmethod
     def stand_in(draft: PlannedSlide) -> MadeSlide:

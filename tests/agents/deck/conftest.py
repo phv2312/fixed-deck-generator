@@ -7,7 +7,7 @@ from agents.testing import ScriptedModel
 from decks.agents.deck.models import SlideBrief
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
-from decks.agents.deck.services.critic import SlideCritic
+from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.agents.deck.services.writer import SlideWriter
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
 
@@ -46,7 +46,7 @@ def run_config(model: ScriptedModel) -> RunConfig:
 def make_writer(
     model: ScriptedModel,
     checker: SlideChecker,
-    critic: SlideCritic | None = None,
+    reviewer: SlideReviewer | None = None,
     *,
     max_attempts: int = 3,
     concurrency: int = 2,
@@ -55,7 +55,7 @@ def make_writer(
         Agent[None](name="slide-writer", instructions="write"),
         DeckPrompts(),
         checker,
-        critic,
+        reviewer,
         run_config(model),
         max_attempts=max_attempts,
         concurrency=concurrency,

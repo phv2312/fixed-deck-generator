@@ -44,7 +44,7 @@ def test_interview_prompt_ends_with_the_state() -> None:
     [
         (DeckPrompts().deck(uploads="NONE"), "You are the deck agent."),
         (DeckPrompts().writer(FewShotLibrary().load()), "You write ONE slide"),
-        (DeckPrompts().critic, "You are a strict reviewer"),
+        (DeckPrompts().reviewer, "You are a strict reviewer"),
     ],
 )
 def test_prompts_render_completely(prompt: str, expected: str) -> None:
@@ -61,8 +61,8 @@ def test_writer_prompt_carries_the_contract_and_every_example() -> None:
     assert "var(--accent)" in system
 
 
-def test_critic_prompt_asks_for_visible_defects_only() -> None:
-    assert "Report only defects that you can see" in DeckPrompts().critic
+def test_reviewer_prompt_asks_for_visible_defects_only() -> None:
+    assert "Report only defects that you can see" in DeckPrompts().reviewer
 
 
 def test_the_brief_drops_the_picture_path_and_empty_fields() -> None:

@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Literal
 from uuid import uuid4
 
@@ -8,28 +7,17 @@ from pydantic import BaseModel, Field
 
 from decks.agents.deck.models import MadeSlide, Report, SpawnOrder
 from decks.jobs.exceptions import TaskCycleError
+from decks.models.holds import HoldCode
 from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck
 from decks.models.theme import ThemeName
 
 type RunStatus = Literal["running", "done", "cancelled", "failed"]
-type TaskStatus = Literal["queued", "writing", "done", "held"]
+type TaskStatus = Literal["queued", "writing", "reviewing", "done", "held"]
 type Actor = Literal["writer", "orchestrator", "human", "blocker", "nobody"]
 
 JOBS = "jobs"  # the recipient of the commands
 ORCHESTRATOR = "orchestrator"  # the recipient of the reports
-
-
-class HoldCode(StrEnum):
-    """Why a slide is held. A retry of the run writes the held slides again."""
-
-    PROVIDER = "provider"
-    BUDGET = "budget"
-    CRASHED = "crashed"
-    ERROR = "error"
-    REPORT = "report"  # the writer reported that it cannot write the slide
-    QUESTION = "question"  # only the user can decide
-    STALLED = "stalled"  # the writer went silent
 
 
 class SlideTask(BaseModel):
@@ -51,6 +39,7 @@ class SlideTask(BaseModel):
     refusal: str = ""  # the errors that remained last time
     repeats: int = 0  # times in a row that the same errors remained
     merged: bool = False  # the deck has it
+    reviewing: bool = False  # the reviewer looks at a try
 
     @property
     def status(self) -> TaskStatus:
@@ -58,6 +47,8 @@ class SlideTask(BaseModel):
             return "held"
         if self.made is not None:
             return "done"
+        if self.reviewing:
+            return "reviewing"
         return "writing" if self.starts else "queued"
 
     @property

@@ -1,6 +1,6 @@
 import asyncio
-from collections.abc import Callable
-from contextlib import nullcontext
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from functools import partial
 
@@ -34,6 +34,7 @@ BUDGET_QUESTION = "Slide {slide_id} đã hết ngân sách token. Bạn muốn l
 STALLED_QUESTION = "Trợ lý viết slide {slide_id} liên tục không phản hồi. Bạn muốn làm gì?"
 REPEATED_QUESTION = "Slide {slide_id} vẫn lỗi như cũ sau nhiều lần viết: {errors}. Làm gì tiếp?"
 KEPT_QUESTION = "Bạn đã sửa slide {slide_id} trong lúc viết lại, nên bản của bạn được giữ. Đổi ý?"
+ASKED_QUESTION = "Người kiểm tra hỏi về slide {slide_id}: {problem}"
 BUDGET_OPTIONS = ["Viết lại", "Giữ nguyên"]
 
 
@@ -163,6 +164,7 @@ class RunWorker:
         await self._stores.runs.save(self.run)
 
     async def _attempt(self, task: SlideTask, draft: PlannedSlide) -> None:
+        task.reviewing = False  # left over when the process died during a review
         if task.starts >= MAX_STARTS:
             return await self._hold(task, draft, HoldCode.CRASHED, "the process stopped")
         task.starts += 1
@@ -191,6 +193,7 @@ class RunWorker:
             self._repos.plan,
             self._repos.deck,
             self._repos.assets,
+            self._repos.review,
             self._writer,
             meter=meter,
             budget_check=partial(self._ensure_budget, task, meter),
@@ -252,7 +255,11 @@ class RunWorker:
         delay = FIRST_RETRY_SECONDS
         while True:
             try:
-                return await generator.write(brief, beat=partial(self._beat, task.slide_id))
+                return await generator.write(
+                    brief,
+                    beat=partial(self._beat, task.slide_id),
+                    reviewing=partial(self._reviewing, task),
+                )
             except TRANSIENT_ERRORS:
                 if loop.time() + delay > deadline:
                     raise
@@ -265,6 +272,16 @@ class RunWorker:
                 await asyncio.shield(self._repos.usage.record(used))
             await asyncio.sleep(delay)
             delay = min(delay * 2, MAX_RETRY_SECONDS)
+
+    @asynccontextmanager
+    async def _reviewing(self, task: SlideTask) -> AsyncGenerator[None]:
+        task.reviewing = True
+        try:
+            await self._stores.runs.save(self.run)
+            yield
+        finally:
+            task.reviewing = False
+            await self._stores.runs.save(self.run)
 
     def _beat(self, slide_id: str) -> None:
         self.beats[slide_id] = self._clock()
@@ -286,6 +303,10 @@ class RunWorker:
         """Keep the slide, and report the errors that remain in it."""
         slide = Slide(id=task.slide_id, html=written.html.text)
         task.made = MadeSlide(slide=slide)
+        for finding in written.verdict.findings if written.verdict else []:
+            if finding.kind == "ask":
+                text = ASKED_QUESTION.format(slide_id=slide.id, problem=finding.problem)
+                await self._ask(task, text)
         errors = "; ".join(sorted(f"[{i.code}] {i.message}" for i in written.errors))
         if not errors:
             task.report, task.refusal, task.repeats = Report(status="finished"), "", 0
@@ -404,7 +425,11 @@ class RunWorker:
 
     async def _recheck(self, deck: Deck) -> None:
         generator = DeckGenerator(
-            self._repos.plan, self._repos.deck, self._repos.assets, self._writer
+            self._repos.plan,
+            self._repos.deck,
+            self._repos.assets,
+            self._repos.review,
+            self._writer,
         )
         try:
             report = await generator.check(deck.slides, deck.theme)

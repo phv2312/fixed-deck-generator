@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide, PlannedSlideInput
+from decks.models.review import Verdict
 from decks.models.slides import Slide
 from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
@@ -182,6 +183,7 @@ class WrittenSlide(BaseModel):
 
     html: SlideHtml
     issues: list[Issue] = Field(default_factory=list)
+    verdict: Verdict | None = None  # of the reviewer, for this HTML
     attempts: int = 1
 
     @property
@@ -200,26 +202,6 @@ class MadeSlide(BaseModel):
     """One plan slide after its turn."""
 
     slide: Slide
-
-
-class CritiqueItem(BaseModel):
-    """One defect that the reviewer sees in the picture of a slide."""
-
-    where: str = Field(description="The element, named by its text.")
-    problem: str = Field(description="What is wrong.")
-    fix: str = Field(description="A concrete change in layout terms.")
-
-
-class Critique(BaseModel):
-    """The visual review of one slide: the defects that a reader sees."""
-
-    issues: list[CritiqueItem] = Field(description="At most 5, the worst first. Empty when good.")
-
-    def as_issues(self) -> list[Issue]:
-        return [
-            Issue(code="visual", message=f"{i.where}: {i.problem}. Fix: {i.fix}".strip())
-            for i in self.issues
-        ]
 
 
 class CheckReport(BaseModel):

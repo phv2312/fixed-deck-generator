@@ -1,11 +1,11 @@
 from agents import Agent, RunContextWrapper
 
 from decks.agents.context import ProjectContext
-from decks.agents.deck.models import Critique
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.examples import FewShotLibrary
 from decks.agents.deck.tools import DECK_TOOLS
 from decks.agents.upload.prompts import UploadPrompts
+from decks.models.review import Review
 
 
 def build_deck_agent() -> Agent[ProjectContext]:
@@ -24,6 +24,8 @@ def build_slide_writer_agent() -> Agent[None]:
     return Agent[None](name="slide-writer", instructions=prompts.writer(FewShotLibrary().load()))
 
 
-def build_slide_critic_agent() -> Agent[None]:
-    """The agent that looks at the picture of a slide and answers with a ``Critique``."""
-    return Agent[None](name="slide-critic", instructions=DeckPrompts().critic, output_type=Critique)
+def build_slide_reviewer_agent() -> Agent[None]:
+    """The agent that looks at a slide and answers with a ``Review``. It has no tools."""
+    return Agent[None](
+        name="slide-reviewer", instructions=DeckPrompts().reviewer, output_type=Review
+    )
