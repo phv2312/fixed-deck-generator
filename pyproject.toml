@@ -68,7 +68,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "HTTP feature layers"
 type = "layers"
-containers = ["decks.api.projects", "decks.api.chat", "decks.api.plan", "decks.api.deck", "decks.api.uploads", "decks.api.usage", "decks.api.runs"]
+containers = ["decks.api.projects", "decks.api.chat", "decks.api.plan", "decks.api.deck", "decks.api.uploads", "decks.api.usage", "decks.api.runs", "decks.api.publish"]
 layers = [
     "router",
     "deps | openapi",
@@ -139,6 +139,9 @@ source_modules = [
     "decks.api.uploads.models",
     "decks.api.uploads.exceptions",
     "decks.api.usage.services",
+    "decks.api.publish.services",
+    "decks.api.publish.models",
+    "decks.api.publish.exceptions",
 ]
 forbidden_modules = [
     "fastapi",
@@ -168,4 +171,7 @@ forbidden_modules = [
     "decks.api.usage.payloads",
     "decks.api.usage.router",
     "decks.api.usage.deps",
+    "decks.api.publish.payloads",
+    "decks.api.publish.router",
+    "decks.api.publish.deps",
 ]
