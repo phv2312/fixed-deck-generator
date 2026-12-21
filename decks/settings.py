@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from decks.models.usage import DEFAULT_TOKEN_BUDGET
@@ -41,7 +41,11 @@ class Settings(BaseSettings):
     run_token_budget: int = Field(default=512_000, gt=0)  # tokens of one run of the writers
     task_token_budget: int = Field(default=150_000, gt=0)  # tokens of one slide in a run
     provider_retry_seconds: float = Field(default=1800, ge=0)  # wait for a failing model service
-    reviewer_enabled: bool = True  # a model looks at each slide that is written
+    # A model looks at each slide that is written. `DECKS_CRITIC_ENABLED` is the old name.
+    reviewer_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("DECKS_REVIEWER_ENABLED", "DECKS_CRITIC_ENABLED"),
+    )
     azure: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
     title: str = "Slide Deck Generator"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])

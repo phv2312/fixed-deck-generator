@@ -89,3 +89,13 @@ async def test_the_reviewer_uses_its_own_deployment_or_the_one_of_the_writer(  #
         model = container.reviewer_run_config.model
         assert isinstance(model, OpenAIResponsesModel)
         assert (model.model, container.openai_model.model) == ("judge", "gpt")
+
+
+async def test_the_old_name_of_the_reviewer_switch_still_turns_it_off(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DECKS_CRITIC_ENABLED", "false")
+    assert not Settings().reviewer_enabled
+    monkeypatch.delenv("DECKS_CRITIC_ENABLED")
+    Path(".env").write_text("DECKS_CRITIC_ENABLED=false\n")
+    assert not Settings().reviewer_enabled
