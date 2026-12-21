@@ -121,6 +121,9 @@ class ChatTranscript:
                 turns.append(_Turn(f"m{index}", "user", [cls._text_of(item.get("content"))]))
                 current = None
                 continue
+            if role == "developer":  # the state of the deck: a turn without a user message
+                current = None
+                continue
             if kind not in ("function_call", "function_call_output") and role != "assistant":
                 continue
             if current is None:

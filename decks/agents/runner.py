@@ -4,8 +4,10 @@ from collections.abc import AsyncIterator
 import anyio
 import structlog
 from agents import Agent, RunConfig, Runner
+from agents.items import TResponseInputItem
 
 from decks.agents.context import ProjectContext
+from decks.agents.deck.services.state import DeckState
 from decks.agents.events import SdkEventMapper
 from decks.agents.exceptions import AgentsError
 from decks.agents.models import ErrorEvent, RunStarted, StreamEvent, Token, UsageUpdated
@@ -37,10 +39,17 @@ class ProjectRunner:
         # Ref: https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task
         self._tasks: set[asyncio.Task[None]] = set()
 
+    @property
+    def _history_limit(self) -> int | None:
+        settings = self._run_config.session_settings
+        return settings.limit if settings else None
+
     def agent_for(self, phase: Phase) -> Agent[ProjectContext]:
         return self._interviewer if phase in INTERVIEW_PHASES else self._deck_agent
 
-    async def start(self, query: str, context: ProjectContext) -> AsyncIterator[StreamEvent]:
+    async def start(self, query: str | None, context: ProjectContext) -> AsyncIterator[StreamEvent]:
+        """Run one turn. A turn without ``query`` answers the reports of the writers."""
+        context.request = query or ""
         task = asyncio.create_task(self._produce(query, context))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -60,7 +69,7 @@ class ProjectRunner:
             with anyio.move_on_after(SHUTDOWN_SECONDS, shield=True):
                 await asyncio.wait([task])
 
-    async def _produce(self, query: str, context: ProjectContext) -> None:
+    async def _produce(self, query: str | None, context: ProjectContext) -> None:
         try:
             await self._run_turn(query, context)
         except (AgentsError, RepositoryError) as exc:
@@ -82,14 +91,24 @@ class ProjectRunner:
         if stored is not None and context.meter.total.requests:
             await context.sink.emit(UsageUpdated.of(stored))
 
-    async def _run_turn(self, query: str, context: ProjectContext) -> None:
+    async def _run_turn(self, query: str | None, context: ProjectContext) -> None:
         repos = context.repos
         phase = (await repos.plan.get()).phase(await repos.project.phase())
         agent = self.agent_for(phase)
         await context.sink.emit(RunStarted(agent=agent.name, phase=phase))
+        reports: dict[int, str] = {}
+        turn: list[TResponseInputItem] = []
+        if agent is self._deck_agent and context.jobs is not None:
+            reports = await context.jobs.reports(repos.project_id)
+            state = DeckState(await repos.chat.get_items(self._history_limit))
+            note = state.note(await context.jobs.state(repos.project_id), reports.values())
+            if note is not None:
+                turn.append({"role": "developer", "content": note})
+        if query is not None:
+            turn.append({"role": "user", "content": query})
         result = Runner.run_streamed(
             agent,
-            query,
+            turn,
             context=context,
             session=context.repos.chat,
             run_config=self._run_config,
@@ -108,6 +127,8 @@ class ProjectRunner:
                 result.cancel()
             context.meter.add(result.context_wrapper.usage)
             context.run_usage = None
+        if context.jobs is not None and reports:
+            await context.jobs.ack(list(reports))  # handled: the turn did not fail
         # A question ends the interviewer's run, so it has no reply text to stream.
         if not context.sink.has_emitted("token") and not context.sink.has_emitted("question"):
             await context.sink.emit(Token(text=str(result.final_output or "")))

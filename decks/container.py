@@ -18,8 +18,10 @@ from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
 from decks.agents.upload.services import ImageDescriber
-from decks.jobs.repos import RunRepository
+from decks.jobs.orchestrator import Orchestrator
+from decks.jobs.repos import JobStores
 from decks.jobs.services import DeckJobs
+from decks.jobs.worker import RunLimits
 from decks.repos import ProjectRepositories
 from decks.settings import Settings
 from decks.slides.chrome import Chrome
@@ -160,16 +162,40 @@ class Container:
         return defaultdict(asyncio.Lock)
 
     @cached_property
+    def job_stores(self) -> JobStores:
+        return JobStores.at(self._settings.projects_root / "runs.db")
+
+    @cached_property
     def jobs(self) -> DeckJobs:
+        settings = self._settings
         jobs = DeckJobs(
-            RunRepository(self._settings.projects_root / "runs.db"),
+            self.job_stores,
             self.repositories,
             self.slide_writer,
             self.project_locks,
-            retry_seconds=self._settings.provider_retry_seconds,
+            limits=RunLimits(
+                retry_seconds=settings.provider_retry_seconds,
+                run_tokens=settings.run_token_budget,
+                task_tokens=settings.task_token_budget,
+            ),
+            wake=lambda project_id: self.orchestrator.schedule(project_id),
         )
-        self._stack.push_async_callback(jobs.close)
+        self._stack.push_async_callback(jobs.shutdown)
         return jobs
+
+    @cached_property
+    def orchestrator(self) -> Orchestrator:
+        orchestrator = Orchestrator(
+            self.runner,
+            self.jobs,
+            self.job_stores.inbox,
+            self.repositories,
+            writer=self.slide_writer,
+            run_config=self.run_config,
+            locks=self.project_locks,
+        )
+        self._stack.push_async_callback(orchestrator.shutdown)
+        return orchestrator
 
     @cached_property
     def runner(self) -> ProjectRunner:

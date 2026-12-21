@@ -14,8 +14,8 @@ class DeckPrompts:
     def __init__(self, templates: PromptTemplates | None = None) -> None:
         self._templates = templates or PromptTemplates(TEMPLATE_DIR)
 
-    def deck(self, *, slides: list[str], uploads: str) -> str:
-        return self._templates.render("deck.j2", slides=slides, uploads=uploads)
+    def deck(self, *, uploads: str) -> str:
+        return self._templates.render("deck.j2", uploads=uploads)
 
     def writer(self, examples: list[FewShot]) -> str:
         tokens = [{"name": name, "role": role} for name, role in TOKEN_ROLES.items()]

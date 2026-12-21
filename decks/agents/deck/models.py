@@ -1,10 +1,10 @@
 import json
-from typing import Self
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from decks.agents.models import SlideIssue
-from decks.models.plan import Plan, PlannedSlide
+from decks.models.plan import Plan, PlannedSlide, PlannedSlideInput
 from decks.models.slides import Slide
 from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
@@ -17,6 +17,59 @@ class OutlineItem(BaseModel):
     number: int
     title: str
     purpose: str
+
+
+type ReportStatus = Literal[
+    "finished", "needs_human", "waiting_for", "failed", "needs_orchestrator"
+]
+
+
+class Report(BaseModel):
+    """What became of one slide task. A writer may answer with one instead of a ``<section>``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: ReportStatus
+    reason: str = ""  # for ``needs_human`` it is the question
+    slide_ids: list[str] = Field(default_factory=list)  # the slides to wait for
+
+    @model_validator(mode="after")
+    def _complete(self) -> Self:
+        if self.status == "waiting_for" and not self.slide_ids:
+            missing = "slide_ids"
+        elif self.status != "finished" and not self.reason:
+            missing = "reason"
+        else:
+            return self
+        message = f"{self.status} needs {missing}"
+        raise ValueError(message)
+
+    @classmethod
+    def of_reply(cls, reply: str) -> "Report | None":
+        """The report that ``reply`` holds, or ``None`` when it is not a JSON object.
+
+        Raise ``ValidationError`` for a JSON object that is not a report.
+        """
+        text = reply.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return None
+        return cls.model_validate(data) if isinstance(data, dict) else None
+
+
+class SpawnOrder(BaseModel):
+    """What the writers must do: every slide, some slides again, or new slides."""
+
+    slide_ids: list[str] = Field(default_factory=list)  # empty with no new slide: every slide
+    instruction: str = ""
+    new_slides: list[PlannedSlideInput] = Field(default_factory=list)
+    after_id: str | None = None
+    request: str = ""  # the words of the user that asked for it
+
+    @property
+    def is_full(self) -> bool:
+        return not (self.slide_ids or self.new_slides)
 
 
 class SlideBrief(BaseModel):
@@ -36,6 +89,8 @@ class SlideBrief(BaseModel):
     is_last: bool
     instruction: str = Field(default="", description="A change request for a rewrite.")
     current_html: str = Field(default="", description="The slide to change, for a rewrite.")
+    messages: list[str] = Field(default_factory=list, description="Words of the user, verbatim.")
+    takeaways: list[str] = Field(default_factory=list, description="Of the slides it waits for.")
 
     @classmethod
     def of(
@@ -46,6 +101,8 @@ class SlideBrief(BaseModel):
         *,
         instruction: str = "",
         current_html: str = "",
+        messages: list[str] | None = None,
+        takeaways: list[str] | None = None,
     ) -> Self:
         """The brief of ``slide``. ``uploads`` are the pictures of the project."""
         index = next(i for i, s in enumerate(plan.slides) if s.id == slide.id)
@@ -74,6 +131,8 @@ class SlideBrief(BaseModel):
             is_last=number == len(plan.slides) and not added,
             instruction=instruction,
             current_html=current_html,
+            messages=messages or [],
+            takeaways=takeaways or [],
         )
 
     @property
@@ -138,11 +197,10 @@ class WrittenSlide(BaseModel):
 
 
 class MadeSlide(BaseModel):
-    """One plan slide after its turn: the slide, the issues that remain and the warnings."""
+    """One plan slide after its turn: the slide and the issues that remain."""
 
     slide: Slide
     issues: list[SlideIssue] = Field(default_factory=list)
-    warnings: list[str] = Field(default_factory=list)
     stood_in: bool = False
 
 
@@ -175,13 +233,3 @@ class CheckReport(BaseModel):
     @classmethod
     def of(cls, issues: list[SlideIssue]) -> Self:
         return cls(ok=not any(i.severity == "error" for i in issues), issues=issues)
-
-
-class DeckReport(BaseModel):
-    """Small summary of a generation run. It holds no HTML."""
-
-    built: int
-    failed: list[str]
-    issues: list[SlideIssue]
-    warnings: list[str]
-    revision: int = Field(exclude=True)  # for callers; the model does not need it

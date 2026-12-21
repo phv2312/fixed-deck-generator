@@ -27,22 +27,23 @@ class HistoryTrimmer:
         )
 
     def trim(self, items: list[TResponseInputItem]) -> list[TResponseInputItem]:
-        first = self._first_user_index(items)
-        last = self._last_user_index(items)
+        first = self._first_turn_index(items)
+        last = self._last_turn_index(items)
         kept = items[first:]
         return [
             self._shorten(item) if index < last - first else item for index, item in enumerate(kept)
         ]
 
     @staticmethod
-    def _is_user(item: TResponseInputItem) -> bool:
-        return cast(dict[str, Any], item).get("role") == "user"
+    def _starts_turn(item: TResponseInputItem) -> bool:
+        """A user message, or the deck state that opens a turn of the deck agent."""
+        return cast(dict[str, Any], item).get("role") in ("user", "developer")
 
-    def _first_user_index(self, items: list[TResponseInputItem]) -> int:
-        return next((i for i, item in enumerate(items) if self._is_user(item)), 0)
+    def _first_turn_index(self, items: list[TResponseInputItem]) -> int:
+        return next((i for i, item in enumerate(items) if self._starts_turn(item)), 0)
 
-    def _last_user_index(self, items: list[TResponseInputItem]) -> int:
-        return next((i for i in reversed(range(len(items))) if self._is_user(items[i])), 0)
+    def _last_turn_index(self, items: list[TResponseInputItem]) -> int:
+        return next((i for i in reversed(range(len(items))) if self._starts_turn(items[i])), 0)
 
     def _shorten(self, item: TResponseInputItem) -> TResponseInputItem:
         raw = cast(dict[str, Any], item)

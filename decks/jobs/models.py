@@ -1,13 +1,23 @@
+from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
-from decks.agents.deck.models import MadeSlide
+from decks.agents.deck.models import MadeSlide, Report, SpawnOrder
+from decks.jobs.exceptions import TaskCycleError
+from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck
+from decks.models.theme import ThemeName
 
 type RunStatus = Literal["running", "done", "cancelled", "failed"]
 type TaskStatus = Literal["queued", "writing", "done", "held"]
+type Actor = Literal["writer", "orchestrator", "human", "blocker", "nobody"]
+
+JOBS = "jobs"  # the recipient of the commands
+ORCHESTRATOR = "orchestrator"  # the recipient of the reports
 
 
 class HoldCode(StrEnum):
@@ -17,6 +27,9 @@ class HoldCode(StrEnum):
     BUDGET = "budget"
     CRASHED = "crashed"
     ERROR = "error"
+    REPORT = "report"  # the writer reported that it cannot write the slide
+    QUESTION = "question"  # only the user can decide
+    STALLED = "stalled"  # the writer went silent
 
 
 class SlideTask(BaseModel):
@@ -25,7 +38,19 @@ class SlideTask(BaseModel):
     slide_id: str
     made: MadeSlide | None = None
     hold: HoldCode | None = None
+    report: Report | None = None
     starts: int = 0  # tries that began and were not stopped cleanly
+    instruction: str = ""
+    current: str = ""  # the HTML to change, for a rewrite
+    messages: list[str] = Field(default_factory=list)  # words of the user, verbatim
+    blocked_by: list[str] = Field(default_factory=list)  # slides that must be written first
+    rule: str = ""  # the rule that last said whose turn it is
+    round: int = 0  # times it was queued again
+    stalls: int = 0
+    tokens: int = 0
+    refusal: str = ""  # the errors that remained last time
+    repeats: int = 0  # times in a row that the same errors remained
+    merged: bool = False  # the deck has it
 
     @property
     def status(self) -> TaskStatus:
@@ -35,43 +60,138 @@ class SlideTask(BaseModel):
             return "done"
         return "writing" if self.starts else "queued"
 
+    @property
+    def settled(self) -> bool:
+        return self.made is not None or self.hold is not None
+
+    def requeue(self) -> None:
+        self.made, self.hold, self.report, self.merged = None, None, None, False
+        self.starts, self.tokens, self.stalls, self.repeats = 0, 0, 0, 0
+        self.round += 1
+
+
+@dataclass(frozen=True)
+class TurnRule:
+    name: str
+    actor: Actor
+    matches: Callable[[SlideTask, bool], bool]  # the task, and whether it is blocked
+
+
+# Whose turn a task is. The first rule that matches wins.
+TURN_RULES = (
+    TurnRule("asks-the-user", "human", lambda t, _: t.hold is HoldCode.QUESTION),
+    TurnRule("held", "orchestrator", lambda t, _: t.hold is not None),
+    TurnRule("written", "nobody", lambda t, _: t.made is not None),
+    TurnRule("blocked", "blocker", lambda _, blocked: blocked),
+    TurnRule("ready", "writer", lambda t, _: True),
+)
+
 
 class Run(BaseModel):
-    """One generation of the deck of a project."""
+    """One generation or rewrite of slides of the deck of a project."""
 
     id: str
     project_id: str
     status: RunStatus = "running"
+    full: bool = True  # it draws every slide of the plan
     base: Deck | None = None  # the deck at the start, to find the edits made during the run
+    theme: ThemeName | None = None  # the theme at the start
     slides: list[SlideTask] = Field(default_factory=list)
     kept: list[str] = Field(default_factory=list)  # slides edited during the run, left as they are
-
-    def task(self, slide_id: str) -> SlideTask:
-        """The task of the slide. A slide that the plan got after the start gets a new one."""
-        task = next((t for t in self.slides if t.slide_id == slide_id), None)
-        if task is None:
-            task = SlideTask(slide_id=slide_id)
-            self.slides.append(task)
-        return task
+    added: list[str] = Field(default_factory=list)  # plan slides that the run added
+    commands: list[str] = Field(default_factory=list)  # keys of the commands that it took
+    tokens: int = 0
 
     @property
     def held(self) -> list[SlideTask]:
         return [t for t in self.slides if t.hold is not None]
 
-    def retry(self, deck: Deck) -> None:
-        """Queue the slides that still show the plain slide of a hold.
+    def find(self, slide_id: str) -> SlideTask | None:
+        return next((t for t in self.slides if t.slide_id == slide_id), None)
 
-        The other slides stay as ``deck`` has them: also a held slide that was changed by hand,
-        and a slide that was added after the run.
-        """
-        tasks = {t.slide_id: t for t in self.slides}
-        self.slides = []
-        for slide in deck.slides:
-            task = tasks.get(slide.id) or SlideTask(slide_id=slide.id)
-            if task.hold and task.made and task.made.slide.html == slide.html:
-                task.made, task.starts = None, 0
-            else:
-                task.made = MadeSlide(slide=slide)
-            task.hold = None
+    def put(self, task: SlideTask) -> None:
+        """Add the task, or put it in the place of the task of the same slide."""
+        old = self.find(task.slide_id)
+        if old is None:
             self.slides.append(task)
+        else:
+            self.slides[self.slides.index(old)] = task
+
+    def link(self, blocker_id: str, slide_id: str) -> bool:
+        """Make ``slide_id`` wait for ``blocker_id``. Return whether that is a new link.
+
+        Raise ``TaskCycleError`` when the two would wait for each other.
+        """
+        task = self.find(slide_id)
+        if task is None or blocker_id in task.blocked_by:
+            return False
+        waits, seen = [blocker_id], set()
+        while waits:
+            current = waits.pop()
+            if current == slide_id:
+                raise TaskCycleError(slide_id, blocker_id)
+            if current not in seen and (other := self.find(current)) is not None:
+                waits += other.blocked_by
+            seen.add(current)
+        task.blocked_by.append(blocker_id)
+        return True
+
+    def link_summary(self, plan: Plan) -> None:
+        """Make the closing slide wait for the content slides, to sum them up."""
+        if len(plan.slides) < 3 or plan.slides[-1].added:
+            return
+        for slide in plan.slides[1:-1]:
+            self.link(slide.id, plan.slides[-1].id)
+
+    def turn(self, task: SlideTask) -> Actor:
+        """Whose turn the task is. The task records the rule that said so."""
+        blocked = any((b := self.find(i)) is not None and not b.settled for i in task.blocked_by)
+        rule = next(r for r in TURN_RULES if r.matches(task, blocked))
+        task.rule = rule.name
+        return rule.actor
+
+    def retry(self, deck: Deck) -> None:
+        """Queue the held slides again.
+
+        A held slide that was changed by hand, or removed, stays as ``deck`` has it.
+        """
+        shown = {s.id: s.html for s in deck.slides}
+        for task in self.slides:
+            task.merged = True
+            if task.hold is None:
+                continue
+            if task.made and shown.get(task.slide_id) != task.made.slide.html:
+                task.hold = None
+            else:
+                task.requeue()
         self.status, self.base, self.kept = "running", deck, []
+
+
+class Command(BaseModel):
+    """What the orchestrator or the user asked the writers to do. It is stored before it is done."""
+
+    kind: Literal["spawn", "steer", "close", "cancel"]
+    run_id: str = ""  # the run that a spawn starts, when none runs
+    order: SpawnOrder = Field(default_factory=SpawnOrder)
+    drafts: list[PlannedSlide] = Field(default_factory=list)  # the new plan slides of a spawn
+    slide_ids: list[str] = Field(default_factory=list)
+    text: str = ""
+    restart: bool = False
+
+
+class Message(BaseModel):
+    """One message of the inbox."""
+
+    id: int
+    body: str
+    key: str
+
+
+class Question(BaseModel):
+    """A question that waits for the user."""
+
+    id: str = Field(default_factory=lambda: uuid4().hex)
+    text: str
+    options: list[str] = Field(default_factory=list)
+    slide_id: str | None = None
+    answer: str | None = None

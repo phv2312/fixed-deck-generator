@@ -5,16 +5,33 @@ from typing import Protocol, Self
 from agents import RunConfig
 from agents.usage import Usage
 
+from decks.agents.deck.models import SpawnOrder
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
 from decks.agents.usage import UsageMeter, usage_of
 from decks.repos import Repos
 
 
-class DeckJobStarter(Protocol):
-    """Starts the background generation of a deck and returns the run id."""
+class DeckRuns(Protocol):
+    """The background writers of the deck, as the deck agent directs them."""
 
-    async def start(self, project_id: str) -> str: ...
+    async def spawn(self, project_id: str, order: SpawnOrder, *, key: str) -> str: ...
+
+    async def steer(
+        self, project_id: str, text: str, slide_ids: list[str], *, restart: bool, key: str
+    ) -> list[str]: ...
+
+    async def close_tasks(self, project_id: str, slide_ids: list[str], *, key: str) -> None: ...
+
+    async def ask(
+        self, project_id: str, text: str, *, options: list[str], slide_id: str | None = None
+    ) -> None: ...
+
+    async def state(self, project_id: str) -> dict[str, str]: ...
+
+    async def reports(self, project_id: str) -> dict[int, str]: ...
+
+    async def ack(self, ids: list[int]) -> None: ...
 
 
 @dataclass
@@ -23,7 +40,8 @@ class ProjectContext:
     sink: EventSink
     writer: SlideWriter
     run_config: RunConfig | None = None
-    jobs: DeckJobStarter | None = None  # only a chat turn can start a generation
+    jobs: DeckRuns | None = None  # only a turn of an agent can direct writers
+    request: str = ""  # the message of the user that this turn answers
     meter: UsageMeter = field(default_factory=UsageMeter)  # tokens of this turn, not stored yet
     run_usage: Usage | None = None  # usage of the main agent run, while it runs
     plan_checks: int = 0  # final_check calls of this turn
@@ -54,7 +72,7 @@ class ProjectContext:
         writer: SlideWriter,
         sink: EventSink | None = None,
         run_config: RunConfig | None = None,
-        jobs: DeckJobStarter | None = None,
+        jobs: DeckRuns | None = None,
     ) -> Self:
         """Collect what the services of one project share. Call it once per turn."""
         return cls(

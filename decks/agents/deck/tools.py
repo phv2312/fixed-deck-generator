@@ -1,102 +1,134 @@
 from typing import Annotated
 
-from agents import RunContextWrapper, function_tool
+from agents import function_tool
+from agents.tool_context import ToolContext
 from pydantic import BaseModel, Field
 
-from decks.agents.context import ProjectContext
-from decks.agents.deck.models import CheckReport
+from decks.agents.context import DeckRuns, ProjectContext
+from decks.agents.deck.models import CheckReport, SpawnOrder
 from decks.agents.deck.services.generator import DeckGenerator
-from decks.agents.exceptions import DeckJobsMissingError
-from decks.agents.models import SlideIssue
+from decks.agents.exceptions import DeckJobsMissingError, NoUserMessageError
 from decks.agents.tool_errors import tool_error
 from decks.models.plan import PlannedSlideInput
+from decks.models.theme import ThemeName
 from decks.repos.exceptions import SlideNotFoundError
-from decks.slides.models import SlideHtml
 
 
-class RunStartedReport(BaseModel):
-    """What generate_deck returns: the run goes on after the turn."""
+class StatusReport(BaseModel):
+    """What status returns: the tasks, the layout problems and the HTML of one slide."""
 
-    run_id: str
-    status: str = "started"
+    tasks: dict[str, str]
+    check: CheckReport | None = None
+    html: str | None = None
 
 
-class SlideView(BaseModel):
-    """What read_slide returns: the id and the HTML of one slide."""
-
-    slide_id: str
-    html: str
+def _runs(context: ProjectContext) -> DeckRuns:
+    if context.jobs is None:
+        raise DeckJobsMissingError
+    return context.jobs
 
 
 # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
 @function_tool(failure_error_function=tool_error)
-async def generate_deck(ctx: RunContextWrapper[ProjectContext]) -> str:
-    """Start to write every slide of the plan. It draws all slides again in the background."""
-    context = ctx.context
-    if context.jobs is None:
-        raise DeckJobsMissingError
-    await context.ensure_budget()
-    run_id = await context.jobs.start(context.repos.project_id)
-    return RunStartedReport(run_id=run_id).model_dump_json()
-
-
-@function_tool(failure_error_function=tool_error)
-async def rewrite_slide(
-    ctx: RunContextWrapper[ProjectContext], slide_id: str, instruction: str
-) -> str:
-    """Write one slide again with the instruction. The rest of the deck stays as it is."""
-    context = ctx.context
-    async with context.edit_lock:
-        await context.ensure_budget()
-        generator = DeckGenerator.from_context(context)
-        report = await generator.rewrite(await context.repos.plan.get(), slide_id, instruction)
-        return report.model_dump_json()
-
-
-@function_tool(failure_error_function=tool_error)
-async def add_slides(
-    ctx: RunContextWrapper[ProjectContext],
-    slides: Annotated[list[PlannedSlideInput], Field(min_length=1)],
+async def spawn_writer(
+    ctx: ToolContext[ProjectContext],
+    slide_ids: list[str] | None = None,
+    instruction: str = "",
+    new_slides: list[PlannedSlideInput] | None = None,
     after_id: str | None = None,
 ) -> str:
-    """Write new slides after `after_id`, or at the end, and add them to the plan and the deck.
-
-    It calls the writer model for each new slide. Call it only after the user agreed to the
-    slides. The other slides stay as they are.
+    """Start writers in the background: every slide, the slides `slide_ids` again with the
+    `instruction`, or `new_slides` after `after_id`.
     """
     context = ctx.context
+    runs = _runs(context)
+    await context.ensure_budget()
+    order = SpawnOrder(
+        slide_ids=slide_ids or [],
+        instruction=instruction,
+        new_slides=new_slides or [],
+        after_id=after_id,
+        request=context.request,
+    )
     async with context.edit_lock:
-        await context.ensure_budget()
-        report = await DeckGenerator.from_context(context).add_slides(slides, after_id)
-        return report.model_dump_json()
+        run_id = await runs.spawn(context.repos.project_id, order, key=ctx.tool_call_id)
+    return f"started, run {run_id}"
 
 
 @function_tool(failure_error_function=tool_error)
-async def read_slide(ctx: RunContextWrapper[ProjectContext], slide_id: str) -> str:
-    """Read the HTML of one slide."""
-    slide = (await ctx.context.repos.deck.get()).slide(slide_id)
-    if slide is None:
-        raise SlideNotFoundError(slide_id)
-    return SlideView(slide_id=slide.id, html=slide.html).model_dump_json()
+async def steer(
+    ctx: ToolContext[ProjectContext],
+    *,
+    slide_ids: list[str] | None = None,
+    restart: bool = False,
+) -> str:
+    """Pass the message of the user to the writers of `slide_ids`, or of every slide of the run.
 
-
-@function_tool(failure_error_function=tool_error)
-async def check_deck(ctx: RunContextWrapper[ProjectContext], slide_id: str | None = None) -> str:
-    """Check the deck, or one slide, for layout problems. It reports; it never changes a slide."""
+    `restart` stops the slide that is being written and starts it again.
+    """
     context = ctx.context
-    deck = await context.repos.deck.get()
-    slides = deck.slides
+    if not context.request:
+        raise NoUserMessageError
+    slides = await _runs(context).steer(
+        context.repos.project_id,
+        context.request,
+        slide_ids or [],
+        restart=restart,
+        key=ctx.tool_call_id,
+    )
+    return f"passed on to {', '.join(slides)}"
+
+
+@function_tool(failure_error_function=tool_error)
+async def set_theme(ctx: ToolContext[ProjectContext], theme: ThemeName) -> str:
+    """Change the theme of the deck and check every slide in it."""
+    context = ctx.context
+    async with context.edit_lock:
+        report = await DeckGenerator.from_context(context).set_theme(theme)
+    return report.model_dump_json()
+
+
+@function_tool(failure_error_function=tool_error)
+async def status(ctx: ToolContext[ProjectContext], slide_id: str | None = None) -> str:
+    """The tasks of the deck and its layout problems, or those of one slide with its HTML."""
+    context = ctx.context
+    tasks = await _runs(context).state(context.repos.project_id)
+    deck = await context.repos.deck.find()
+    if deck is None:
+        return StatusReport(tasks=tasks).model_dump_json()
+    slides, html = deck.slides, None
     if slide_id is not None:
         slide = deck.slide(slide_id)
         if slide is None:
             raise SlideNotFoundError(slide_id)
-        slides = [slide]
-    sections = [SlideHtml(text=s.html) for s in slides]
-    checks = await context.writer.checker.check_all(sections, deck.theme)
-    issues = [
-        SlideIssue.of(s.id, i) for s, found in zip(slides, checks, strict=True) for i in found
-    ]
-    return CheckReport.of(issues).model_dump_json()
+        slides, html = [slide], slide.html
+    check = await DeckGenerator.from_context(context).check(slides, deck.theme)
+    return StatusReport(tasks=tasks, check=check, html=html).model_dump_json()
 
 
-DECK_TOOLS = [generate_deck, rewrite_slide, add_slides, read_slide, check_deck]
+@function_tool(failure_error_function=tool_error)
+async def ask_user(
+    ctx: ToolContext[ProjectContext],
+    question: Annotated[str, Field(min_length=1)],
+    options: list[str] | None = None,
+    slide_id: str | None = None,
+) -> str:
+    """Store a question for the user. Name the `slide_id` when it is about one slide."""
+    context = ctx.context
+    await _runs(context).ask(
+        context.repos.project_id, question, options=options or [], slide_id=slide_id
+    )
+    return "asked; stop and wait for the answer"
+
+
+@function_tool(failure_error_function=tool_error)
+async def close(ctx: ToolContext[ProjectContext], slide_ids: list[str] | None = None) -> str:
+    """Accept held slides as they are. Without `slide_ids`, stop the running writers."""
+    context = ctx.context
+    await _runs(context).close_tasks(
+        context.repos.project_id, slide_ids or [], key=ctx.tool_call_id
+    )
+    return "closed"
+
+
+DECK_TOOLS = [spawn_writer, steer, set_theme, status, ask_user, close]

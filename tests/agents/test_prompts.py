@@ -42,7 +42,7 @@ def test_interview_prompt_ends_with_the_state() -> None:
 @pytest.mark.parametrize(
     ("prompt", "expected"),
     [
-        (DeckPrompts().deck(slides=[], uploads="NONE"), "You are the deck agent."),
+        (DeckPrompts().deck(uploads="NONE"), "You are the deck agent."),
         (DeckPrompts().writer(FewShotLibrary().load()), "You write ONE slide"),
         (DeckPrompts().critic, "You are a strict reviewer"),
     ],

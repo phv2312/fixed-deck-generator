@@ -7,6 +7,8 @@ from decks.models.usage import TokenUsage
 
 # Called before each model call of a long operation. It raises when the token budget is used up.
 type BudgetCheck = Callable[[], Awaitable[None]]
+# Called around each slow step of a long operation, to tell that it is alive.
+type Heartbeat = Callable[[], None]
 
 
 def usage_of(usage: Usage) -> TokenUsage:

@@ -45,17 +45,18 @@ class Deck(BaseModel):
         return self.model_copy(update={"slides": slides})
 
     def edited_in(self, current: Self, base: Self | None) -> list[str]:
-        """The slides of ``current`` that changed after ``base`` and differ from this deck."""
+        """The slides of this deck that ``current`` changed after ``base``."""
         before = {s.id: s.html for s in base.slides} if base else {}
         made = {s.id: s.html for s in self.slides}
-        return [s.id for s in current.slides if s.html not in (before.get(s.id), made.get(s.id))]
+        return [
+            s.id
+            for s in current.slides
+            if s.id in made and s.html not in (before.get(s.id), made[s.id])
+        ]
 
     def keeping(self, current: Self, ids: list[str], order: list[str]) -> Self:
-        """This deck with the slides ``ids`` of ``current``, in ``order``, on its revision."""
-        by_id = {s.id: s for s in self.slides} | {s.id: s for s in current.slides if s.id in ids}
+        """``current`` with the slides of this deck, but its own ``ids``, in ``order``."""
+        by_id = {s.id: s for s in current.slides}
+        by_id |= {s.id: s for s in self.slides if s.id not in ids}
         slides = [by_id[i] for i in order if i in by_id]
         return self.model_copy(update={"revision": current.revision, "slides": slides})
-
-    def with_slides_inserted(self, new: list[Slide], position: int) -> Self:
-        """Insert ``new`` at the index ``position``. ``position_after`` gives that index."""
-        return self.with_slides([*self.slides[:position], *new, *self.slides[position:]])

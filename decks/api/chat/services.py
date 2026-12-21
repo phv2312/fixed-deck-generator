@@ -44,6 +44,7 @@ class ChatTurnService:
         """
         repos = await self._repositories.for_project(project_id)
         await repos.usage.ensure_available()
+        await self._jobs.user_spoke(project_id)
         context = ProjectContext.create(
             repos,
             sink=EventSink(),

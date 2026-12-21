@@ -19,7 +19,7 @@ class DeckDocs:
     )
     PREVIEW: ClassVar[RouteDoc] = RouteDoc(
         "Show a slide that is not saved",
-        "Send the HTML of one slide, for example from a `slide_ready` event, and get the same "
+        "Send the HTML of one slide, for example from a task of the run, and get the same "
         "self-contained page as the slide endpoint, in the theme of the plan. The server saves "
         "nothing and the call needs no deck. A chat turn in progress does not block it. The "
         "server refuses a page with no section.",

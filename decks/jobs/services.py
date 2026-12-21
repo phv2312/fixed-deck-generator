@@ -1,253 +1,410 @@
 import asyncio
+import time
 from collections import defaultdict
-from collections.abc import Mapping
-from contextlib import nullcontext, suppress
+from collections.abc import Callable, Mapping
+from contextlib import suppress
 from uuid import uuid4
 
 import structlog
-from openai import APIConnectionError, InternalServerError, RateLimitError
 
-from decks.agents.deck.models import MadeSlide, SlideBrief, WrittenSlide
+from decks.agents.deck.models import SpawnOrder
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
-from decks.agents.events import EventSink
+from decks.agents.exceptions import NoRunningWriterError
 from decks.exceptions import AppError
-from decks.jobs.models import HoldCode, Run, SlideTask
-from decks.jobs.repos import RunRepository
-from decks.models.plan import PlannedSlide
-from decks.models.slides import Deck
+from decks.jobs.exceptions import QuestionNotFoundError
+from decks.jobs.models import JOBS, ORCHESTRATOR, Command, Question, Run, SlideTask
+from decks.jobs.repos import JobStores
+from decks.jobs.worker import RunLimits, RunWorker
+from decks.models.plan import Plan
 from decks.repos import ProjectRepositories, Repos
-from decks.repos.exceptions import TokenBudgetExceededError
+from decks.repos.exceptions import SlideNotFoundError
 
 logger = structlog.get_logger()
 
-MAX_STARTS = 3  # a slide that was writing when the process died is tried this many times
-FIRST_RETRY_SECONDS = 2.0
-MAX_RETRY_SECONDS = 60.0
-TRANSIENT_ERRORS = (APIConnectionError, InternalServerError, RateLimitError)
-
-
-class RunGenerator(DeckGenerator):
-    """The deck generator of a run: it keeps each slide and holds what it cannot write."""
-
-    def __init__(
-        self,
-        run: Run,
-        repos: Repos,
-        writer: SlideWriter,
-        *,
-        runs: RunRepository,
-        lock: asyncio.Lock,
-        retry_seconds: float,
-    ) -> None:
-        super().__init__(
-            repos.project,
-            repos.plan,
-            repos.deck,
-            repos.assets,
-            EventSink(),
-            writer,
-            budget_check=self._ensure_budget,
-        )
-        self._record = run
-        self._runs = runs
-        self._usage = repos.usage
-        self._lock = lock
-        self._retry_seconds = retry_seconds
-        # After a crash, write one slide at a time, so that only the slide at fault counts it.
-        crashed = any(t.starts and t.made is None for t in run.slides)
-        self._careful = asyncio.Lock() if crashed else None
-
-    async def make_slide(self, draft: PlannedSlide, brief: SlideBrief, total: int) -> MadeSlide:
-        task = self._record.task(draft.id)
-        if task.made is not None:
-            return task.made
-        async with self._careful or nullcontext():
-            if task.starts >= MAX_STARTS:
-                return await self._hold(task, draft, HoldCode.CRASHED, "the process stopped")
-            task.starts += 1
-            try:
-                await self._runs.save(self._record)
-                task.made = await self._make_with_retries(draft, brief, total)
-            except asyncio.CancelledError:
-                task.starts -= 1  # a clean stop is not a crash
-                await self._runs.save(self._record)
-                raise
-            except TokenBudgetExceededError as error:
-                return await self._hold(task, draft, HoldCode.BUDGET, str(error))
-            except TRANSIENT_ERRORS as error:
-                return await self._hold(task, draft, HoldCode.PROVIDER, type(error).__name__)
-            except Exception as error:
-                logger.exception("slide_failed", run_id=self._record.id, slide_id=draft.id)
-                return await self._hold(task, draft, HoldCode.ERROR, type(error).__name__)
-            if task.made.stood_in:  # the writer gave no slide
-                task.hold = HoldCode.ERROR
-            await self._runs.save(self._record)
-            return task.made
-
-    async def write(self, brief: SlideBrief) -> WrittenSlide:
-        """Store the tokens after each slide, so that a stopped run does not lose them."""
-        try:
-            return await super().write(brief)
-        finally:
-            # Shielded: the meter is empty now, so a cancel must not stop the write.
-            await asyncio.shield(self._usage.record(self._meter.take()))
-
-    async def _ensure_budget(self) -> None:
-        # The meter has the tokens of every slide in flight that are not stored yet.
-        await self._usage.ensure_available(self._meter.total)
-
-    async def save_deck(self, deck: Deck) -> int:
-        """Commit the deck, but keep what was changed while the run wrote."""
-        async with self._lock:
-            current = await self._deck.find()
-            if current is not None:
-                order = [s.id for s in (await self._plan.get()).slides]
-                base = self._record.base
-                self._record.kept = deck.edited_in(current, base)
-                deck = deck.keeping(current, self._record.kept, order)
-            return await super().save_deck(deck)
-
-    async def _make_with_retries(
-        self, draft: PlannedSlide, brief: SlideBrief, total: int
-    ) -> MadeSlide:
-        """Wait and try again while the model service fails, for at most ``retry_seconds``."""
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + self._retry_seconds
-        delay = FIRST_RETRY_SECONDS
-        while True:
-            try:
-                return await super().make_slide(draft, brief, total)
-            except TRANSIENT_ERRORS:
-                if loop.time() + delay > deadline:
-                    raise
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, MAX_RETRY_SECONDS)
-
-    async def _hold(
-        self, task: SlideTask, draft: PlannedSlide, code: HoldCode, reason: str
-    ) -> MadeSlide:
-        task.hold = code
-        task.made = self.stand_in(draft, reason)
-        await self._runs.save(self._record)
-        return task.made
+SILENCE_SECONDS = 120.0  # a writer without a heartbeat for this long is stalled
+TICK_SECONDS = 10.0
 
 
 class DeckJobs:
-    """Generate decks in the background, one run for each project at a time.
+    """Write slides in the background, one run for each project at a time.
 
     A run outlives the request that started it, and ``resume`` goes on with it after a restart.
+    Each command is a message of the inbox first, and it is acked when it is done.
     """
 
     def __init__(
         self,
-        runs: RunRepository,
+        stores: JobStores,
         repositories: ProjectRepositories,
         writer: SlideWriter,
         locks: Mapping[str, asyncio.Lock],
         *,
-        retry_seconds: float,
+        limits: RunLimits,
+        clock: Callable[[], float] = time.monotonic,
+        wake: Callable[[str], None] = lambda _: None,
     ) -> None:
-        self._runs = runs
+        self._stores = stores
         self._repositories = repositories
         self._writer = writer
         self._locks = locks
-        self._retry_seconds = retry_seconds
-        self._tasks: dict[str, asyncio.Task[None]] = {}  # by project
-        # Start, retry and cancel of one project do not overlap. A chat turn already holds the
-        # project lock, so this is another lock.
-        self._starting: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._limits = limits
+        self._clock = clock
+        self._wake = wake
+        self._workers: dict[str, tuple[RunWorker, asyncio.Task[None]]] = {}  # by project
+        self._ticker: asyncio.Task[None] | None = None
+        # Commands of one project do not overlap. A chat turn already holds the project lock,
+        # so this is another lock.
+        self._commands: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def latest(self, project_id: str) -> Run | None:
         await self._repositories.for_project(project_id)
-        return await self._runs.latest(project_id)
+        return await self._stores.runs.latest(project_id)
 
-    async def start(self, project_id: str) -> str:
-        """Start a run and return its id. A project that has a running run gets that one."""
+    async def spawn(self, project_id: str, order: SpawnOrder, *, key: str) -> str:
+        """Start writers, in the running run or in a new one, and return the run id."""
         repos = await self._repositories.for_project(project_id)
-        async with self._starting[project_id]:
-            run = await self._runs.latest(project_id)
-            if run is not None and run.status == "running":
-                return run.id
+        async with self._commands[project_id]:
             plan = await repos.plan.get()
             DeckGenerator.require_ready(plan)
-            run = Run(
-                id=uuid4().hex,
-                project_id=project_id,
-                base=await repos.deck.find(),
-                slides=[SlideTask(slide_id=s.id) for s in plan.slides],
+            run = await self._current(project_id)
+            running = run is not None and run.status == "running"
+            if order.is_full and running and run is not None and run.full:
+                return run.id
+            if not order.is_full:
+                deck = await repos.deck.get()
+                for slide_id in [*order.slide_ids, order.after_id]:
+                    if slide_id is not None and deck.index_of(slide_id) is None:
+                        raise SlideNotFoundError(slide_id)
+            command = Command(
+                kind="spawn",
+                run_id=run.id if run is not None and running else uuid4().hex,
+                order=order,
+                drafts=plan.drafts_from(order.new_slides, added=True),
             )
-            await self._launch(run, repos)
-            return run.id
+            await self._send(repos, command, key)
+            latest = await self._current(project_id)
+            return latest.id if latest else command.run_id
+
+    async def steer(
+        self, project_id: str, text: str, slide_ids: list[str], *, restart: bool, key: str
+    ) -> list[str]:
+        """Pass the words of the user to writers of the running run, and return their slides."""
+        repos = await self._repositories.for_project(project_id)
+        async with self._commands[project_id]:
+            run = await self._current(project_id)
+            if run is None or run.status != "running":
+                raise NoRunningWriterError
+            targets = slide_ids or [t.slide_id for t in run.slides if t.hold is None]
+            for slide_id in targets:
+                if run.find(slide_id) is None:
+                    raise SlideNotFoundError(slide_id)
+            command = Command(kind="steer", slide_ids=targets, text=text, restart=restart)
+            await self._send(repos, command, key)
+            return targets
+
+    async def close_tasks(self, project_id: str, slide_ids: list[str], *, key: str) -> None:
+        """Accept held slides as they are. Without ``slide_ids``, stop the running run."""
+        repos = await self._repositories.for_project(project_id)
+        async with self._commands[project_id]:
+            await self._send(repos, Command(kind="close", slide_ids=slide_ids), key)
+
+    async def cancel(self, project_id: str) -> Run | None:
+        """Stop the running run. The slides that it wrote stay in the run."""
+        repos = await self._repositories.for_project(project_id)
+        async with self._commands[project_id]:
+            await self._send(repos, Command(kind="cancel"), uuid4().hex)
+            return await self._stores.runs.latest(project_id)
 
     async def retry(self, project_id: str) -> Run | None:
         """Write the held slides of the latest run again."""
         repos = await self._repositories.for_project(project_id)
-        async with self._starting[project_id]:
-            run = await self._runs.latest(project_id)
+        async with self._commands[project_id]:
+            run = await self._current(project_id)
             deck = await repos.deck.find()
             if run is not None and run.status == "done" and run.held and deck is not None:
                 run.retry(deck)
                 await self._launch(run, repos)
             return run
 
-    async def cancel(self, project_id: str) -> Run | None:
-        """Stop the running run. The slides that it wrote stay in the run."""
+    async def ask(
+        self, project_id: str, text: str, *, options: list[str], slide_id: str | None = None
+    ) -> None:
+        question = Question(text=text, options=options, slide_id=slide_id)
+        await self._stores.questions.ask(project_id, question)
+
+    async def questions(self, project_id: str) -> list[Question]:
+        await self._repositories.for_project(project_id)
+        return await self._stores.questions.open(project_id)
+
+    async def answer(self, project_id: str, question_id: str, answer: str) -> None:
+        """Keep the answer, and give it to the orchestrator and to the writer of its slide."""
+        await self._repositories.for_project(project_id)
+        question = await self._stores.questions.find(project_id, question_id)
+        if question is None:
+            raise QuestionNotFoundError(question_id)
+        if question.answer is not None:
+            return
+        said = f"Question: {question.text}\nAnswer of the user: {answer}"
+        key, about = f"answer:{question.id}", question.slide_id
+        if about is not None:
+            await self._stores.inbox.post(project_id, f"writer:{about}", key=f"w{key}", body=said)
+        body = f"{about or 'deck'} {said}"
+        await self._stores.inbox.post(project_id, ORCHESTRATOR, key=key, body=body)
+        question.answer = answer
+        await self._stores.questions.save(project_id, question)
+        await self.user_spoke(project_id)
+        self._wake(project_id)
+
+    async def user_spoke(self, project_id: str) -> None:
+        """The user said something: the orchestrator may wake on its own again."""
+        await self._stores.inbox.set_wakes(project_id, 0)
+
+    async def state(self, project_id: str) -> dict[str, str]:
+        """One line for the deck and one for each plan slide, for the deck agent."""
         repos = await self._repositories.for_project(project_id)
-        async with self._starting[project_id]:
-            await self._stop(project_id)
-            run = await self._runs.latest(project_id)
-            if run is not None and run.status == "running":
-                run.status = "cancelled"
-                await self._runs.save(run)
-                await repos.project.set_phase(await repos.deck.resting_phase())
-            return run
+        plan = await repos.plan.get()
+        run = await self._stores.runs.latest(project_id)
+        writers = run.status if run else "not started"
+        lines = {"deck": f"theme {plan.effective_theme}, writers {writers}"}
+        for slide in plan.slides:
+            task = run.find(slide.id) if run else None
+            line = f"{slide.title} - {slide.purpose}"
+            if slide.content.image:
+                line += f" (image: {slide.content.image})"
+            if task is not None:
+                line += f" | {task.status}"
+                if task.report and task.report.reason:
+                    line += f" | {task.report.reason}"
+            lines[slide.id] = " ".join(line.split())  # one line for each slide
+        return lines
+
+    async def reports(self, project_id: str) -> dict[int, str]:
+        pending = await self._stores.inbox.pending(project_id, ORCHESTRATOR)
+        return {m.id: m.body for m in pending}
+
+    async def ack(self, ids: list[int]) -> None:
+        await self._stores.inbox.ack(ids)
+
+    async def tick(self) -> None:
+        """Act on each writer that was silent for too long."""
+        for project_id, (worker, _) in list(self._workers.items()):
+            async with self._commands[project_id]:
+                for slide_id, beat in list(worker.beats.items()):
+                    if self._clock() - beat > SILENCE_SECONDS:
+                        await worker.stall(slide_id)
 
     async def resume(self) -> None:
-        for run in await self._runs.running():
-            self._spawn(run)
+        for project_id in await self._stores.inbox.projects_with(JOBS):
+            with suppress(AppError):  # the project can be gone
+                repos = await self._repositories.for_project(project_id)
+                async with self._commands[project_id]:
+                    await self._deliver(repos)
+        for run in await self._stores.runs.running():
+            if run.project_id not in self._workers:
+                with suppress(AppError):
+                    await self._spawn(run, await self._repositories.for_project(run.project_id))
+        for project_id in await self._stores.inbox.projects_with(ORCHESTRATOR):
+            self._wake(project_id)
+        self._ticker = asyncio.create_task(self._tick_forever())
 
-    async def close(self) -> None:
-        for project_id in list(self._tasks):
+    async def shutdown(self) -> None:
+        if self._ticker is not None:
+            self._ticker.cancel()
+        for project_id in list(self._workers):
             await self._stop(project_id)
 
+    async def _tick_forever(self) -> None:
+        while True:
+            await asyncio.sleep(TICK_SECONDS)
+            try:
+                await self.tick()
+            except Exception:
+                logger.exception("tick_failed")
+
+    async def _current(self, project_id: str) -> Run | None:
+        """The latest run, as the object that its writers change while it runs."""
+        worker = self._worker(project_id)
+        if worker is not None and worker.run.status == "running":
+            return worker.run
+        return await self._stores.runs.latest(project_id)
+
+    async def _send(self, repos: Repos, command: Command, key: str) -> None:
+        await self._stores.inbox.post(
+            repos.project_id, JOBS, key=key, body=command.model_dump_json()
+        )
+        await self._deliver(repos)
+
+    async def _deliver(self, repos: Repos) -> None:
+        """Do the commands that wait. One that can never work is dropped, and it raises."""
+        for message in await self._stores.inbox.pending(repos.project_id, JOBS):
+            command = Command.model_validate_json(message.body)
+            try:
+                match command.kind:
+                    case "spawn":
+                        await self._apply_spawn(repos, command, message.key)
+                    case "steer":
+                        await self._apply_steer(repos, command, message.key)
+                    case "close":
+                        await self._apply_close(repos, command.slide_ids)
+                    case "cancel":
+                        await self._apply_cancel(repos)
+            except AppError:
+                await self._stores.inbox.ack([message.id])
+                raise
+            await self._stores.inbox.ack([message.id])
+
+    async def _apply_spawn(self, repos: Repos, command: Command, key: str) -> None:
+        plan = await repos.plan.get()
+        previous = await self._current(repos.project_id)
+        if previous is not None and key in previous.commands:
+            return
+        deck = await repos.deck.find()
+        run = previous
+        if run is None or run.status != "running":
+            held = [t.model_copy(update={"merged": True}) for t in run.held] if run else []
+            run = Run(
+                id=command.run_id,
+                project_id=repos.project_id,
+                full=False,
+                base=deck,
+                theme=plan.effective_theme,
+                slides=held,
+            )
+        order = command.order
+        if drafts := [d for d in command.drafts if plan.slide(d.id) is None]:
+            plan = await repos.plan.commit(plan.with_slides_inserted(drafts, order.after_id))
+            run.added += [d.id for d in drafts]
+        worker = self._worker(repos.project_id)
+        ids = [*order.slide_ids, *(d.id for d in command.drafts)]
+        for slide_id in ids or [s.id for s in plan.slides]:
+            old = run.find(slide_id) or (previous.find(slide_id) if previous else None)
+            shown = deck.slide(slide_id) if deck and not order.is_full else None
+            task = SlideTask(
+                slide_id=slide_id,
+                instruction=order.instruction,
+                current=shown.html if shown else "",
+                messages=[order.request] if order.request else (old.messages if old else []),
+            )
+            if old is not None:
+                task.round, task.stalls = old.round + 1, old.stalls
+                task.refusal, task.repeats = old.refusal, old.repeats
+            run.put(task)
+            if worker is not None:
+                worker.drop(slide_id)
+        if order.is_full:
+            run.full = True
+            run.link_summary(plan)
+        run.commands.append(key)
+        await self._launch(run, repos)
+
+    async def _apply_steer(self, repos: Repos, command: Command, key: str) -> None:
+        run = await self._current(repos.project_id)
+        if run is None or run.status != "running":
+            return
+        worker = self._worker(repos.project_id)
+        for slide_id in command.slide_ids:
+            task = run.find(slide_id)
+            if task is None:
+                continue
+            await self._stores.inbox.post(
+                repos.project_id, f"writer:{slide_id}", key=f"{key}:{slide_id}", body=command.text
+            )
+            if task.made is not None and task.hold is None:  # written already: write it again
+                task.current = task.made.slide.html
+                task.requeue()
+            if command.restart and worker is not None:
+                worker.drop(slide_id)
+        await self._stores.runs.save(run)
+        if worker is not None:
+            worker.changed()
+
+    async def _apply_close(self, repos: Repos, slide_ids: list[str]) -> None:
+        run = await self._current(repos.project_id)
+        if run is None:
+            return
+        if not slide_ids and run.status == "running":
+            return await self._apply_cancel(repos)
+        plan = await repos.plan.get()
+        worker = self._worker(repos.project_id)
+        for slide_id in slide_ids or [t.slide_id for t in run.held]:
+            self._close_task(run, plan, slide_id)
+            if worker is not None:
+                worker.drop(slide_id)
+        await self._stores.runs.save(run)
+
+    @staticmethod
+    def _close_task(run: Run, plan: Plan, slide_id: str) -> None:
+        """Stop the work on a slide. A slide that the deck does not have keeps a plain one."""
+        task, draft = run.find(slide_id), plan.slide(slide_id)
+        if task is None or draft is None:
+            raise SlideNotFoundError(slide_id)
+        if task.made is None and run.base is not None and run.base.slide(slide_id) is not None:
+            run.slides.remove(task)
+            return
+        task.made = task.made or DeckGenerator.stand_in(draft)
+        task.hold, task.report = None, None
+
+    async def _apply_cancel(self, repos: Repos) -> None:
+        await self._stop(repos.project_id)
+        run = await self._current(repos.project_id)
+        if run is None or run.status != "running":
+            return
+        run.status = "cancelled"
+        deck = await repos.deck.find()
+        plan = await repos.plan.get()
+        for slide_id in run.added:  # a new slide that the deck never got leaves the plan too
+            if plan.slide(slide_id) and (deck is None or deck.slide(slide_id) is None):
+                plan = await repos.plan.remove_slide(slide_id)
+        await self._stores.runs.save(run)
+        await repos.project.set_phase(await repos.deck.resting_phase())
+
     async def _launch(self, run: Run, repos: Repos) -> None:
-        await self._runs.save(run)
-        await repos.project.set_phase("generating")  # the client sees it as soon as we return
-        self._spawn(run)
+        await self._stores.runs.save(run)
+        if run.full:
+            await repos.project.set_phase("generating")  # the client sees it as soon as we return
+        worker = self._worker(run.project_id)
+        if worker is not None and worker.run is run:
+            worker.changed()
+        else:  # a new run; a worker of an earlier one is on its way out
+            await self._spawn(run, repos)
 
-    def _spawn(self, run: Run) -> None:
-        task = asyncio.create_task(self._execute(run))
-        self._tasks[run.project_id] = task
-        task.add_done_callback(lambda done: self._forget(run.project_id, done))
+    def _worker(self, project_id: str) -> RunWorker | None:
+        entry = self._workers.get(project_id)
+        return entry[0] if entry else None
 
-    def _forget(self, project_id: str, task: asyncio.Task[None]) -> None:
-        if self._tasks.get(project_id) is task:
-            del self._tasks[project_id]
+    async def _spawn(self, run: Run, repos: Repos) -> None:
+        worker = RunWorker(
+            run,
+            repos,
+            self._writer,
+            stores=self._stores,
+            project_lock=self._locks[run.project_id],
+            command_lock=self._commands[run.project_id],
+            limits=self._limits,
+            clock=self._clock,
+            wake=self._wake,
+        )
+        task = asyncio.create_task(self._execute(worker, repos))
+        self._workers[run.project_id] = (worker, task)
 
     async def _stop(self, project_id: str) -> None:
-        task = self._tasks.get(project_id)
-        if task is not None:
-            task.cancel()
-            await asyncio.wait([task])
+        entry = self._workers.pop(project_id, None)
+        if entry is not None:
+            entry[1].cancel()
+            await asyncio.wait([entry[1]])
 
-    async def _execute(self, run: Run) -> None:
+    async def _execute(self, worker: RunWorker, repos: Repos) -> None:
         try:
-            repos = await self._repositories.for_project(run.project_id)
-            generator = RunGenerator(
-                run,
-                repos,
-                self._writer,
-                runs=self._runs,
-                lock=self._locks[run.project_id],
-                retry_seconds=self._retry_seconds,
-            )
-            await generator.generate(await repos.plan.get())
-            run.status = "done"
+            await worker.execute()
         except Exception:
+            run = worker.run
             logger.exception("run_failed", run_id=run.id)
             run.status = "failed"
             with suppress(AppError):  # the project can be gone or unreadable
-                repos = await self._repositories.for_project(run.project_id)
                 await repos.project.set_phase(await repos.deck.resting_phase())
-        await self._runs.save(run)
+            await self._stores.runs.save(run)
+        finally:
+            entry = self._workers.get(repos.project_id)
+            if entry is not None and entry[0] is worker:
+                del self._workers[repos.project_id]

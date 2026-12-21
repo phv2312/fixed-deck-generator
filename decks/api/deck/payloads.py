@@ -63,7 +63,7 @@ class SlidePreviewBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     html: Annotated[str, StringConstraints(min_length=1, max_length=200_000)] = Field(
-        description='One `<section class="slide">` element, as a `slide_ready` event has it.',
+        description='One `<section class="slide">` element, as a task of the run has it.',
     )
     number: int = Field(default=1, ge=1, description="The page number to show, from 1.")
 

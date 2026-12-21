@@ -12,10 +12,8 @@ def build_deck_agent() -> Agent[ProjectContext]:
     prompts = DeckPrompts()
 
     async def instructions(ctx: RunContextWrapper[ProjectContext], _: Agent[ProjectContext]) -> str:
-        repos = ctx.context.repos
-        uploads = UploadPrompts().listing(await repos.assets.uploads())
-        slides = [s.summary for s in (await repos.plan.get()).slides]
-        return prompts.deck(slides=slides, uploads=uploads)
+        uploads = await ctx.context.repos.assets.uploads()
+        return prompts.deck(uploads=UploadPrompts().listing(uploads))
 
     return Agent[ProjectContext](name="deck", instructions=instructions, tools=[*DECK_TOOLS])
 

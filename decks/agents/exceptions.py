@@ -83,6 +83,25 @@ class SlideNotWrittenError(DeckError):
 
 
 @dataclass
+class SlideReportedError(DeckError):
+    TEMPLATE = "the writer made no slide {slide_id}: {reason}"
+    slide_id: str
+    reason: str
+    status: str
+    slide_ids: list[str]
+
+
+@dataclass
+class NoRunningWriterError(DeckError):
+    TEMPLATE = "no writer runs, so there is nothing to steer; use spawn_writer"
+
+
+@dataclass
+class NoUserMessageError(DeckError):
+    TEMPLATE = "this turn has no message of the user to pass on"
+
+
+@dataclass
 class ElementEditFailedError(DeckError):
     TEMPLATE = "the AI could not change the element: {reason}"
     STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
