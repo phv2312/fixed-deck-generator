@@ -11,7 +11,8 @@ class RunDocs:
     )
     CANCEL: ClassVar[RouteDoc] = RouteDoc(
         "Cancel the run",
-        "Stop the running generation and its model calls. A run that is not running stays as is.",
+        "Stop the running generation and its model calls, and drop the reports and questions "
+        "that wait. A run that is not running keeps its status.",
     )
     RETRY: ClassVar[RouteDoc] = RouteDoc(
         "Retry the held slides",

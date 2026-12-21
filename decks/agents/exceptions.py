@@ -97,6 +97,24 @@ class NoRunningWriterError(DeckError):
 
 
 @dataclass
+class DeckBeingWrittenError(DeckError):
+    TEMPLATE = "writers already write every slide; pass the words of the user on with steer"
+    STATUS_CODE = HTTPStatus.CONFLICT
+
+
+@dataclass
+class RunCancelledError(DeckError):
+    TEMPLATE = "the user stopped the writers; start them only when the user asks"
+    STATUS_CODE = HTTPStatus.CONFLICT
+
+
+@dataclass
+class UnaskedRedrawError(DeckError):
+    TEMPLATE = "the deck exists; draw every slide again only when the user asks"
+    STATUS_CODE = HTTPStatus.CONFLICT
+
+
+@dataclass
 class NoUserMessageError(DeckError):
     TEMPLATE = "this turn has no message of the user to pass on"
 

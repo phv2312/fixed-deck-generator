@@ -7,7 +7,7 @@ from agents.usage import Usage
 from openai import APIConnectionError
 
 from decks.agents.deck.models import MadeSlide, SlideBrief, WrittenSlide
-from decks.agents.exceptions import SlideNotWrittenError
+from decks.agents.exceptions import DeckBeingWrittenError, SlideNotWrittenError
 from decks.agents.usage import UsageMeter
 from decks.jobs.models import HoldCode, Run, SlideTask
 from decks.jobs.repos import JobStores
@@ -38,8 +38,9 @@ async def test_a_run_writes_the_deck(
     model = ScriptedModel([[assistant_message(NEW)] for _ in range(3)])
     jobs = make_jobs(stores, repositories, make_writer(model, autospec_checker()))
 
-    run_id = await spawn(jobs)
-    assert await spawn(jobs) == run_id  # one run for each project
+    await spawn(jobs)
+    with pytest.raises(DeckBeingWrittenError):  # one full run: a second request would be lost
+        await spawn(jobs)
     run = await finished(jobs)
 
     assert [t.status for t in run.slides] == ["done", "done", "done"]
@@ -198,9 +199,10 @@ async def test_two_starts_at_once_give_one_run(
 ) -> None:
     jobs = make_jobs(stores, repositories, fake_writer())
 
-    first, second = await asyncio.gather(spawn(jobs), spawn(jobs))
+    first, second = await asyncio.gather(spawn(jobs), spawn(jobs), return_exceptions=True)
 
-    assert first == second
+    assert isinstance(first, str)
+    assert isinstance(second, DeckBeingWrittenError)
     await finished(jobs)
 
 

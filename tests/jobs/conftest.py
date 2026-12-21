@@ -20,6 +20,7 @@ from tests.agents.deck.conftest import SECTION
 from tests.conftest import make_repositories
 
 NEW = SECTION.replace(">T<", ">new<")
+REQUEST = "Make the deck"
 
 type Write = Callable[[SlideBrief], Awaitable[WrittenSlide]]
 
@@ -84,7 +85,7 @@ def make_jobs(
 
 
 async def spawn(jobs: DeckJobs, order: SpawnOrder | None = None, *, key: str = "") -> str:
-    return await jobs.spawn("demo", order or SpawnOrder(), key=key or uuid4().hex)
+    return await jobs.spawn("demo", order or SpawnOrder(request=REQUEST), key=key or uuid4().hex)
 
 
 async def finished(jobs: DeckJobs, status: str = "done") -> Run:

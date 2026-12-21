@@ -197,11 +197,9 @@ class WrittenSlide(BaseModel):
 
 
 class MadeSlide(BaseModel):
-    """One plan slide after its turn: the slide and the issues that remain."""
+    """One plan slide after its turn."""
 
     slide: Slide
-    issues: list[SlideIssue] = Field(default_factory=list)
-    stood_in: bool = False
 
 
 class CritiqueItem(BaseModel):

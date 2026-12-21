@@ -16,6 +16,7 @@ export const RUN_TEXTS = {
   } satisfies Record<HoldCode, string>,
   kept: (count: number): string => `Đã giữ ${count} slide bạn sửa trong lúc tạo.`,
   writing: (count: number): string => `Đang viết ${count} slide. Bạn vẫn sửa được các slide khác.`,
+  orchestrating: "Trợ lý đang xử lý báo cáo của các slide. Bạn nhắn được khi nó xong.",
   answerFailed: "Chưa gửi được câu trả lời. Hãy thử lại khi trợ lý đã xong.",
   cancelled: "Đã dừng tạo bộ slide. Hãy nhắn trợ lý nếu bạn muốn tạo lại.",
   failed: "Tạo bộ slide không thành công. Hãy nhắn trợ lý tạo lại.",

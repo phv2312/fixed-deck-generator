@@ -80,7 +80,6 @@ def test_a_plain_slide_stands_in_for_one_that_cannot_be_written() -> None:
 
     made = DeckGenerator.stand_in(draft)
 
-    assert made.stood_in
     assert 'class="t">Slide 1<' in made.slide.html
 
 

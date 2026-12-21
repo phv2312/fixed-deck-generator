@@ -8,6 +8,7 @@ from decks.agents.history import HistoryTrimmer
 FULL_HEADER = "[deck state]"
 CHANGES_HEADER = "[deck state changes]"
 REPORTS_HEADER = "[reports]"
+REMOVED = "removed"
 
 
 class DeckState:
@@ -26,8 +27,16 @@ class DeckState:
             if raw.get("role") != "developer" or not isinstance(content, str):
                 continue
             header, *lines = content.split(f"\n{REPORTS_HEADER}", 1)[0].splitlines()
-            self._full |= header == FULL_HEADER
-            self._seen |= {line.split(":", 1)[0]: line for line in lines}
+            if header not in (FULL_HEADER, CHANGES_HEADER):  # reports only: it holds no state
+                continue
+            if header == FULL_HEADER:
+                self._full, self._seen = True, {}
+            for line in lines:
+                key, value = line.split(":", 1)
+                if value.strip() == REMOVED:
+                    self._seen.pop(key, None)
+                else:
+                    self._seen[key] = line
 
     def note(self, state: Mapping[str, str], reports: Iterable[str]) -> str | None:
         """The developer message for this turn, or ``None`` when there is nothing new.
@@ -37,7 +46,7 @@ class DeckState:
         lines = {key: f"{key}: {value}" for key, value in state.items()}
         if self._full:
             changed = [line for key, line in lines.items() if self._seen.get(key) != line]
-            changed += [f"{key}: removed" for key in self._seen if key not in lines]
+            changed += [f"{key}: {REMOVED}" for key in self._seen if key not in lines]
             parts = [CHANGES_HEADER, *changed] if changed else []
         else:
             parts = [FULL_HEADER, *lines.values()]

@@ -4,6 +4,7 @@ from typing import cast
 from uuid import uuid4
 
 from agents import RunConfig
+from agents.items import TResponseInputItem
 from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks.agents.deck.models import SlideBrief, WrittenSlide
@@ -78,6 +79,22 @@ async def test_the_next_turn_gets_only_what_changed_and_a_new_session_all(  # FR
     await chat(model, project, jobs, "three")
     [again] = developer_notes(model)
     assert again.startswith("[deck state]") and "p1: Slide 1" in again
+
+
+def test_a_reports_only_note_holds_no_state_and_removed_is_said_once() -> None:
+    history: list[TResponseInputItem] = []
+
+    def send(state: dict[str, str], reports: list[str]) -> str | None:
+        note = DeckState(history).note(state, reports)
+        if note is not None:
+            history.append({"role": "developer", "content": note})
+        return note
+
+    send({"p1": "done", "p2": "done"}, [])
+    assert send({"p1": "done", "p2": "done"}, ["p1 failed: x"]) == "[reports]\np1 failed: x"
+    assert send({"p1": "done", "p2": "done"}, []) is None
+    assert send({"p1": "done"}, []) == "[deck state changes]\np2: removed"
+    assert send({"p1": "done"}, []) is None
 
 
 def test_nothing_new_sends_nothing() -> None:  # FR-18

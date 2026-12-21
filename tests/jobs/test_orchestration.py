@@ -26,6 +26,7 @@ from decks.slides.models import Issue, SlideHtml
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
 from tests.jobs.conftest import (
     NEW,
+    REQUEST,
     asked,
     briefs,
     fake_writer,
@@ -153,7 +154,7 @@ async def test_a_steer_rewrites_a_slide_that_the_run_already_wrote(  # FR-17
     release.set()
     run = await finished(jobs)
 
-    assert briefs(writer, "p1")[1].messages == ["In English"]
+    assert briefs(writer, "p1")[1].messages == [REQUEST, "In English"]
     assert [t.status for t in run.slides] == ["done", "done", "done"]
 
 
@@ -199,7 +200,7 @@ async def test_a_steer_with_restart_stops_the_writer_and_stays_until_it_is_read(
     await jobs.steer("demo", "In English", ["p1"], restart=True, key="s")
     await until(lambda: asked(writer).count("p1") == 2)
 
-    assert briefs(writer, "p1")[1].messages == ["In English"]
+    assert briefs(writer, "p1")[1].messages == [REQUEST, "In English"]
     assert [m.body for m in await stores.inbox.pending("demo", "writer:p1")] == ["In English"]
     hang.set()
     await finished(jobs)
@@ -370,7 +371,10 @@ async def test_an_answer_reaches_the_next_writer_of_the_slide(
     await spawn(jobs, SpawnOrder(slide_ids=["p1"]))
     await finished(jobs)
 
-    assert briefs(writer, "p1")[-1].messages == ["Question: Which year?\nAnswer of the user: 2025"]
+    assert briefs(writer, "p1")[-1].messages == [
+        REQUEST,
+        "Question: Which year?\nAnswer of the user: 2025",
+    ]
     assert await jobs.questions("demo") == []
     assert set(woken) == {"demo"}
 

@@ -19,6 +19,7 @@ from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck, Slide
 from decks.repos import Repos
 from decks.repos.exceptions import TokenBudgetExceededError
+from decks.slides.exceptions import ChromeFailedError
 from decks.slides.models import SlideHtml
 
 logger = structlog.get_logger()
@@ -109,7 +110,8 @@ class RunWorker:
         """A writer went silent: try again, then report it, then ask the user."""
         plan = await self._repos.plan.get()
         task, draft = self.run.find(slide_id), plan.slide(slide_id)
-        if task is None or draft is None:
+        # The writer can be done meanwhile: then it is not silent any more.
+        if task is None or draft is None or slide_id not in self.beats:
             return
         task.stalls += 1
         if task.stalls > 1:  # held before the writer stops, so that it does not start again
@@ -196,18 +198,21 @@ class RunWorker:
         inbox, recipient = self._stores.inbox, f"writer:{task.slide_id}"
         self._meters.add(meter)
         try:
-            while True:
-                notes = await inbox.pending(self.run.project_id, recipient)
-                brief = await self._brief(task, draft.id, [n.body for n in notes])
-                written = await self._write_with_retries(generator, task, brief, meter)
-                await inbox.ack([n.id for n in notes])
-                task.messages += [n.body for n in notes]
-                if not await inbox.pending(self.run.project_id, recipient):
-                    break
-                task.current = written.html.text
+            notes = await inbox.pending(self.run.project_id, recipient)
+            brief = await self._brief(task, draft.id, [n.body for n in notes])
+            written = await self._write_with_retries(generator, task, brief, meter)
         finally:
             self._meters.discard(meter)
-        await self._settle(task, written)
+        # Saved before the ack, so that a stop between the two does not lose the words.
+        task.messages = brief.messages
+        await self._stores.runs.save(self.run)
+        await inbox.ack([n.id for n in notes])
+        # Words that came during the write mean one more write, also those that come while
+        # the slide is settled.
+        if not await inbox.pending(self.run.project_id, recipient):
+            await self._settle(task, written)
+        if await inbox.pending(self.run.project_id, recipient):
+            task.write_again(written.html.text)
 
     async def _brief(self, task: SlideTask, slide_id: str, notes: list[str]) -> SlideBrief:
         plan = await self._repos.plan.get()
@@ -219,7 +224,7 @@ class RunWorker:
             await self._repos.assets.uploads(),
             instruction=task.instruction,
             current_html=task.current,
-            messages=[*task.messages, *notes],
+            messages=[*task.messages, *(n for n in notes if n not in task.messages)],
             takeaways=await self._takeaways(plan, task.blocked_by),
         )
 
@@ -251,14 +256,15 @@ class RunWorker:
             except TRANSIENT_ERRORS:
                 if loop.time() + delay > deadline:
                     raise
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, MAX_RETRY_SECONDS)
             finally:
+                self.beats.pop(task.slide_id, None)  # waiting to try again is not silence
                 used = meter.take()
                 task.tokens += used.total
                 self.run.tokens += used.total
                 # Shielded: the meter is empty now, so a cancel must not stop the write.
                 await asyncio.shield(self._repos.usage.record(used))
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, MAX_RETRY_SECONDS)
 
     def _beat(self, slide_id: str) -> None:
         self.beats[slide_id] = self._clock()
@@ -279,7 +285,7 @@ class RunWorker:
     async def _settle(self, task: SlideTask, written: WrittenSlide) -> None:
         """Keep the slide, and report the errors that remain in it."""
         slide = Slide(id=task.slide_id, html=written.html.text)
-        task.made = MadeSlide(slide=slide, issues=written.slide_issues(slide.id))
+        task.made = MadeSlide(slide=slide)
         errors = "; ".join(sorted(f"[{i.code}] {i.message}" for i in written.errors))
         if not errors:
             task.report, task.refusal, task.repeats = Report(status="finished"), "", 0
@@ -400,11 +406,20 @@ class RunWorker:
         generator = DeckGenerator(
             self._repos.plan, self._repos.deck, self._repos.assets, self._writer
         )
-        report = await generator.check(deck.slides, deck.theme)
-        for issue in (i for i in report.issues if i.severity == "error"):
+        try:
+            report = await generator.check(deck.slides, deck.theme)
+        except ChromeFailedError as error:  # the deck is saved: the run did not fail
+            found = [("deck", "unchecked", f"not checked in the new theme: {error}")]
+        else:
+            found = [
+                (i.slide_id, i.code, f"in the new theme: {i.message}")
+                for i in report.issues
+                if i.severity == "error"
+            ]
+        for slide_id, code, message in found:
             await self._stores.inbox.post(
                 self.run.project_id,
                 ORCHESTRATOR,
-                key=f"{self.run.id}:theme:{issue.slide_id}:{issue.code}",
-                body=f"{issue.slide_id} needs_orchestrator: in the new theme: {issue.message}",
+                key=f"{self.run.id}:theme:{slide_id}:{code}",
+                body=f"{slide_id} needs_orchestrator: {message}",
             )

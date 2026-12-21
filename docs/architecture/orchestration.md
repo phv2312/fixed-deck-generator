@@ -85,15 +85,23 @@ When the same errors stay three times in a row, the user gets a question and the
 
 A writer sends a heartbeat before and after each model call and render. One ticker reads them with an injected clock. A writer that is silent for 2 minutes is cancelled. The first time, it starts again. The second time, the deck agent gets a report. The third time, the user gets a question.
 
+## What the writers must not undo
+
+- A cancel stops the writers, and drops the reports, the words for writers and the questions that wait. After it, only a message of the user starts writers again.
+- A turn without a user message cannot draw every slide of an existing deck again.
+- A change that is asked after a hand edit starts from the edited slide.
+- While a full run goes on, a second full order is refused. `steer` passes the words on.
+- A command that fails is dropped, so that it cannot block the next one. The deck agent gets a report when the failure was not expected.
+
 ## Steering and questions
 
 - `steer` passes on the words of the user as they are. They wait in the inbox of each slide. A running writer does not get them during its call: the slide is written once more. With `restart`, the call stops at once.
 - The brief of a slide has the request for the deck and each later message for that slide, word for word.
-- `ask_user`, a writer report and a budget stop store a question. `GET …/questions` lists them. `POST …/questions/{id}/answer` gives the answer to the next writer of the slide and to the deck agent.
+- `ask_user`, a writer report and a budget stop store a question. The questions of a slide close when the slide is written again or closed. `GET …/questions` lists them. `POST …/questions/{id}/answer` gives the answer to the next writer of the slide and to the deck agent.
 
 ## The orchestrator turn
 
-A report wakes the deck agent for a turn without a user message. The turn takes the project lock, as a chat turn does. The deck agent wakes at most `MAX_WAKES` (3) times on its own. A message or an answer of the user resets the count. A failed turn keeps the reports.
+The reports wake the deck agent for a turn without a user message: when the run ends, or at once for a silent writer and for an answer of the user. A report that comes while writers run waits until then. The turn takes the project lock, as a chat turn does. The deck agent wakes at most `MAX_WAKES` (3) times on its own. A message or an answer of the user resets the count. A failed turn keeps the reports.
 
 ## What the deck agent reads
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Self
 
-from decks.jobs.models import Message, Question, Run
+from decks.jobs.models import ORCHESTRATOR, Message, Question, Run
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -104,6 +104,15 @@ class InboxRepository(SqliteRepository):
         for message_id in ids:
             await self._query("UPDATE messages SET acked = 1 WHERE id = ?", message_id)
 
+    async def discard(self, project_id: str) -> None:
+        """Ack the reports and the words for writers that wait: nothing shall act on them."""
+        await self._query(
+            "UPDATE messages SET acked = 1 WHERE project_id = ? "
+            "AND (recipient = ? OR recipient LIKE 'writer:%')",
+            project_id,
+            ORCHESTRATOR,
+        )
+
     async def wakes(self, project_id: str) -> int:
         """How often the orchestrator woke since the user last said something."""
         rows = await self._query("SELECT count FROM wakes WHERE project_id = ?", project_id)
@@ -129,6 +138,12 @@ class QuestionRepository(SqliteRepository):
             project_id,
             question.model_dump_json(),
         )
+
+    async def close(self, project_id: str, slide_ids: list[str] | None = None) -> None:
+        """Dismiss the open questions about ``slide_ids``, or every open question."""
+        for question in await self.open(project_id):
+            if slide_ids is None or question.slide_id in slide_ids:
+                await self.save(project_id, question.model_copy(update={"answer": ""}))
 
     async def ask(self, project_id: str, question: Question) -> None:
         """Store the question, unless the same one already waits."""

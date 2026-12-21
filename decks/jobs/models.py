@@ -64,6 +64,12 @@ class SlideTask(BaseModel):
     def settled(self) -> bool:
         return self.made is not None or self.hold is not None
 
+    def write_again(self, current: str) -> None:
+        """Queue the slide to be changed from ``current``. It keeps its tokens."""
+        self.made, self.report, self.merged = None, None, False
+        self.current, self.starts = current, 0
+        self.round += 1
+
     def requeue(self) -> None:
         self.made, self.hold, self.report, self.merged = None, None, None, False
         self.starts, self.tokens, self.stalls, self.repeats = 0, 0, 0, 0
@@ -108,6 +114,20 @@ class Run(BaseModel):
 
     def find(self, slide_id: str) -> SlideTask | None:
         return next((t for t in self.slides if t.slide_id == slide_id), None)
+
+    def edited(self, deck: Deck | None, slide_id: str) -> bool:
+        """Whether the slide was changed in ``deck`` since the run started from it."""
+        before = self.base.slide(slide_id) if self.base else None
+        now = deck.slide(slide_id) if deck else None
+        return before is not None and now is not None and before.html != now.html
+
+    def rebase(self, deck: Deck | None, slide_ids: list[str]) -> None:
+        """Start from these slides as ``deck`` has them now: the work on them takes them over."""
+        if deck is None:
+            return
+        slides = {s.id: s for s in self.base.slides} if self.base else {}
+        slides |= {s.id: s for s in deck.slides if s.id in slide_ids}
+        self.base = deck.with_slides(list(slides.values()))
 
     def put(self, task: SlideTask) -> None:
         """Add the task, or put it in the place of the task of the same slide."""
@@ -164,7 +184,7 @@ class Run(BaseModel):
                 task.hold = None
             else:
                 task.requeue()
-        self.status, self.base, self.kept = "running", deck, []
+        self.status, self.base, self.kept, self.tokens = "running", deck, [], 0
 
 
 class Command(BaseModel):

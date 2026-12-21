@@ -107,4 +107,4 @@ class DeckGenerator:
     @staticmethod
     def stand_in(draft: PlannedSlide) -> MadeSlide:
         html = SlidePlaceholder.html(draft.title, draft.content.summary)
-        return MadeSlide(slide=Slide(id=draft.id, html=html), stood_in=True)
+        return MadeSlide(slide=Slide(id=draft.id, html=html))
