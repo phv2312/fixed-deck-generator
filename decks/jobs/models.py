@@ -35,6 +35,7 @@ class SlideTask(BaseModel):
     messages: list[str] = Field(default_factory=list)  # words of the user, verbatim
     blocked_by: list[str] = Field(default_factory=list)  # slides that must be written first
     rule: str = ""  # the rule that last said whose turn it is
+    route: str = ""  # why its writer used the deployment that it used
     round: int = 0  # times it was queued again
     stalls: int = 0
     tokens: int = 0

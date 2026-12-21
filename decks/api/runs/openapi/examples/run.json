@@ -8,7 +8,7 @@
       "hold": null,
       "html": "<section class=\"slide\"><div class=\"t\">Consistent hashing</div></section>",
       "reason": "",
-      "rule": "written"
+      "rule": "written", "route": "cover slide is easy: deployment gpt (the only writer deployment, so every level uses it)"
     },
     {
       "slide_id": "p2",
@@ -16,7 +16,7 @@
       "hold": null,
       "html": null,
       "reason": "",
-      "rule": "ready"
+      "rule": "ready", "route": "text slide is normal: deployment gpt (the only writer deployment, so every level uses it)"
     }
   ],
   "kept": [],

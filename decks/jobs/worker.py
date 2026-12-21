@@ -199,6 +199,7 @@ class RunWorker:
         try:
             notes = await inbox.pending(self.run.project_id, recipient)
             brief = await self._brief(task, draft.id, [n.body for n in notes])
+            task.route = self._writer.route(brief).reason  # kept when the write fails
             written = await self._write_with_retries(generator, task, brief, meter)
         finally:
             self._meters.discard(meter)
@@ -299,6 +300,7 @@ class RunWorker:
         """Keep the slide, and report the errors that remain in it."""
         slide = Slide(id=task.slide_id, html=written.html.text)
         task.made = MadeSlide(slide=slide)
+        task.route = written.route or task.route
         if written.verdict is not None:
             for question in Question.of_verdict(slide.id, written.verdict):
                 await self._stores.questions.ask(self.run.project_id, question)

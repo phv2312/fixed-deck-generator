@@ -59,6 +59,9 @@ class Report(BaseModel):
         return cls.model_validate(data) if isinstance(data, dict) else None
 
 
+type SlideType = Literal["cover", "closing", "picture", "chart", "table", "diagram", "text"]
+
+
 class SpawnOrder(BaseModel):
     """What the writers must do: every slide, some slides again, or new slides."""
 
@@ -77,6 +80,7 @@ class SlideBrief(BaseModel):
     """What the writer prompt says about the one slide to write."""
 
     slide_id: str
+    slide_type: SlideType = "text"
     number: int
     total: int
     audience: str
@@ -114,8 +118,11 @@ class SlideBrief(BaseModel):
         picture = slide.picture
         if picture is not None and picture.name not in names:
             picture = None  # the upload is gone
+        is_first = number == 1 and not added
+        is_last = number == len(plan.slides) and not added
         return cls(
             slide_id=slide.id,
+            slide_type=cls._type(slide, is_first=is_first, is_last=is_last),
             number=number,
             total=len(plan.slides),
             audience=plan.meta.get("audience", "general audience"),
@@ -128,13 +135,27 @@ class SlideBrief(BaseModel):
             picture=picture.name if picture is not None else None,
             picture_alt=alts.get(picture.path, "") if picture is not None else "",
             pictures=names,
-            is_first=number == 1 and not added,
-            is_last=number == len(plan.slides) and not added,
+            is_first=is_first,
+            is_last=is_last,
             instruction=instruction,
             current_html=current_html,
             messages=messages or [],
             takeaways=takeaways or [],
         )
+
+    @staticmethod
+    def _type(slide: PlannedSlide, *, is_first: bool, is_last: bool) -> SlideType:
+        """What the slide has to draw. The first mark that fits wins."""
+        content = slide.content
+        marks: tuple[tuple[SlideType, bool], ...] = (
+            ("cover", is_first),
+            ("closing", is_last),
+            ("chart", bool(content.series)),
+            ("diagram", bool(content.stages)),
+            ("table", bool(content.rows)),
+            ("picture", slide.picture is not None),
+        )
+        return next((kind for kind, fits in marks if fits), "text")
 
     @property
     def review_text(self) -> str:
@@ -191,6 +212,7 @@ class WrittenSlide(BaseModel):
     issues: list[Issue] = Field(default_factory=list)
     verdict: Verdict | None = None  # of the reviewer, for this HTML
     attempts: int = 1
+    route: str = ""  # why its try used the deployment that it used
 
     @property
     def errors(self) -> list[Issue]:

@@ -9,6 +9,7 @@ from openai import APIConnectionError
 from decks.agents.deck.models import MadeSlide, SlideBrief, WrittenSlide
 from decks.agents.exceptions import DeckBeingWrittenError, SlideNotWrittenError
 from decks.agents.usage import UsageMeter
+from decks.api.runs.payloads import RunResponse
 from decks.jobs.models import HoldCode, Run, SlideTask
 from decks.jobs.repos import JobStores
 from decks.models.slides import Deck, Slide
@@ -253,3 +254,21 @@ async def test_a_cancel_does_not_lose_the_tokens(
     await asyncio.sleep(0.2)
 
     assert (await project.usage.get()).used.requests == writer.write.call_count
+
+
+async def test_each_task_says_why_it_used_its_deployment(  # FR-24
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    model = ScriptedModel([[assistant_message(NEW)] for _ in range(3)])
+    jobs = make_jobs(stores, repositories, make_writer(model, autospec_checker()))
+
+    await spawn(jobs)
+    response = RunResponse.from_run(await finished(jobs))
+
+    assert response is not None
+    assert [s.route.split(":")[0] for s in response.slides] == [
+        "cover slide is easy",
+        "text slide is normal",
+        "closing slide is easy",
+    ]
+    assert all("the only writer deployment" in s.route for s in response.slides)

@@ -14,6 +14,7 @@ from decks.agents.context import ProjectContext
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.reviewer import SlideReviewer
+from decks.agents.deck.services.routing import Deployments
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
@@ -118,7 +119,8 @@ class Container:
     def slide_writer(self) -> SlideWriter:
         from decks.agents.deck.factories import build_slide_writer_agent
 
-        settings = self._settings
+        settings, azure = self._settings, self._settings.azure
+        others = [d for d in (azure.easy_deployment, azure.hard_deployment) if d]
         return SlideWriter(
             build_slide_writer_agent(),
             self.prompts,
@@ -127,6 +129,10 @@ class Container:
             self.run_config,
             max_attempts=settings.writer_max_attempts,
             concurrency=settings.writer_concurrency,
+            deployments=Deployments(
+                normal=azure.deployment, easy=azure.easy_deployment, hard=azure.hard_deployment
+            ),
+            run_configs={d: replace(self.run_config, model=self._model(d)) for d in others},
         )
 
     @cached_property

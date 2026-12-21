@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from decks.agents.deck.models import SlideBrief, SpawnOrder, WrittenSlide
+from decks.agents.deck.services.routing import Route
 from decks.agents.deck.services.writer import SlideWriter
 from decks.jobs.models import Run
 from decks.jobs.repos import JobStores
@@ -58,6 +59,7 @@ def fake_writer(write: Write = written) -> SlideWriter:
         return await write(brief)
 
     writer.write.side_effect = side_effect
+    writer.route.return_value = Route(deployment="gpt", reason="text slide is normal")
     writer.checker.check_all = AsyncMock(side_effect=lambda slides, theme: [[] for _ in slides])
     return writer
 

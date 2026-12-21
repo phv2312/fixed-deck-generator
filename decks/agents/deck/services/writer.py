@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager, nullcontext
 
+import structlog
 from agents import Agent, RunConfig, Runner
 from agents.exceptions import AgentsException
 from agents.items import TResponseInputItem
@@ -12,12 +13,15 @@ from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.reviewer import ReviewSession, SlideReviewer
+from decks.agents.deck.services.routing import Deployments, Route
 from decks.agents.exceptions import SlideNotWrittenError, SlideReportedError
 from decks.agents.tool_errors import validation_text
 from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
 from decks.models.review import Verdict
 from decks.slides.exceptions import ChromeFailedError, SlideParseError
 from decks.slides.models import Issue, SlideHtml
+
+logger = structlog.get_logger()
 
 # Entered while the reviewer looks at a try.
 type ReviewStage = Callable[[], AbstractAsyncContextManager[None]]
@@ -42,6 +46,8 @@ class SlideWriter:
         *,
         max_attempts: int,
         concurrency: int,
+        deployments: Deployments | None = None,
+        run_configs: Mapping[str, RunConfig] | None = None,
     ) -> None:
         self._agent = agent
         self._prompts = prompts
@@ -50,6 +56,11 @@ class SlideWriter:
         self._run_config = run_config
         self._max_attempts = max_attempts
         self._gate = asyncio.Semaphore(concurrency)
+        self._deployments = deployments or Deployments(normal="default")
+        self._run_configs = run_configs or {}  # of the deployments that are not ``normal``
+
+    def route(self, brief: SlideBrief, *, escalations: int = 0) -> Route:
+        return Route.of(brief.slide_type, self._deployments, escalations=escalations)
 
     @property
     def checker(self) -> SlideChecker:
@@ -84,19 +95,25 @@ class SlideWriter:
         reviewing: ReviewStage,
     ) -> WrittenSlide:
         session = ReviewSession()  # one for all tries, so the later reviews get only the changes
-        messages: str | list[TResponseInputItem] = self._prompts.slide(brief)
+        prompt = self._prompts.slide(brief)
+        messages: str | list[TResponseInputItem] = prompt
+        spoke, reply = "", ""  # the deployment and the text of the last reply
         best: WrittenSlide | None = None
         cause = "no reply"
         attempt = 0
         for attempt in range(1, self._max_attempts + 1):
             if budget_check is not None:
                 await budget_check()
+            route = self.route(brief, escalations=attempt - 1)
+            logger.info("writer_routed", slide_id=brief.slide_id, reason=route.reason)
+            if isinstance(messages, list) and route.deployment != spoke:
+                messages = self._carried(prompt, reply, messages[-1])
             beat()
             try:
                 result = await Runner.run(
                     self._agent,
                     messages,
-                    run_config=self._run_config,
+                    run_config=self._run_configs.get(route.deployment, self._run_config),
                     max_turns=limits.SINGLE_ANSWER_TURNS.value,
                 )
             except AgentsException as error:
@@ -106,7 +123,7 @@ class SlideWriter:
                 continue
             meter.add(result.context_wrapper.usage)
             beat()
-            reply = str(result.final_output or "")
+            spoke, reply = route.deployment, str(result.final_output or "")
             try:
                 self._raise_report(brief.slide_id, reply)
                 slide = SlideHtml.parse(reply)
@@ -121,7 +138,11 @@ class SlideWriter:
                     slide, brief, meter, images, budget_check, beat, session, reviewing
                 )
                 candidate = WrittenSlide(
-                    html=slide, issues=issues, verdict=verdict, attempts=attempt
+                    html=slide,
+                    issues=issues,
+                    verdict=verdict,
+                    attempts=attempt,
+                    route=route.reason,
                 )
                 if best is None or len(candidate.errors) < len(best.errors):
                     best = candidate
@@ -132,6 +153,11 @@ class SlideWriter:
         if best is None:
             raise SlideNotWrittenError(brief.slide_id, cause)
         return best.model_copy(update={"attempts": attempt})
+
+    @staticmethod
+    def _carried(prompt: str, reply: str, retry: TResponseInputItem) -> list[TResponseInputItem]:
+        """The conversation for another deployment: the texts, without the items of the first."""
+        return [{"role": "user", "content": prompt}, {"role": "assistant", "content": reply}, retry]
 
     @staticmethod
     def _raise_report(slide_id: str, reply: str) -> None:

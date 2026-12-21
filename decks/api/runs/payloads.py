@@ -15,6 +15,7 @@ class SlideTaskResponse(BaseModel):
     html: str | None = Field(description="The written slide, as a preview, or null.")
     reason: str = Field(description="What the writer or the server reported, or empty.")
     rule: str = Field(description="The rule that last said whose turn the slide is.")
+    route: str = Field(description="Why the writer used its model deployment, or empty.")
 
     @classmethod
     def from_task(cls, task: SlideTask) -> Self:
@@ -26,6 +27,7 @@ class SlideTaskResponse(BaseModel):
             html=html,
             reason=task.report.reason if task.report else "",
             rule=task.rule,
+            route=task.route,
         )
 
 

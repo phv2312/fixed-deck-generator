@@ -19,6 +19,9 @@ class AzureOpenAISettings(BaseSettings):
     api_version: str
     deployment: str
     reviewer_deployment: str | None = None  # None: the reviewer uses `deployment` too
+    # Writers of easy and of hard slides. None: those slides use `deployment` too.
+    easy_deployment: str | None = None
+    hard_deployment: str | None = None
     api: Literal["chat_completions", "responses"] = "responses"
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
 
