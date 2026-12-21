@@ -1,0 +1,17 @@
+import type { HoldCode } from "@/features/runs/types";
+
+/** User-facing text of the runs feature. Each string lives here. */
+export const RUN_TEXTS = {
+  cancel: "Dừng tạo",
+  retry: "Thử lại",
+  held: (count: number): string => `${count} slide chưa viết được và đang dùng bản tạm.`,
+  hold: {
+    provider: "Dịch vụ AI không phản hồi. Hãy thử lại sau.",
+    budget: "Đã hết ngân sách token. Tăng ngân sách rồi thử lại.",
+    crashed: "Máy chủ đã dừng nhiều lần khi viết slide. Sửa slide đó trong kế hoạch rồi thử lại.",
+    error: "Có lỗi khi viết slide. Hãy thử lại.",
+  } satisfies Record<HoldCode, string>,
+  kept: (count: number): string => `Đã giữ ${count} slide bạn sửa trong lúc tạo.`,
+  failed: "Tạo bộ slide không thành công. Hãy nhắn trợ lý tạo lại.",
+  actionFailed: "Không thực hiện được. Hãy thử lại khi trợ lý đã xong.",
+} as const;

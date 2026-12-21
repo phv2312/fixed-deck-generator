@@ -68,12 +68,12 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "HTTP feature layers"
 type = "layers"
-containers = ["decks.api.projects", "decks.api.chat", "decks.api.plan", "decks.api.deck", "decks.api.uploads", "decks.api.usage"]
+containers = ["decks.api.projects", "decks.api.chat", "decks.api.plan", "decks.api.deck", "decks.api.uploads", "decks.api.usage", "decks.api.runs"]
 layers = [
     "router",
     "deps | openapi",
     "payloads",
-    "services",
+    "(services)",
     "(models) | (exceptions)",
 ]
 
