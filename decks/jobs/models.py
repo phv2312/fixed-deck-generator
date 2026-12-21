@@ -18,18 +18,6 @@ class HoldCode(StrEnum):
     CRASHED = "crashed"
     ERROR = "error"
 
-    @property
-    def way_forward(self) -> str:
-        match self:
-            case HoldCode.PROVIDER:
-                return "Retry when the model service answers again."
-            case HoldCode.BUDGET:
-                return "Raise the token budget, then retry."
-            case HoldCode.CRASHED:
-                return "Change this slide in the plan, then retry."
-            case HoldCode.ERROR:
-                return "Read the server log, then retry."
-
 
 class SlideTask(BaseModel):
     """One slide of a run. ``made`` is kept, so that a restart does not write the slide again."""
@@ -57,7 +45,6 @@ class Run(BaseModel):
     base: Deck | None = None  # the deck at the start, to find the edits made during the run
     slides: list[SlideTask] = Field(default_factory=list)
     kept: list[str] = Field(default_factory=list)  # slides edited during the run, left as they are
-    error: str = ""
 
     def task(self, slide_id: str) -> SlideTask:
         """The task of the slide. A slide that the plan got after the start gets a new one."""
@@ -72,11 +59,19 @@ class Run(BaseModel):
         return [t for t in self.slides if t.hold is not None]
 
     def retry(self, deck: Deck) -> None:
-        """Queue the held slides again. The other slides stay as ``deck`` has them now."""
-        for task in self.slides:
-            slide = deck.slide(task.slide_id)
-            if task.hold is not None:
-                task.made, task.hold, task.starts = None, None, 0
-            elif task.made is not None and slide is not None:
-                task.made = task.made.model_copy(update={"slide": slide})
-        self.status, self.base, self.kept, self.error = "running", deck, [], ""
+        """Queue the slides that still show the plain slide of a hold.
+
+        The other slides stay as ``deck`` has them: also a held slide that was changed by hand,
+        and a slide that was added after the run.
+        """
+        tasks = {t.slide_id: t for t in self.slides}
+        self.slides = []
+        for slide in deck.slides:
+            task = tasks.get(slide.id) or SlideTask(slide_id=slide.id)
+            if task.hold and task.made and task.made.slide.html == slide.html:
+                task.made, task.starts = None, 0
+            else:
+                task.made = MadeSlide(slide=slide)
+            task.hold = None
+            self.slides.append(task)
+        self.status, self.base, self.kept = "running", deck, []

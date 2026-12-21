@@ -1,6 +1,7 @@
 import asyncio
+from collections import defaultdict
 from collections.abc import Mapping
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from uuid import uuid4
 
 import structlog
@@ -10,7 +11,6 @@ from decks.agents.deck.models import MadeSlide, SlideBrief, WrittenSlide
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
-from decks.agents.usage import BudgetCheck, UsageMeter
 from decks.exceptions import AppError
 from decks.jobs.models import HoldCode, Run, SlideTask
 from decks.jobs.repos import RunRepository
@@ -40,7 +40,15 @@ class RunGenerator(DeckGenerator):
         lock: asyncio.Lock,
         retry_seconds: float,
     ) -> None:
-        super().__init__(repos.project, repos.plan, repos.deck, repos.assets, EventSink(), writer)
+        super().__init__(
+            repos.project,
+            repos.plan,
+            repos.deck,
+            repos.assets,
+            EventSink(),
+            writer,
+            budget_check=self._ensure_budget,
+        )
         self._record = run
         self._runs = runs
         self._usage = repos.usage
@@ -58,8 +66,8 @@ class RunGenerator(DeckGenerator):
             if task.starts >= MAX_STARTS:
                 return await self._hold(task, draft, HoldCode.CRASHED, "the process stopped")
             task.starts += 1
-            await self._runs.save(self._record)
             try:
+                await self._runs.save(self._record)
                 task.made = await self._make_with_retries(draft, brief, total)
             except asyncio.CancelledError:
                 task.starts -= 1  # a clean stop is not a crash
@@ -72,26 +80,21 @@ class RunGenerator(DeckGenerator):
             except Exception as error:
                 logger.exception("slide_failed", run_id=self._record.id, slide_id=draft.id)
                 return await self._hold(task, draft, HoldCode.ERROR, type(error).__name__)
+            if task.made.stood_in:  # the writer gave no slide
+                task.hold = HoldCode.ERROR
             await self._runs.save(self._record)
             return task.made
 
-    async def write(
-        self,
-        brief: SlideBrief,
-        *,
-        meter: UsageMeter | None = None,
-        budget_check: BudgetCheck | None = None,
-    ) -> WrittenSlide:
+    async def write(self, brief: SlideBrief) -> WrittenSlide:
         """Store the tokens after each slide, so that a stopped run does not lose them."""
-        used = meter or UsageMeter()
-
-        async def check() -> None:
-            await self._usage.ensure_available(used.total)
-
         try:
-            return await super().write(brief, meter=used, budget_check=budget_check or check)
+            return await super().write(brief)
         finally:
-            await self._usage.record(used.total)
+            await self._usage.record(self._meter.take())
+
+    async def _ensure_budget(self) -> None:
+        # The meter has the tokens of every slide in flight that are not stored yet.
+        await self._usage.ensure_available(self._meter.total)
 
     async def save_deck(self, deck: Deck) -> int:
         """Commit the deck, but keep what was changed while the run wrote."""
@@ -150,6 +153,9 @@ class DeckJobs:
         self._locks = locks
         self._retry_seconds = retry_seconds
         self._tasks: dict[str, asyncio.Task[None]] = {}  # by project
+        # Start, retry and cancel of one project do not overlap. A chat turn already holds the
+        # project lock, so this is another lock.
+        self._starting: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def latest(self, project_id: str) -> Run | None:
         await self._repositories.for_project(project_id)
@@ -157,41 +163,44 @@ class DeckJobs:
 
     async def start(self, project_id: str) -> str:
         """Start a run and return its id. A project that has a running run gets that one."""
-        run = await self.latest(project_id)
-        if run is not None and run.status == "running":
-            return run.id
         repos = await self._repositories.for_project(project_id)
-        plan = await repos.plan.get()
-        DeckGenerator.require_ready(plan)
-        run = Run(
-            id=uuid4().hex,
-            project_id=project_id,
-            base=await repos.deck.find(),
-            slides=[SlideTask(slide_id=s.id) for s in plan.slides],
-        )
-        await self._launch(run, repos)
-        return run.id
+        async with self._starting[project_id]:
+            run = await self._runs.latest(project_id)
+            if run is not None and run.status == "running":
+                return run.id
+            plan = await repos.plan.get()
+            DeckGenerator.require_ready(plan)
+            run = Run(
+                id=uuid4().hex,
+                project_id=project_id,
+                base=await repos.deck.find(),
+                slides=[SlideTask(slide_id=s.id) for s in plan.slides],
+            )
+            await self._launch(run, repos)
+            return run.id
 
     async def retry(self, project_id: str) -> Run | None:
         """Write the held slides of the latest run again."""
-        run = await self.latest(project_id)
         repos = await self._repositories.for_project(project_id)
-        deck = await repos.deck.find()
-        if run is not None and run.status == "done" and run.held and deck is not None:
-            run.retry(deck)
-            await self._launch(run, repos)
-        return run
+        async with self._starting[project_id]:
+            run = await self._runs.latest(project_id)
+            deck = await repos.deck.find()
+            if run is not None and run.status == "done" and run.held and deck is not None:
+                run.retry(deck)
+                await self._launch(run, repos)
+            return run
 
     async def cancel(self, project_id: str) -> Run | None:
         """Stop the running run. The slides that it wrote stay in the run."""
-        await self._stop(project_id)
-        run = await self.latest(project_id)
-        if run is not None and run.status == "running":
-            run.status = "cancelled"
-            await self._runs.save(run)
-            repos = await self._repositories.for_project(project_id)
-            await repos.project.set_phase("generated" if await repos.deck.find() else "approved")
-        return run
+        repos = await self._repositories.for_project(project_id)
+        async with self._starting[project_id]:
+            await self._stop(project_id)
+            run = await self._runs.latest(project_id)
+            if run is not None and run.status == "running":
+                run.status = "cancelled"
+                await self._runs.save(run)
+                await self._leave_building(repos)
+            return run
 
     async def resume(self) -> None:
         for run in await self._runs.running():
@@ -209,7 +218,11 @@ class DeckJobs:
     def _spawn(self, run: Run) -> None:
         task = asyncio.create_task(self._execute(run))
         self._tasks[run.project_id] = task
-        task.add_done_callback(lambda _: self._tasks.pop(run.project_id, None))
+        task.add_done_callback(lambda done: self._forget(run.project_id, done))
+
+    def _forget(self, project_id: str, task: asyncio.Task[None]) -> None:
+        if self._tasks.get(project_id) is task:
+            del self._tasks[project_id]
 
     async def _stop(self, project_id: str) -> None:
         task = self._tasks.get(project_id)
@@ -230,9 +243,13 @@ class DeckJobs:
             )
             await generator.generate(await repos.plan.get())
             run.status = "done"
-        except AppError as error:
-            run.status, run.error = "failed", str(error)
         except Exception:
             logger.exception("run_failed", run_id=run.id)
-            run.status, run.error = "failed", "internal server error"
+            run.status = "failed"
+            with suppress(AppError):  # the project can be gone or unreadable
+                await self._leave_building(await self._repositories.for_project(run.project_id))
         await self._runs.save(run)
+
+    @staticmethod
+    async def _leave_building(repos: Repos) -> None:
+        await repos.project.set_phase("generated" if await repos.deck.find() else "approved")

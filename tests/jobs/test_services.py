@@ -9,8 +9,9 @@ import pytest
 from agents.testing import ScriptedModel, assistant_message
 from openai import APIConnectionError
 
-from decks.agents.deck.models import SlideBrief, WrittenSlide
+from decks.agents.deck.models import MadeSlide, SlideBrief, WrittenSlide
 from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.exceptions import SlideNotWrittenError
 from decks.jobs.models import HoldCode, Run, SlideTask
 from decks.jobs.repos import RunRepository
 from decks.jobs.services import DeckJobs
@@ -166,7 +167,6 @@ async def test_a_failing_slide_is_held_and_a_retry_writes_only_it(
     run = await finished(jobs)
 
     assert [(t.slide_id, t.hold) for t in run.held] == [("p2", code)]
-    assert code.way_forward
     assert (await htmls(project))["p1"] == NEW
 
     deck = await project.deck.get()
@@ -220,3 +220,55 @@ async def test_cancel_stops_the_model_calls(
     assert run.status == "cancelled"
     assert await runs.running() == []
     assert await phase_of(project) == "approved"
+
+
+async def test_a_slide_the_writer_gives_up_on_is_held(
+    runs: RunRepository, repositories: ProjectRepositories, project: Repos
+) -> None:
+    async def give_up(brief: SlideBrief) -> WrittenSlide:
+        if brief.slide_id == "p2":
+            raise SlideNotWrittenError(brief.slide_id, "no section")
+        return await written(brief)
+
+    jobs = make_jobs(runs, repositories, fake_writer(give_up))
+    await jobs.start("demo")
+    run = await finished(jobs)
+
+    assert [(t.slide_id, t.hold) for t in run.held] == [("p2", HoldCode.ERROR)]
+
+
+async def test_a_retry_keeps_a_held_slide_that_was_edited_and_a_new_slide() -> None:
+    plain = Slide(id="p1", html="plain")
+    held = SlideTask(slide_id="p1", made=MadeSlide(slide=plain), hold=HoldCode.ERROR)
+    run = Run(id="r", project_id="demo", status="done", slides=[held])
+    deck = Deck(theme="green", slides=[Slide(id="p1", html="mine"), Slide(id="new", html="new")])
+
+    run.retry(deck)
+
+    assert [(t.slide_id, t.status) for t in run.slides] == [("p1", "done"), ("new", "done")]
+    assert [t.made.slide.html for t in run.slides if t.made] == ["mine", "new"]
+
+
+async def test_two_starts_at_once_give_one_run(
+    runs: RunRepository, repositories: ProjectRepositories, project: Repos
+) -> None:
+    jobs = make_jobs(runs, repositories, fake_writer())
+
+    first, second = await asyncio.gather(jobs.start("demo"), jobs.start("demo"))
+
+    assert first == second
+    await finished(jobs)
+
+
+async def test_a_run_that_fails_leaves_the_building_phase(
+    runs: RunRepository, repositories: ProjectRepositories, project: Repos
+) -> None:
+    await runs.save(Run(id="r", project_id="demo"))
+    await project.project.set_phase("generating")
+    await project.plan.save(Plan(meta={}, slides=[]))  # not ready: the run cannot go on
+    jobs = make_jobs(runs, repositories, fake_writer())
+
+    await jobs.resume()
+    await finished(jobs, "failed")
+
+    assert await phase_of(project) != "generating"

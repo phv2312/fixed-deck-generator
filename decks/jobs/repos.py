@@ -18,6 +18,10 @@ class RunRepository:
         self._lock = asyncio.Lock()  # an older snapshot must not be written after a newer one
 
     async def save(self, run: Run) -> None:
+        # A cancel must not release the lock while the thread still writes.
+        await asyncio.shield(self._save(run))
+
+    async def _save(self, run: Run) -> None:
         async with self._lock:
             await self._query(
                 "INSERT INTO runs VALUES (?, ?, ?, ?) ON CONFLICT (id) "

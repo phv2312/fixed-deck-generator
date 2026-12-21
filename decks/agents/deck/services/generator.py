@@ -203,19 +203,10 @@ class DeckGenerator:
         )
         return made
 
-    async def write(
-        self,
-        brief: SlideBrief,
-        *,
-        meter: UsageMeter | None = None,
-        budget_check: BudgetCheck | None = None,
-    ) -> WrittenSlide:
+    async def write(self, brief: SlideBrief) -> WrittenSlide:
         images: Mapping[str, str] = await self._images.uris(brief.picture_names)
         return await self._writer.write(
-            brief,
-            meter=meter or self._meter,
-            images=images,
-            budget_check=budget_check or self._budget_check,
+            brief, meter=self._meter, images=images, budget_check=self._budget_check
         )
 
     @staticmethod
