@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from decks import limits
+from decks.audit import Audit
 from decks.models.holds import HoldCode
-from scripts.audit import Audit
 from tests.conftest import make_repositories
 
 
