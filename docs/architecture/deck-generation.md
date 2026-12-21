@@ -62,7 +62,7 @@ The examples are in `decks/agents/deck/fewshot/`. Each has a `.json` input and a
 
 ## Without a run
 
-`DeckGenerator.rewrite(plan, slide_id, instruction)` writes one slide in the request. Only the "add a slide with AI" action of the editor uses it. `DeckGenerator.set_theme` changes the theme of the plan and the deck and checks every slide. No model writes: slides name colors only by CSS variables.
+`DeckGenerator.rewrite(plan, slide_id, instruction, directives=...)` writes one slide in the request. Only the "add a slide with AI" action of the editor uses it. `DeckGenerator.set_theme` changes the theme of the plan and the deck and checks every slide. No model writes: slides name colors only by CSS variables.
 
 ## Token budget
 
@@ -70,4 +70,4 @@ In a chat turn, the tokens go to the `UsageMeter` of the turn. A run stores them
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true, see [review and publish](review.md#verdicts)) and `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the deployment of the writer).
+The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true, see [review and publish](review.md#verdicts)) and `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the deployment of the writer). See [routing](routing.md) for the deployments by difficulty.

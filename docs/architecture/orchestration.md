@@ -111,6 +111,10 @@ Each turn of the deck agent starts with a developer message with the state of th
 
 `runs.db` in the projects folder holds the runs, the inbox, the questions and the wake count. This differs from two [backend rules](../rules/backend/README.md): the store uses `sqlite3` of the standard library, not SQLAlchemy and Alembic, and the jobs do not use Temporal. The app is one process.
 
+## Loops
+
+`CallTally` counts the tool calls of the deck agent since the user last spoke. The same call (same name and same arguments) that fails 3 times, or works 10 times, is one report in the inbox of the orchestrator, and it wakes the deck agent. The report comes once for each loop. See [routing](routing.md#loops-and-the-replay-eval).
+
 ## Limits against the requirements
 
 | Requirement | What the code does | Why |
@@ -119,9 +123,13 @@ Each turn of the deck agent starts with a developer message with the state of th
 | FR-8: reserve tokens for parallel writers | Before each call, the tokens of all writers in flight are counted. A call can go over a cap by its own size. | The size of a call is not known before it. |
 | FR-16: a task has `blocks` | The edge is on the task that waits (`blocked_by`). | It is the same edge, and the turn rule reads it there. |
 | FR-17: apply at the next try | The words apply at the next write of the slide, after the tries of this one. | One write is short, and the writer stays simple. |
-| Section 6: an event for each state change | A task keeps its rule and its reason. There is no event table. | No reader needs one yet. |
+| Section 6: an event for each state change | A task keeps its rule, its reason and its route. There is no event table. | No reader needs one yet. |
+| FR-24: the reason is in the event | The reason is in the task (`route`), in `GET …/run` and in the log event `writer_routed`. | The same: no event table. |
+| FR-11: the six tools | The tools stay the six. `status` also searches the knowledge. | A new tool would break FR-11, and a search has the same reader as `status`. |
 
 ## Settings
+
+Every cap has its value and its reason in `decks/limits.py`.
 
 | Variable | Default | Meaning |
 |---|---|---|

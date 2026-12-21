@@ -9,6 +9,7 @@ This folder shows how the system is built. Read it before you change more than o
 | [deck-generation.md](deck-generation.md) | How a writer makes one slide of the plan. |
 | [orchestration.md](orchestration.md) | How the deck agent directs the writers: inbox, runs, reports, questions. |
 | [review.md](review.md) | The reviewer, the verdicts, the holds and the publish. |
+| [routing.md](routing.md) | Which deployment writes a slide, the decision model, standing directives, knowledge, loops, the replay eval and the limits. |
 | [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose
@@ -65,6 +66,7 @@ flowchart LR
 |---|---|
 | `uv run uvicorn decks.api.main:create_app --factory` | The HTTP API. |
 | `uv run python -m scripts.run_deck path/to/plan.json` | Generate a deck from a plan with the real model and Chrome. |
+| `uv run python -m decks.audit` | List the caps, the holds and the overrides of the projects. |
 
 ## Design decisions
 

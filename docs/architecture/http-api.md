@@ -164,6 +164,10 @@ Do not remove these.
 | An uploaded picture has a `sandbox` Content-Security-Policy and `nosniff`. | A browser does not run the file. |
 | A tool value has a `sandbox` Content-Security-Policy and `nosniff`. | A script in an SVG cannot run. |
 
+## Memory
+
+`GET …/memory` returns the standing directives and the knowledge of a project. `PUT …/directives` replaces the directives. `POST …/knowledge` adds a fact; `source` is required. `DELETE …/knowledge/{id}` removes it. See [routing](routing.md#standing-directives).
+
 ## Settings
 
 `Settings` has `title`, `cors_origins`, `json_logs`, `token_budget` (512,000 tokens for each new project), `upload_max_bytes` (10 MB) and `upload_max_count` (20 for each project). Variables use the prefix `DECKS_`. The default of `cors_origins` is the Vite dev server, `http://localhost:5173`.

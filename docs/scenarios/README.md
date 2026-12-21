@@ -12,6 +12,7 @@ Each scenario is a short walk through the app. Use a scenario to learn the app. 
 | [6. Use your pictures](./06-use-your-pictures.md) | Upload a picture and mention it in the chat. | Yes |
 | [7. Watch the token budget](./07-token-budget.md) | See the tokens of a deck and change its budget. | Yes |
 | [8. Publish a deck](./08-publish.md) | Clear the holds and publish one revision. | Only **Kiểm tra lại** |
+| [9. Rules and knowledge](./09-memory.md) | Give standing rules and sourced facts to a deck. | No |
 
 Do the scenarios in order the first time. Scenario 3 needs a deck that scenario 2 built.
 

@@ -4,6 +4,7 @@ import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import { Link as RouterLink } from "react-router-dom";
 
+import { MemoryButton } from "@/features/memory";
 import { PhaseChip, projectTitle, type Project } from "@/features/projects";
 import { PAGE_TEXTS } from "@/pages/texts";
 
@@ -29,6 +30,7 @@ export function ProjectHeader({ project, failed, working }: ProjectHeaderProps):
           <PhaseChip phase={project.phase} working={working} />
         </Box>
       ) : null}
+      {project ? <MemoryButton projectId={project.id} /> : null}
     </div>
   );
 }
