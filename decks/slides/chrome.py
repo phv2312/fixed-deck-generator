@@ -28,6 +28,7 @@ class Chrome:
         "--disable-gpu",
         "--hide-scrollbars",
         "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp",  # WebRTC needs no host name
     )
 
     def __init__(

@@ -1,3 +1,4 @@
+import socket
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -60,11 +61,35 @@ def server() -> Iterator[tuple[str, list[str]]]:
 
 
 @needs_chrome
-async def test_slide_reaches_no_network(server: tuple[str, list[str]]) -> None:
+async def test_the_chrome_flags_reach_no_network(
+    server: tuple[str, list[str]], tmp_path: Path
+) -> None:
     url, asked = server
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.bind(("127.0.0.1", 0))
+        udp.settimeout(0)  # recv raises at once when nothing arrived
+        page = tmp_path / "page.html"  # no policy of the page: the flags alone must hold
+        page.write_text(
+            f'<img src="{url}/img"><script>const c = new RTCPeerConnection('
+            f"{{iceServers: [{{urls: 'stun:127.0.0.1:{udp.getsockname()[1]}'}}]}});"
+            "c.createDataChannel('d'); c.createOffer().then(o => c.setLocalDescription(o));"
+            "</script>"
+        )
+        await Chrome().screenshot(page)  # a screenshot waits long enough to send
+        assert asked == []
+        with pytest.raises(BlockingIOError):
+            udp.recv(1)
+
+
+@needs_chrome
+async def test_a_slide_runs_no_script_and_reads_no_file(tmp_path: Path) -> None:
+    secret = tmp_path / "secret.html"
+    secret.write_text('<body style="background:#f00">')
     slide = SlideHtml(
-        text=f'<section class="slide"><img src="{url}/img">'
-        f'<script>fetch("{url}/fetch")</script></section>'
+        text=f'<section class="slide"><iframe src="{secret.as_uri()}" '
+        'style="width:1280px;height:720px;border:0"></iframe>'
+        f"<script>location.href='{secret.as_uri()}'</script></section>"
     )
-    await SlideRenderer(Chrome(), DeckPages()).png(slide, "green")
-    assert asked == []
+    png = await SlideRenderer(Chrome(), DeckPages()).png(slide, "green")
+    with Image.open(BytesIO(png)) as image:
+        assert image.convert("RGB").getpixel((600, 400)) != (255, 0, 0)
