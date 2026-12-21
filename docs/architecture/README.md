@@ -8,6 +8,7 @@ This folder shows how the system is built. Read it before you change more than o
 | [agent-layer.md](agent-layer.md) | The agents, one chat turn, phases, project files and the rules that must stay true. |
 | [deck-generation.md](deck-generation.md) | How a writer makes one slide of the plan. |
 | [orchestration.md](orchestration.md) | How the deck agent directs the writers: inbox, runs, reports, questions. |
+| [review.md](review.md) | The reviewer, the verdicts, the holds and the publish. |
 | [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose
@@ -30,10 +31,10 @@ flowchart LR
     Plan --> Gen[DeckGenerator]
     Gen --> Writer[SlideWriter]
     Writer --> Measurer[LayoutMeasurer<br/>Chrome]
-    Measurer --> Critic[SlideCritic<br/>picture review]
-    Critic --> Deck[(deck.json)]
+    Measurer --> Reviewer[SlideReviewer<br/>verdict]
+    Reviewer --> Deck[(deck.json)]
     Measurer -.->|issues| Writer
-    Critic -.->|issues| Writer
+    Reviewer -.->|fix findings| Writer
 ```
 
 | Stage | Input | Output | Code |
@@ -41,7 +42,7 @@ flowchart LR
 | Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/interview/` |
 | Write | One `PlannedSlide` and the outline | The HTML of one slide | `decks/agents/deck/services/writer.py` |
 | Check | The HTML of a slide | Issues | `decks/slides/measure.py` |
-| Review | A PNG of the slide | Issues | `decks/agents/deck/services/critic.py` |
+| Review | A PNG and the HTML of the slide | A verdict | `decks/agents/deck/services/reviewer.py` |
 | Save | The slides | `Deck` (`deck.json`) | `decks/agents/deck/services/generator.py` |
 
 ## Package map
@@ -54,7 +55,7 @@ flowchart LR
 | `decks/repos/` | The project repositories. |
 | `decks/jobs/` | The background run that generates a deck, and its SQLite store. |
 | `decks/prompting/` | The Jinja2 wrapper for prompts. |
-| `decks/settings.py` | Azure OpenAI, writer, critic and HTTP settings. |
+| `decks/settings.py` | Azure OpenAI, writer, reviewer and HTTP settings. |
 | `decks/api/` | The HTTP API. See [http-api.md](http-api.md). |
 | `decks/exceptions.py` | `AppError`, the base class of all errors. |
 
@@ -71,7 +72,7 @@ flowchart LR
 - **Rules check the model.** The Chrome measure finds broken slides. The model gets the issues and writes again.
 - **The slide is editable.** The HTML is clean and semantic. The editor opens it in an `iframe` and changes the DOM.
 - **A page is not stored.** `deck.json` holds only the theme and the HTML of each slide. The page (stylesheet, theme variables, page number, pictures) is made when a client asks for it.
-- **Chrome is required to generate.** The measure and the critic need Chrome or Chromium. See [slide-html.md](slide-html.md).
+- **Chrome is required to generate.** The measure and the reviewer need Chrome or Chromium. See [slide-html.md](slide-html.md).
 - **One writer for each project.** The HTTP layer locks the project for each write. The lock is in memory, so run one worker.
 
 ## Rules

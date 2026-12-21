@@ -11,6 +11,7 @@ Each scenario is a short walk through the app. Use a scenario to learn the app. 
 | [5. Delete a deck](./05-delete-a-deck.md) | Remove a deck and its chat. | No |
 | [6. Use your pictures](./06-use-your-pictures.md) | Upload a picture and mention it in the chat. | Yes |
 | [7. Watch the token budget](./07-token-budget.md) | See the tokens of a deck and change its budget. | Yes |
+| [8. Publish a deck](./08-publish.md) | Clear the holds and publish one revision. | Only **Kiểm tra lại** |
 
 Do the scenarios in order the first time. Scenario 3 needs a deck that scenario 2 built.
 

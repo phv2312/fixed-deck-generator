@@ -37,7 +37,7 @@ sequenceDiagram
 
 ## Runs and tasks
 
-A **run** holds one task for each slide that it writes. A project has one running run. A command that comes during the run adds tasks to it, or queues tasks again. A new run keeps the held tasks of the last one, so that a retry still finds them.
+A **run** holds one task for each slide that it writes. A task is `queued`, `writing`, `reviewing`, `done` or `held`. A project has one running run. A command that comes during the run adds tasks to it, or queues tasks again. A new run keeps the held tasks of the last one, so that a retry still finds them.
 
 A full run writes every slide, and the project is in the phase `generating`. A run that writes some slides leaves the phase as it is, so the user can go on with the editor. Each slide that is written is stored with the run. After a restart, the run writes only the missing slides.
 
@@ -97,7 +97,7 @@ A writer sends a heartbeat before and after each model call and render. One tick
 
 - `steer` passes on the words of the user as they are. They wait in the inbox of each slide. A running writer does not get them during its call: the slide is written once more. With `restart`, the call stops at once.
 - The brief of a slide has the request for the deck and each later message for that slide, word for word.
-- `ask_user`, a writer report and a budget stop store a question. The questions of a slide close when the slide is written again or closed. `GET …/questions` lists them. `POST …/questions/{id}/answer` gives the answer to the next writer of the slide and to the deck agent.
+- `ask_user`, a writer report, an `ask` finding of the [reviewer](review.md) and a budget stop store a question. The questions of a slide close when the slide is written again or closed. `GET …/questions` lists them. `POST …/questions/{id}/answer` gives the answer to the next writer of the slide and to the deck agent.
 
 ## The orchestrator turn
 

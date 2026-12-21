@@ -20,16 +20,16 @@ sequenceDiagram
     participant W as SlideWriter
     participant M as Writer agent
     participant K as SlideChecker
-    participant C as SlideCritic
+    participant C as SlideReviewer
     loop until no error, or the tries end
         W->>M: brief, or the issues of the last try
         M-->>W: reply with a section
         W->>W: SlideHtml.parse
         W->>K: Chrome measure
         K-->>W: issues
-        opt no error and the critic is on
-            W->>C: PNG of the slide
-            C-->>W: issues from the review
+        opt no error and the reviewer is on
+            W->>C: PNG and HTML of the slide
+            C-->>W: verdict
         end
     end
 ```
@@ -39,12 +39,13 @@ sequenceDiagram
 | `SlideHtml.parse` | None | Always. A reply with no `<section>` is an `error` issue. A JSON report ends the tries: see [reports](orchestration.md#reports). |
 | Picture check (`SlideBrief.picture_issues`) | None | Always. The slide must show its picture. |
 | `LayoutMeasurer` | Chrome | Always. |
-| `SlideCritic` | One model call with an image | The earlier steps found no error, and `critic_enabled` is true. |
+| `SlideReviewer` | One model call with an image | The earlier steps found no error, and `reviewer_enabled` is true. |
 
+- Each `fix` finding of the reviewer is an `error` issue. See [review and publish](review.md).
 - A try with an `error` issue gets the issues in the next message, in the same conversation.
 - The writer keeps the try with the fewest errors. When the tries end, it returns that try with its issues.
 - When no try gave a section, `SlideNotWrittenError` is raised. The run then holds the slide and uses a plain slide (`SlidePlaceholder`) with the plan title and takeaway.
-- A critic that fails gives only a warning. It does not block the slide.
+- A reviewer that fails gives no verdict. The slide stays, but it stops the publish.
 - A gate limits the slides that the writer makes at once to `writer_concurrency` (default 4), across all callers.
 
 ## The prompts
@@ -54,7 +55,7 @@ sequenceDiagram
 | `slide_writer.j2` | The contract of the slide, the colors by meaning, and the examples. |
 | `slide_brief.j2` | The request for one slide. |
 | `slide_retry.j2` | The issues of the last try. |
-| `slide_critic.j2`, `slide_review.j2` | The instructions and the request of the critic. |
+| `slide_reviewer.j2`, `slide_review.j2`, `slide_review_again.j2` | The instructions of the reviewer, its first request and its later requests. |
 | `deck.j2` | The instructions of the deck agent. |
 
 The examples are in `decks/agents/deck/fewshot/`. Each has a `.json` input and a `.html` output.
@@ -69,4 +70,4 @@ In a chat turn, the tokens go to the `UsageMeter` of the turn. A run stores them
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) and `DECKS_CRITIC_ENABLED` (true).
+The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true) and `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the deployment of the writer).
