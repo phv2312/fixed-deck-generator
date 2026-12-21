@@ -51,6 +51,7 @@ flowchart LR
 | `decks/slides/` | The slide package: Chrome measure and render, page template, stylesheet. |
 | `decks/agents/` | The agent layer. |
 | `decks/repos/` | The project repositories. |
+| `decks/jobs/` | The background run that generates a deck, and its SQLite store. |
 | `decks/prompting/` | The Jinja2 wrapper for prompts. |
 | `decks/settings.py` | Azure OpenAI, writer, critic and HTTP settings. |
 | `decks/api/` | The HTTP API. See [http-api.md](http-api.md). |

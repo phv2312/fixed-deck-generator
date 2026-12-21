@@ -80,7 +80,7 @@ If the turn fails, the client gets an error event, and then `Done`.
 | `interviewing` | The plan still misses something. | Interview | The plan is complete: `review`. |
 | `review` | The plan is complete. | Interview | The user approves: `approved`. |
 | `approved` | The user approved the plan. | Deck | The user asks for the deck. |
-| `generating` | The generation runs. | Deck | Success: `generated`. Failure: the phase before. |
+| `generating` | A background run generates the deck. | Deck | Success: `generated`. Failure or cancel: `generated` with a deck, else `approved`. |
 | `generated` | The deck is ready. | Deck | The deck agent repairs or edits it. |
 
 The phase is not one field that each step writes. Until the build starts, the caller derives it with `Plan.phase(stored)`, where `stored` comes from `ProjectRepository.phase()`: `draft` before the first edit, then `interviewing` or `review` by what is missing, and `approved` when the plan is approved. Only the build writes a phase, `generating` or `generated`, to `state.json`. A plan edit does not touch the state, so the plan has no dependency on it.
@@ -126,13 +126,13 @@ Each project has a budget of tokens, input plus output. The default is `DECKS_TO
 | Work | Where the tokens are counted | When they are stored |
 |---|---|---|
 | A chat turn | `ProjectRunner`, from the usage of the SDK run. | At the end of the turn, also when it failed or the client left. |
-| The slides of a build, `rewrite_slide` and `add_slides` | `UsageMeter` of the `ProjectContext`. The writer and the critic add their usage to it. | With the turn. |
+| `rewrite_slide` and `add_slides` | `UsageMeter` of the `ProjectContext`. The writer and the critic add their usage to it. | With the turn. |
 | An AI edit of an element, and a slide that AI adds | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
 | The description of an upload | `UploadService`, with a `UsageMeter`. | At the end of the upload. |
 
 The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the runs that are done, and the main run so far. `generate_deck`, `rewrite_slide` and `add_slides` call it, and the writer and the critic call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
 
-The writes hold the lock of the project, so `UsageRepository.add` can read and write without a second lock. A turn that used tokens sends a `usage` event before `done`.
+A background run stores the tokens of each slide while a turn can run, so `UsageRepository` has its own lock for each project. A turn that used tokens sends a `usage` event before `done`.
 
 ## Uploaded pictures
 

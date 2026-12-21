@@ -22,7 +22,10 @@ sequenceDiagram
     C->>A: read the plan
     C->>A: approve the plan
     C->>A: chat message that asks for the deck
-    A-->>C: progress events
+    A-->>C: events, the turn starts a run
+    loop while the run is running
+        C->>A: read the run
+    end
     C->>A: read the deck and the slide pages
     C->>A: save, add, delete or move slides
 ```
@@ -39,6 +42,7 @@ Each feature is one folder in `decks/api/`.
 | `chat/` | Send a message, read the history, read a large tool value. |
 | `plan/` | Read and approve the plan. |
 | `deck/` | Read the deck and the page of a slide. Show a slide that is not saved. Save, add, delete and move slides. Edit an element with AI. |
+| `runs/` | Read, cancel and retry the background run that generates the deck. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
 | `usage/` | Read the token usage of a project, and change its budget. |
 
@@ -75,7 +79,7 @@ sequenceDiagram
     end
 ```
 
-A chat turn holds the lock until its stream ends. See [one chat turn](agent-layer.md#one-chat-turn). The locks are in the memory of one process. Thus run one worker.
+A chat turn holds the lock until its stream ends. A background run takes it only to save the deck. See [one chat turn](agent-layer.md#one-chat-turn). The locks are in the memory of one process. Thus run one worker.
 
 ## Errors
 

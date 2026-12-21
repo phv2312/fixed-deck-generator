@@ -19,7 +19,7 @@ This scenario needs the Azure OpenAI values in `.env`. It takes a few minutes. M
 ![The plan to review: facts, then the list of slides](./images/02-plan-review.png)
 
 6. Select **Duyệt kế hoạch**. The state changes to **Đã duyệt kế hoạch**, then **Đang tạo**. The right side shows the slide count.
-7. Wait until the state shows **Sẵn sàng**. The slide editor opens.
+7. Wait until the state shows **Sẵn sàng**. The slide editor opens. You can reload the page or restart the API while the slides are written: the build goes on. **Dừng tạo** stops it.
 
 ![The built deck in the editor](./images/02-deck-ready.png)
 

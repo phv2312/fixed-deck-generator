@@ -15,9 +15,31 @@
 5. It saves the deck with the next revision and sets the phase `generated`.
 6. It sends a `SlideReady` event after each slide, and `DeckReady` at the end.
 
-`SlideReady` has the position, the total, the slide id, the HTML of the section, and `stood_in`. A client shows it as a preview. The slides finish in any order, so the client places each one by its position. The deck is saved once, at the end. A client that leaves early loses the slides.
+`SlideReady` has the position, the total, the slide id, the HTML of the section, and `stood_in`. A chat turn sends it for `add_slides`. The slides finish in any order, so the client places each one by its position. The deck is saved once, at the end.
 
 Every call rebuilds the whole deck. A failure sets the phase back to its old value.
+
+## The background run
+
+The `generate_deck` tool does not write slides in the chat turn. It starts a run of `DeckJobs` (`decks/jobs/`) and returns its `run_id`. A project has one running run at a time.
+
+`RunGenerator` is the `DeckGenerator` of a run. It adds these rules.
+
+- Each written slide is stored with the run. After a restart, the server goes on with the running runs and writes only the missing slides.
+- The tokens of each slide are stored when the slide is done.
+- A slide that cannot be written is **held**: it gets a plain slide, and the other slides go on. A retry writes only the held slides that still show the plain slide: a slide that the user changed or added stays.
+
+| Hold | Cause |
+|---|---|
+| `provider` | The model service failed for `DECKS_PROVIDER_RETRY_SECONDS` (1800). The run waits longer after each try. |
+| `budget` | The project used its token budget. |
+| `crashed` | The process stopped three times while it wrote the slide. After a stop, the run writes one slide at a time. |
+| `error` | The writer gave no slide, or any other failure. The server log has it. |
+
+- The run takes the project lock only to save the deck. A slide that changed during the run stays as the user left it, a deleted slide stays deleted, and the order follows the plan.
+- A cancel stops the model calls. The written slides stay in the run, and the deck does not change.
+
+The runs are in `runs.db` in the projects folder, one JSON document for each run. This differs from two [backend rules](../rules/backend/README.md): the store uses `sqlite3` of the standard library, not SQLAlchemy and Alembic, and the job does not use Temporal. The app is one process with one table.
 
 ## The writer loop for one slide
 
@@ -73,8 +95,8 @@ The examples are in `decks/agents/deck/fewshot/`. Each has a `.json` input and a
 
 ## Token budget
 
-The writer and the critic add their tokens to the `UsageMeter` of the turn. Before each model call, the budget check runs. See [token budget](agent-layer.md#token-budget).
+In a chat turn, the writer and the critic add their tokens to the `UsageMeter` of the turn. A run stores them after each slide. Before each model call, the budget check runs. See [token budget](agent-layer.md#token-budget).
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) and `DECKS_CRITIC_ENABLED` (true).
+The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4), `DECKS_CRITIC_ENABLED` (true) and `DECKS_PROVIDER_RETRY_SECONDS` (1800).
