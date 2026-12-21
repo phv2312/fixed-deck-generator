@@ -43,6 +43,7 @@ async def override_hold(
     description=PublishDocs.REVIEW.description,
     response_model=HoldsResponse,
     responses=PublishResponses.REVIEW,
+    dependencies=[ProjectLock],
 )
 async def review_deck(project_id: ProjectId, publisher: PublishServiceDep) -> HoldsResponse:
     return HoldsResponse.from_readiness(await publisher.review(project_id))
@@ -90,5 +91,8 @@ async def read_published_page(
     *,
     download: Annotated[bool, Query(description="Save the page as a file.")] = False,
 ) -> HTMLResponse:
-    headers = {"Content-Disposition": 'attachment; filename="deck.html"'} if download else {}
+    # The slides are untrusted HTML on the origin of the API: the browser gives the page no rights.
+    headers = {"Content-Security-Policy": "sandbox"}
+    if download:
+        headers["Content-Disposition"] = 'attachment; filename="deck.html"'
     return HTMLResponse(await publisher.published_page(project_id), headers=headers)

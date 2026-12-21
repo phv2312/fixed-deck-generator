@@ -66,3 +66,9 @@ def test_data_uris_go_back_to_asset_names() -> None:
 
 def test_a_single_quoted_asset_source_is_a_picture() -> None:
     assert SlideHtml(text="<img src='assets/u2.jpg'>").asset_names == {"u2.jpg"}
+
+
+def test_a_page_cannot_send_a_form_or_change_its_base() -> None:
+    page = DeckPages().render([SlideHtml(text=SECTION)], "green")
+
+    assert "form-action 'none'; base-uri 'none'" in page
