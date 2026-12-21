@@ -21,7 +21,7 @@ async def test_write_on_a_locked_project_is_409(
     client: AsyncClient, app: FastAPI, method: str, path: str, body: dict[str, object] | None
 ) -> None:
     project_id = await create(client)
-    lock: asyncio.Lock = app.state.project_locks[project_id]
+    lock: asyncio.Lock = app.state.container.project_locks[project_id]
     async with lock:
         response = await client.request(method, f"/api/v1/projects/{project_id}{path}", json=body)
     assert response.status_code == 409
@@ -32,7 +32,7 @@ async def test_lock_does_not_block_reads_or_other_projects(
     client: AsyncClient, app: FastAPI
 ) -> None:
     held, other = await create(client), await create(client)
-    lock: asyncio.Lock = app.state.project_locks[held]
+    lock: asyncio.Lock = app.state.container.project_locks[held]
     async with lock:
         assert (await client.get(f"/api/v1/projects/{held}")).status_code == 200
         assert (await client.delete(f"/api/v1/projects/{other}")).status_code == 204

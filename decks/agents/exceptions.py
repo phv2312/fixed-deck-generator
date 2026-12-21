@@ -32,6 +32,11 @@ class DeckError(AgentsError):
 
 
 @dataclass
+class DeckJobsMissingError(DeckError):
+    TEMPLATE = "this context cannot start a generation"
+
+
+@dataclass
 class DeckNotReadyError(DeckError):
     TEMPLATE = "the deck is not generated yet, the project is in phase {phase}"
     STATUS_CODE = HTTPStatus.CONFLICT

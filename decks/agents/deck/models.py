@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide
+from decks.models.slides import Slide
 from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue, SlideHtml
@@ -134,6 +135,15 @@ class WrittenSlide(BaseModel):
 
     def slide_issues(self, slide_id: str) -> list[SlideIssue]:
         return [SlideIssue.of(slide_id, i) for i in self.issues]
+
+
+class MadeSlide(BaseModel):
+    """One plan slide after its turn: the slide, the issues that remain and the warnings."""
+
+    slide: Slide
+    issues: list[SlideIssue] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    stood_in: bool = False
 
 
 class CritiqueItem(BaseModel):

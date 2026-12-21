@@ -1,32 +1,27 @@
 import asyncio
 from collections.abc import Mapping
-from dataclasses import dataclass, field
 from typing import Self
 
 from decks.agents.context import ProjectContext
-from decks.agents.deck.models import CheckReport, DeckReport, SlideBrief, WrittenSlide
+from decks.agents.deck.models import (
+    CheckReport,
+    DeckReport,
+    MadeSlide,
+    SlideBrief,
+    WrittenSlide,
+)
 from decks.agents.deck.services.images import SlideImages
 from decks.agents.deck.services.placeholder import SlidePlaceholder
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
 from decks.agents.exceptions import PlanIncompleteError, PlanNotApprovedError, SlideNotWrittenError
-from decks.agents.models import DeckReady, PlanUpdated, SlideIssue, SlideReady
+from decks.agents.models import DeckReady, PlanUpdated, SlideReady
 from decks.agents.usage import BudgetCheck, UsageMeter
 from decks.models.plan import Plan, PlannedSlide, PlannedSlideInput
 from decks.models.slides import Deck, Slide
 from decks.repos import DeckRepository, PlanRepository, ProjectRepository
 from decks.repos.assets import AssetRepository
 from decks.repos.exceptions import SlideNotFoundError
-
-
-@dataclass
-class MadeSlide:
-    """One plan slide after its turn: the slide, the issues that remain and the warnings."""
-
-    slide: Slide
-    issues: list[SlideIssue] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
-    stood_in: bool = False
 
 
 class DeckGenerator:
@@ -69,8 +64,10 @@ class DeckGenerator:
 
     async def generate(self, plan: Plan) -> DeckReport:
         """Write every slide of ``plan`` and save the deck, in phase ``generating`` meanwhile."""
-        self._require_ready(plan)
+        self.require_ready(plan)
         before = await self._project.phase()
+        if before == "generating":  # a run that goes on after a restart
+            before = "generated" if await self._deck.find() else "approved"
         await self._project.set_phase("generating")
         try:
             report = await self._generate(plan)
@@ -84,7 +81,7 @@ class DeckGenerator:
 
     async def rewrite(self, plan: Plan, slide_id: str, instruction: str) -> CheckReport:
         """Write one slide again with the instruction. Return the issues that remain."""
-        self._require_ready(plan)
+        self.require_ready(plan)
         deck = await self._deck.get()
         draft = plan.slide(slide_id)
         index = deck.index_of(slide_id)
@@ -97,7 +94,7 @@ class DeckGenerator:
             instruction=instruction,
             current_html=deck.slides[index].html,
         )
-        written = await self._write(brief)
+        written = await self.write(brief)
         slide = Slide(id=slide_id, html=written.html.text)
         await self._deck.commit(deck.with_slide(index, slide))
         return CheckReport.of(written.slide_issues(slide_id))
@@ -109,7 +106,7 @@ class DeckGenerator:
         written last, so it is not changed.
         """
         before = await self._plan.get()
-        self._require_ready(before)
+        self.require_ready(before)
         deck = await self._deck.get()
         position = deck.position_after(after_id)
         if position is None:
@@ -139,7 +136,8 @@ class DeckGenerator:
         )
         return report
 
-    def _require_ready(self, plan: Plan) -> None:
+    @staticmethod
+    def require_ready(plan: Plan) -> None:
         if plan.missing:
             raise PlanIncompleteError(plan.missing)
         if not plan.approved:
@@ -155,7 +153,7 @@ class DeckGenerator:
             theme=plan.effective_theme,
             slides=[m.slide for m in made],
         )
-        revision = await self._deck.commit(new_deck)
+        revision = await self.save_deck(new_deck)
         await self._project.set_phase("generated")
         return DeckReport(
             built=sum(1 for m in made if not m.stood_in),
@@ -165,12 +163,15 @@ class DeckGenerator:
             revision=revision,
         )
 
+    async def save_deck(self, deck: Deck) -> int:
+        return await self._deck.commit(deck)
+
     async def _make_all(
         self, drafts: list[PlannedSlide], briefs: list[SlideBrief], total: int
     ) -> list[MadeSlide]:
         """Make the slides at once. When one fails for good, stop the others."""
         tasks = [
-            asyncio.ensure_future(self._make(draft, brief, total))
+            asyncio.ensure_future(self.make_slide(draft, brief, total))
             for draft, brief in zip(drafts, briefs, strict=True)
         ]
         try:
@@ -181,16 +182,16 @@ class DeckGenerator:
             await asyncio.gather(*tasks, return_exceptions=True)
             raise
 
-    async def _make(self, draft: PlannedSlide, brief: SlideBrief, total: int) -> MadeSlide:
+    async def make_slide(self, draft: PlannedSlide, brief: SlideBrief, total: int) -> MadeSlide:
         try:
-            written = await self._write(brief)
+            written = await self.write(brief)
         except SlideNotWrittenError as error:
-            made = self._stand_in(draft, str(error))
+            made = self.stand_in(draft, str(error))
         else:
             slide = Slide(id=draft.id, html=written.html.text)
             errors = len(written.errors)
             warnings = [f"slide {draft.id}: {errors} error(s) remain"] if errors else []
-            made = MadeSlide(slide, written.slide_issues(draft.id), warnings)
+            made = MadeSlide(slide=slide, issues=written.slide_issues(draft.id), warnings=warnings)
         await self._sink.emit(
             SlideReady(
                 index=brief.number,
@@ -202,17 +203,26 @@ class DeckGenerator:
         )
         return made
 
-    async def _write(self, brief: SlideBrief) -> WrittenSlide:
+    async def write(
+        self,
+        brief: SlideBrief,
+        *,
+        meter: UsageMeter | None = None,
+        budget_check: BudgetCheck | None = None,
+    ) -> WrittenSlide:
         images: Mapping[str, str] = await self._images.uris(brief.picture_names)
         return await self._writer.write(
-            brief, meter=self._meter, images=images, budget_check=self._budget_check
+            brief,
+            meter=meter or self._meter,
+            images=images,
+            budget_check=budget_check or self._budget_check,
         )
 
     @staticmethod
-    def _stand_in(draft: PlannedSlide, reason: str) -> MadeSlide:
+    def stand_in(draft: PlannedSlide, reason: str) -> MadeSlide:
         html = SlidePlaceholder.html(draft.title, draft.content.summary)
         return MadeSlide(
-            Slide(id=draft.id, html=html),
+            slide=Slide(id=draft.id, html=html),
             warnings=[f"slide {draft.id}: a plain slide stands in. {reason}"],
             stood_in=True,
         )

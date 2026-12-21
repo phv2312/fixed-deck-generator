@@ -4,7 +4,7 @@ from unittest.mock import create_autospec
 import pytest
 from agents import Model, RunConfig
 
-from decks.agents.context import ProjectContext
+from decks.agents.context import DeckJobStarter, ProjectContext
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.interview.factories import build_interview_agent
@@ -38,12 +38,16 @@ def make_writer() -> SlideWriter:
 
 
 def make_context(
-    repos: Repos, model: Model | None = None, writer: SlideWriter | None = None
+    repos: Repos,
+    model: Model | None = None,
+    writer: SlideWriter | None = None,
+    jobs: DeckJobStarter | None = None,
 ) -> ProjectContext:
     return ProjectContext.create(
         repos,
         writer=writer if writer is not None else make_writer(),
         run_config=RunConfig(model=model, tracing_disabled=True),
+        jobs=jobs,
     )
 
 

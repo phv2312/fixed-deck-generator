@@ -7,7 +7,7 @@ from decks.api.projects.services import ProjectService
 
 
 async def get_project_service(container: ContainerDep) -> ProjectService:
-    return ProjectService(container.repositories)
+    return ProjectService(container.repositories, container.jobs)
 
 
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]

@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     upload_max_count: int = Field(default=20, gt=0)  # pictures of one project
     writer_max_attempts: int = Field(default=3, gt=0)  # tries of the writer for one slide
     writer_concurrency: int = Field(default=4, gt=0)  # slides that the writer makes at once
+    provider_retry_seconds: float = Field(default=1800, ge=0)  # wait for a failing model service
     critic_enabled: bool = True  # a model looks at the picture of each slide
     azure: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
     title: str = "Slide Deck Generator"

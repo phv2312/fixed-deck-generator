@@ -6,11 +6,19 @@ from pydantic import BaseModel, Field
 from decks.agents.context import ProjectContext
 from decks.agents.deck.models import CheckReport
 from decks.agents.deck.services.generator import DeckGenerator
+from decks.agents.exceptions import DeckJobsMissingError
 from decks.agents.models import SlideIssue
 from decks.agents.tool_errors import tool_error
 from decks.models.plan import PlannedSlideInput
 from decks.repos.exceptions import SlideNotFoundError
 from decks.slides.models import SlideHtml
+
+
+class RunStartedReport(BaseModel):
+    """What generate_deck returns: the run goes on after the turn."""
+
+    run_id: str
+    status: str = "started"
 
 
 class SlideView(BaseModel):
@@ -23,11 +31,13 @@ class SlideView(BaseModel):
 # `function_tool` finds the context parameter from the annotation; a `type` alias hides it.
 @function_tool(failure_error_function=tool_error)
 async def generate_deck(ctx: RunContextWrapper[ProjectContext]) -> str:
-    """Write every slide of the plan. It draws all slides again and replaces manual edits."""
+    """Start to write every slide of the plan. It draws all slides again in the background."""
     context = ctx.context
+    if context.jobs is None:
+        raise DeckJobsMissingError
     await context.ensure_budget()
-    report = await DeckGenerator.from_context(context).generate(await context.repos.plan.get())
-    return report.model_dump_json()
+    run_id = await context.jobs.start(context.repos.project_id)
+    return RunStartedReport(run_id=run_id).model_dump_json()
 
 
 @function_tool(failure_error_function=tool_error)

@@ -7,6 +7,7 @@ from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
 from decks.agents.models import StreamEvent
 from decks.api.chat.models import ChatTranscript
+from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories
 
 
@@ -27,11 +28,13 @@ class ChatTurnService:
         runner: ProjectRunner,
         writer: SlideWriter,
         run_config: RunConfig,
+        jobs: DeckJobs,
     ) -> None:
         self._repositories = repositories
         self._runner = runner
         self._writer = writer
         self._run_config = run_config
+        self._jobs = jobs
 
     async def start(self, project_id: str, message: str) -> AsyncIterator[StreamEvent]:
         """Check the project, then return the events of the turn for ``message``.
@@ -46,5 +49,6 @@ class ChatTurnService:
             sink=EventSink(),
             writer=self._writer,
             run_config=self._run_config,
+            jobs=self._jobs,
         )
         return await self._runner.start(message, context)

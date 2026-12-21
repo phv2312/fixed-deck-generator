@@ -1,3 +1,5 @@
+import asyncio
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -44,6 +46,7 @@ class ProjectRepositories:
         self._root = root
         self._open_storage = open_storage
         self._token_budget = token_budget
+        self._usage_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def for_project(self, project_id: str, *, must_exist: bool = True) -> Repos:
         if not project_id or project_id.startswith(".") or {"/", "\\"} & set(project_id):
@@ -63,7 +66,10 @@ class ProjectRepositories:
             chat=ChatRepository(project_id, storage),
             assets=AssetRepository(storage),
             usage=UsageRepository(
-                project_id, ModelRepository(ProjectUsage, storage, USAGE_FILE), self._token_budget
+                project_id,
+                ModelRepository(ProjectUsage, storage, USAGE_FILE),
+                self._token_budget,
+                self._usage_locks[project_id],
             ),
         )
 

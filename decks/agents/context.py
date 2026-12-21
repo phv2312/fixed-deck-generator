@@ -1,6 +1,6 @@
 import asyncio
 from dataclasses import dataclass, field
-from typing import Self
+from typing import Protocol, Self
 
 from agents import RunConfig
 from agents.usage import Usage
@@ -11,12 +11,19 @@ from decks.agents.usage import UsageMeter, usage_of
 from decks.repos import Repos
 
 
+class DeckJobStarter(Protocol):
+    """Starts the background generation of a deck and returns the run id."""
+
+    async def start(self, project_id: str) -> str: ...
+
+
 @dataclass
 class ProjectContext:
     repos: Repos
     sink: EventSink
     writer: SlideWriter
     run_config: RunConfig | None = None
+    jobs: DeckJobStarter | None = None  # only a chat turn can start a generation
     meter: UsageMeter = field(default_factory=UsageMeter)  # tokens of this turn, not stored yet
     run_usage: Usage | None = None  # usage of the main agent run, while it runs
     plan_checks: int = 0  # final_check calls of this turn
@@ -47,6 +54,7 @@ class ProjectContext:
         writer: SlideWriter,
         sink: EventSink | None = None,
         run_config: RunConfig | None = None,
+        jobs: DeckJobStarter | None = None,
     ) -> Self:
         """Collect what the services of one project share. Call it once per turn."""
         return cls(
@@ -54,4 +62,5 @@ class ProjectContext:
             sink=sink if sink is not None else EventSink(),
             writer=writer,
             run_config=run_config,
+            jobs=jobs,
         )

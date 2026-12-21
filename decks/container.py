@@ -1,3 +1,5 @@
+import asyncio
+from collections import defaultdict
 from contextlib import AsyncExitStack
 from functools import cached_property
 from typing import Self
@@ -16,6 +18,8 @@ from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
 from decks.agents.upload.services import ImageDescriber
+from decks.jobs.repos import RunRepository
+from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories
 from decks.settings import Settings
 from decks.slides.chrome import Chrome
@@ -149,6 +153,23 @@ class Container:
             lambda project_id: LocalStorage(root / project_id),
             token_budget=self._settings.token_budget,
         )
+
+    @cached_property
+    def project_locks(self) -> defaultdict[str, asyncio.Lock]:
+        """One write lock for each project, in the memory of this process: run one worker."""
+        return defaultdict(asyncio.Lock)
+
+    @cached_property
+    def jobs(self) -> DeckJobs:
+        jobs = DeckJobs(
+            RunRepository(self._settings.projects_root / "runs.db"),
+            self.repositories,
+            self.slide_writer,
+            self.project_locks,
+            retry_seconds=self._settings.provider_retry_seconds,
+        )
+        self._stack.push_async_callback(jobs.close)
+        return jobs
 
     @cached_property
     def runner(self) -> ProjectRunner:

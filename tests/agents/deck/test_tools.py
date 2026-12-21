@@ -1,13 +1,14 @@
 import json
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, create_autospec
 
 from agents import RunConfig, Runner
 from agents.testing import ScriptedModel, assistant_message, function_call
 
-from decks.agents.context import ProjectContext
+from decks.agents.context import DeckJobStarter, ProjectContext
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.deck.models import WrittenSlide
 from decks.agents.deck.tools import DECK_TOOLS
+from decks.agents.exceptions import PlanNotApprovedError
 from decks.models.plan import Plan
 from decks.models.slides import Deck, Slide
 from decks.repos import Repos
@@ -39,24 +40,21 @@ def test_the_deck_agent_has_only_slide_tools() -> None:
     ]
 
 
-async def test_generate_deck_returns_the_report(repos: Repos, plan: Plan) -> None:
-    await repos.plan.save(plan)
-    writer = make_writer()
-    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=SECTION)))
-    ctx = make_context(repos, writer=writer)
+async def test_generate_deck_starts_a_run(repos: Repos) -> None:
+    jobs = create_autospec(DeckJobStarter, instance=True)
+    jobs.start.return_value = "r1"
 
-    [output] = await run_tool(ctx, "generate_deck", {})
+    [output] = await run_tool(make_context(repos, jobs=jobs), "generate_deck", {})
 
-    report = json.loads(str(output))
-    assert (report["built"], report["failed"]) == (2, [])
-    assert len((await repos.deck.get()).slides) == 2
+    assert json.loads(str(output)) == {"run_id": "r1", "status": "started"}
+    jobs.start.assert_awaited_once_with("demo")
 
 
-async def test_generate_deck_refuses_a_plan_that_is_not_approved(repos: Repos, plan: Plan) -> None:
-    await repos.plan.save(plan.model_copy(update={"approved": False}))
-    ctx = make_context(repos)
+async def test_generate_deck_tells_why_it_cannot_start(repos: Repos) -> None:
+    jobs = create_autospec(DeckJobStarter, instance=True)
+    jobs.start.side_effect = PlanNotApprovedError
 
-    [output] = await run_tool(ctx, "generate_deck", {})
+    [output] = await run_tool(make_context(repos, jobs=jobs), "generate_deck", {})
 
     assert output == "the plan is not approved"
 
