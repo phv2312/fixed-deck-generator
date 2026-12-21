@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { AddSlideDialog, DeckEditor, useDeck } from "@/features/deck-editor";
+import { PublishButton } from "@/features/publish";
 
 interface BuiltDeckProps {
   projectId: string;
@@ -15,8 +16,13 @@ export function BuiltDeck({ projectId, locked, chatToggle }: BuiltDeckProps): Re
   const deck = useDeck(projectId).data;
   return (
     <>
-      <DeckEditor projectId={projectId} locked={locked} leading={chatToggle} focusSlide={added}
-        onAddSlide={(afterId) => setInsert({ afterId })} />
+      <div className="flex justify-end">
+        <PublishButton projectId={projectId} slideIds={deck?.slides.map((s) => s.id) ?? []} locked={locked} />
+      </div>
+      <div className="min-h-0 flex-1">
+        <DeckEditor projectId={projectId} locked={locked} leading={chatToggle} focusSlide={added}
+          onAddSlide={(afterId) => setInsert({ afterId })} />
+      </div>
       {insert && deck ? (
         <AddSlideDialog
           projectId={projectId}

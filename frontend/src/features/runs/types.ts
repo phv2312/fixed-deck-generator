@@ -2,7 +2,7 @@ export type HoldCode = "provider" | "budget" | "crashed" | "error" | "report" | 
 
 export interface SlideTask {
   slide_id: string;
-  status: "queued" | "writing" | "done" | "held";
+  status: "queued" | "writing" | "reviewing" | "done" | "held";
   hold: HoldCode | null;
   html: string | null;
   reason: string;

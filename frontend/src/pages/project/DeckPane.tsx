@@ -47,7 +47,7 @@ export function DeckPane({ projectId, phase, locked, chatToggle }: DeckPaneProps
     return (
       <div className="flex h-full min-h-0 flex-col gap-2">
         {notice}
-        <div className="min-h-0 flex-1"><BuiltDeck projectId={projectId} locked={busy} chatToggle={chatToggle} /></div>
+        <div className="flex min-h-0 flex-1 flex-col gap-2"><BuiltDeck projectId={projectId} locked={busy} chatToggle={chatToggle} /></div>
       </div>
     );
   }

@@ -32,7 +32,7 @@ function HeldAlert({ projectId, run, locked, onRetried }: RunNoticeProps & { run
 export function RunNotice(props: RunNoticeProps): React.JSX.Element | null {
   const { run } = props;
   if (run?.status === "running") {
-    const count = run.slides.filter((slide) => slide.status === "queued" || slide.status === "writing").length;
+    const count = run.slides.filter((slide) => slide.status !== "done" && slide.status !== "held").length;
     return (
       <Alert severity="info" action={<CancelRunButton projectId={props.projectId} onDone={props.onRetried} />}>
         {RUN_TEXTS.writing(count)}
