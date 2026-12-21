@@ -34,7 +34,6 @@ BUDGET_QUESTION = "Slide {slide_id} đã hết ngân sách token. Bạn muốn l
 STALLED_QUESTION = "Trợ lý viết slide {slide_id} liên tục không phản hồi. Bạn muốn làm gì?"
 REPEATED_QUESTION = "Slide {slide_id} vẫn lỗi như cũ sau nhiều lần viết: {errors}. Làm gì tiếp?"
 KEPT_QUESTION = "Bạn đã sửa slide {slide_id} trong lúc viết lại, nên bản của bạn được giữ. Đổi ý?"
-ASKED_QUESTION = "Người kiểm tra hỏi về slide {slide_id}: {problem}"
 BUDGET_OPTIONS = ["Viết lại", "Giữ nguyên"]
 
 
@@ -303,10 +302,9 @@ class RunWorker:
         """Keep the slide, and report the errors that remain in it."""
         slide = Slide(id=task.slide_id, html=written.html.text)
         task.made = MadeSlide(slide=slide)
-        for finding in written.verdict.findings if written.verdict else []:
-            if finding.kind == "ask":
-                text = ASKED_QUESTION.format(slide_id=slide.id, problem=finding.problem)
-                await self._ask(task, text)
+        if written.verdict is not None:
+            for question in Question.of_verdict(slide.id, written.verdict):
+                await self._stores.questions.ask(self.run.project_id, question)
         errors = "; ".join(sorted(f"[{i.code}] {i.message}" for i in written.errors))
         if not errors:
             task.report, task.refusal, task.repeats = Report(status="finished"), "", 0

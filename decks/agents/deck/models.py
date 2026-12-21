@@ -137,6 +137,12 @@ class SlideBrief(BaseModel):
         )
 
     @property
+    def review_text(self) -> str:
+        """What the reviewer judges the slide against: the plan, the change and the user's words."""
+        said = [f"The user said, which counts more than the plan: {m}" for m in self.messages]
+        return "\n\n".join(part for part in [self.request, self.instruction, *said] if part)
+
+    @property
     def picture_names(self) -> set[str]:
         """The pictures that the writer and the review need: the one to show, those now shown."""
         shown = SlideHtml(text=self.current_html).asset_names

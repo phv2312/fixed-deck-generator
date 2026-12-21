@@ -1,9 +1,10 @@
 import re
-from html import escape
+from html import escape, unescape
 
-# The exact shape of ``SlidePlaceholder.html``. A slide with anything more is not a stand-in.
+# The shape of ``SlidePlaceholder.html``. A slide with anything more is not a stand-in.
 _PLACEHOLDER = re.compile(
-    r'<section class="slide"><div class="t">[^<]*</div><div class="take soft">[^<]*</div></section>'
+    r'<section class="slide"><div class="t">([^<]*)</div>'
+    r'<div class="take soft">([^<]*)</div></section>'
 )
 
 
@@ -21,6 +22,8 @@ class SlidePlaceholder:
         )
 
     @staticmethod
-    def matches(html: str) -> bool:
-        """Whether ``html`` is still a stand-in. A text that was edited keeps the shape."""
-        return _PLACEHOLDER.fullmatch(html) is not None
+    def matches(html: str, title: str, takeaway: str) -> bool:
+        """Whether ``html`` is still the stand-in of ``title``: an edit of a text ends that."""
+        found = _PLACEHOLDER.fullmatch(html)
+        # A browser escapes less than ``escape``, so the texts are compared, not the HTML.
+        return found is not None and [unescape(t) for t in found.groups()] == [title, takeaway]

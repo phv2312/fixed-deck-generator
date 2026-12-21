@@ -17,7 +17,8 @@ class PublishDocs:
     REVIEW: ClassVar[RouteDoc] = RouteDoc(
         "Review the changed slides",
         "Ask the reviewer about each slide that has no verdict for its version, for example "
-        "after an edit by hand. No slide is written. It costs tokens. Return the holds.",
+        "after an edit by hand. No slide is written. It costs tokens, also when the review "
+        "during writing is turned off. While writers run, nothing is reviewed. Return the holds.",
     )
     PUBLISH: ClassVar[RouteDoc] = RouteDoc(
         "Publish the deck",

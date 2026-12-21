@@ -9,6 +9,7 @@ from decks.agents.deck.models import MadeSlide, Report, SpawnOrder
 from decks.jobs.exceptions import TaskCycleError
 from decks.models.holds import HoldCode
 from decks.models.plan import Plan, PlannedSlide
+from decks.models.review import Verdict
 from decks.models.slides import Deck
 from decks.models.theme import ThemeName
 
@@ -18,6 +19,7 @@ type Actor = Literal["writer", "orchestrator", "human", "blocker", "nobody"]
 
 JOBS = "jobs"  # the recipient of the commands
 ORCHESTRATOR = "orchestrator"  # the recipient of the reports
+ASKED_QUESTION = "Người kiểm tra hỏi về slide {slide_id}: {problem}"
 
 
 class SlideTask(BaseModel):
@@ -206,3 +208,12 @@ class Question(BaseModel):
     options: list[str] = Field(default_factory=list)
     slide_id: str | None = None
     answer: str | None = None
+
+    @classmethod
+    def of_verdict(cls, slide_id: str, verdict: Verdict) -> list["Question"]:
+        """One question for each finding of the reviewer that only the user can decide."""
+        return [
+            cls(text=ASKED_QUESTION.format(slide_id=slide_id, problem=f.problem), slide_id=slide_id)
+            for f in verdict.findings
+            if f.kind == "ask"
+        ]

@@ -16,6 +16,7 @@ import { ApiError, errorText } from "@/shared/api";
 interface PublishDialogProps {
   projectId: string;
   slideIds: string[];
+  onReviewed: () => void;
   onClose: () => void;
 }
 
@@ -24,13 +25,13 @@ function failureText(error: Error): string {
   return own ?? errorText(error);
 }
 
-function PublishActions({ flow, onClose }: { flow: PublishFlow; onClose: () => void }): React.JSX.Element {
+function PublishActions({ flow, onReviewed, onClose }: { flow: PublishFlow; onReviewed: () => void; onClose: () => void }): React.JSX.Element {
   const { readiness, open, busy, review, publish } = flow;
   return (
     <DialogActions>
       <Button onClick={onClose}>{PUBLISH_TEXTS.close}</Button>
       {open.some((hold) => hold.code === "no_verdict") ? (
-        <Button variant="outlined" disabled={busy} onClick={() => review.mutate()}>
+        <Button variant="outlined" disabled={busy} onClick={() => review.mutate(undefined, { onSuccess: onReviewed })}>
           {review.isPending ? PUBLISH_TEXTS.reviewing : PUBLISH_TEXTS.review}
         </Button>
       ) : null}
@@ -42,7 +43,7 @@ function PublishActions({ flow, onClose }: { flow: PublishFlow; onClose: () => v
   );
 }
 
-export function PublishDialog({ projectId, slideIds, onClose }: PublishDialogProps): React.JSX.Element {
+export function PublishDialog({ projectId, slideIds, onReviewed, onClose }: PublishDialogProps): React.JSX.Element {
   const flow = usePublishFlow(projectId);
   const { readiness, open, busy, error } = flow;
   return (
@@ -59,7 +60,7 @@ export function PublishDialog({ projectId, slideIds, onClose }: PublishDialogPro
           </>
         ) : null}
       </DialogContent>
-      <PublishActions flow={flow} onClose={onClose} />
+      <PublishActions flow={flow} onReviewed={onReviewed} onClose={onClose} />
     </Dialog>
   );
 }

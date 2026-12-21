@@ -16,6 +16,8 @@ from decks.api.deck.exceptions import (
     StaleDeckRevisionError,
 )
 from decks.api.deck.models import SlidePage
+from decks.jobs.services import DeckJobs
+from decks.models.review import Verdict
 from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import SlideHtml
@@ -33,12 +35,14 @@ class DeckService:
         pages: DeckPages,
         writer: SlideWriter,
         run_config: RunConfig,
+        jobs: DeckJobs,
     ) -> None:
         self._repositories = repositories
         self._element_ai = element_ai
         self._pages = pages
         self._writer = writer
         self._run_config = run_config
+        self._jobs = jobs
 
     async def get(self, project_id: str) -> Deck:
         repos = await self._repositories.for_project(project_id)
@@ -174,7 +178,18 @@ class DeckService:
             raise
         finally:
             await repos.usage.record(context.meter.total)
+        await self._ask_findings(repos, result.slide_id)
         return result
+
+    async def _ask_findings(self, repos: Repos, slide_id: str) -> None:
+        """Ask the user what the reviewer of the new slide cannot decide."""
+        deck = await repos.deck.get()
+        slide = deck.slide(slide_id)
+        if slide is None:
+            return
+        log = await repos.review.log()
+        if verdict := log.verdicts.get(Verdict.hash_of(slide.html, deck.theme)):
+            await self._jobs.ask_findings(repos.project_id, slide_id, verdict)
 
     def _checked(self, html: str, uris: Mapping[str, str]) -> SlideHtml:
         return SlideHtml.parse(html).without_page_number().with_asset_names(uris)

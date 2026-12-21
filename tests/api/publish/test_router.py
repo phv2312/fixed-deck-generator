@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 from typing import Any
 from unittest.mock import AsyncMock, create_autospec
@@ -13,11 +14,12 @@ from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.api.publish import router as publish
 from decks.jobs.models import HoldCode, Run
 from decks.models.holds import HOLD_RULES
-from decks.models.review import Publication, Verdict
+from decks.models.plan import ContentBlock, Plan, PlannedSlide
+from decks.models.review import Finding, Publication, Verdict
 from decks.models.slides import Deck, Slide
 from decks.repos import Repos, ReviewRepository
 from decks.slides.exceptions import ChromeFailedError
-from decks.slides.models import Issue
+from decks.slides.models import Issue, SlideHtml
 
 
 def passing(html: str, theme: str) -> Verdict:
@@ -49,6 +51,14 @@ async def project(app: FastAPI, client: AsyncClient, deck: Deck, checker: SlideC
     repos = await app.state.container.repositories.for_project(created["id"])
     await repos.deck.save(deck)
     return repos
+
+
+async def plan_slides(repos: Repos, *, title: str, summary: str) -> None:
+    content = ContentBlock(summary=summary)
+    slides = [
+        PlannedSlide(id=i, purpose="explain", title=title, content=content) for i in ("s1", "s2")
+    ]
+    await repos.plan.save(Plan(approved=True, theme="green", meta={}, slides=slides))
 
 
 def url(repos: Repos, path: str) -> str:
@@ -87,6 +97,7 @@ async def test_a_deck_without_verdicts_is_published_after_an_override(
     page = await client.get(url(project, "/publication/html?download=true"))
     assert "Slide 2" in page.text
     assert page.headers["content-disposition"].startswith("attachment")
+    assert page.headers["content-security-policy"] == "sandbox"
 
 
 async def test_a_failing_reviewer_keeps_the_deck_unpublished(  # FR-19
@@ -139,8 +150,10 @@ async def test_error_slides_hold_the_publish(  # FR-23
     checker: SlideChecker,
     deck: Deck,
 ) -> None:
-    plain = Slide(id="s2", html=SlidePlaceholder.html("A title", "It's plain"))
-    await project.deck.save(deck.with_slide(1, plain))
+    await plan_slides(project, title="A title", summary="It's plain")
+    # As a browser writes it after the editor saved the slide: the quote is not escaped.
+    html = SlidePlaceholder.html("A title", "It's plain").replace("&#x27;", "'")
+    await project.deck.save(deck.with_slide(1, Slide(id="s2", html=html)))
     await client.post(url(project, "/review"))
     checker.check_all.side_effect = lambda slides, theme: [
         [Issue(code="overflow", message="too wide")],
@@ -209,6 +222,76 @@ async def test_an_unclear_write_is_read_back_and_never_sent_again(  # FR-23
             await publish_revision(client, project)
         assert await project.review.publication() is None
     assert len(sent) == 1
+
+
+async def test_an_edited_stand_in_is_checked_like_any_slide(
+    client: AsyncClient, project: Repos, deck: Deck
+) -> None:
+    await plan_slides(project, title="A title", summary="Plain")
+    edited = Slide(id="s2", html=SlidePlaceholder.html("A title", "My own words"))
+    await project.deck.save(deck.with_slide(1, edited))
+
+    assert [h["code"] for h in await holds(client, project)] == ["no_verdict", "no_verdict"]
+
+
+async def test_one_review_at_a_time_and_never_beside_a_chat_turn(
+    client: AsyncClient, project: Repos, reviewer: SlideReviewer
+) -> None:
+    release = asyncio.Event()
+
+    async def slow(slide: SlideHtml, theme: str, brief: str, **_: object) -> Verdict:
+        await release.wait()
+        return passing(slide.text, theme)
+
+    reviewer.review.side_effect = slow
+    first = asyncio.create_task(client.post(url(project, "/review")))
+    async with asyncio.timeout(5):
+        while reviewer.review.await_count < 2:
+            await asyncio.sleep(0.01)
+    second = asyncio.create_task(client.post(url(project, "/review")))
+    done, _ = await asyncio.wait([second], timeout=1)
+    release.set()
+
+    assert done
+    assert (second.result().status_code, second.result().json()["code"]) == (
+        409,
+        "TurnInProgressError",
+    )
+    assert (await first).status_code == 200
+    assert reviewer.review.await_count == 2
+
+
+async def test_nothing_is_reviewed_while_writers_run(
+    app: FastAPI, client: AsyncClient, project: Repos, reviewer: SlideReviewer
+) -> None:
+    await app.state.container.job_stores.runs.save(Run(id="r", project_id=project.project_id))
+
+    response = await client.post(url(project, "/review"))
+
+    assert response.json()["holds"][0]["code"] == "writing"
+    reviewer.review.assert_not_awaited()
+
+
+async def test_a_review_hears_the_user_and_asks_what_it_cannot_decide(  # FR-21
+    app: FastAPI, client: AsyncClient, project: Repos, reviewer: SlideReviewer
+) -> None:
+    await plan_slides(project, title="A title", summary="Plain")
+    inbox = app.state.container.job_stores.inbox
+    await inbox.post(project.project_id, "writer:s1", key="a", body="Use the figures of 2025")
+    asking = Finding(kind="ask", where="chart", problem="Which unit?", fix="")
+
+    async def ask(slide: SlideHtml, theme: str, brief: str, **_: object) -> Verdict:
+        verdict = passing(slide.text, theme)
+        return verdict.model_copy(update={"passed": False, "findings": [asking]})
+
+    reviewer.review.side_effect = ask
+    await client.post(url(project, "/review"))
+
+    briefs = [call.args[2] for call in reviewer.review.await_args_list]
+    assert sum("Use the figures of 2025" in b for b in briefs) == 1
+    questions = (await client.get(url(project, "/questions"))).json()["questions"]
+    assert sorted(q["slide_id"] for q in questions) == ["s1", "s2"]
+    assert all("Which unit?" in q["text"] for q in questions)
 
 
 def test_every_route_is_documented() -> None:

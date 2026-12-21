@@ -10,6 +10,7 @@ from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import ElementEditFailedError
 from decks.container import Container
+from decks.models.review import Finding, Verdict
 from decks.models.usage import TokenUsage
 from decks.repos import Repos
 from decks.slides.models import SlideHtml
@@ -92,6 +93,26 @@ async def test_add_ai_writes_the_slide_from_the_instruction(
     assert writer.write.await_args.args[0].instruction == "Explain sharding"
     plan = await repos.plan.get()
     assert plan.slides[1].purpose == "Explain sharding"
+
+
+async def test_a_slide_that_ai_adds_asks_what_only_the_user_can_decide(  # FR-21
+    client: AsyncClient, app: FastAPI, base: str, mocker: MockerFixture
+) -> None:
+    html = section("Written")
+    asking = Finding(kind="ask", where="chart", problem="Which unit?", fix="")
+    verdict = Verdict(passed=False, findings=[asking], hash=Verdict.hash_of(html, "green"))
+    writer = mocker.create_autospec(SlideWriter, instance=True)
+    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=html), verdict=verdict))
+    app.state.container.__dict__["slide_writer"] = writer
+
+    await client.post(
+        base + "/slides",
+        json={"mode": "ai", "index": 1, "instruction": "Explain", "base_revision": 1},
+    )
+
+    asked = await client.get(base.removesuffix("/deck") + "/questions")
+    [question] = asked.json()["questions"]
+    assert (question["slide_id"], "Which unit?" in question["text"]) == ("p3", True)
 
 
 async def test_add_ai_at_the_start_is_written_at_the_start(

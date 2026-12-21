@@ -159,7 +159,7 @@ class SlideWriter:
                 verdict = await self._reviewer.review(
                     slide,
                     brief.theme,
-                    f"{brief.request}\n\n{brief.instruction}".strip(),
+                    brief.review_text,
                     meter=meter,
                     session=session,
                     images=images,

@@ -70,4 +70,4 @@ In a chat turn, the tokens go to the `UsageMeter` of the turn. A run stores them
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true) and `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the deployment of the writer).
+The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true, see [review and publish](review.md#verdicts)) and `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the deployment of the writer).

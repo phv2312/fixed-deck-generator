@@ -164,3 +164,17 @@ async def test_the_reviewer_runs_only_after_the_checks_pass(brief: SlideBrief) -
     await make_writer(model, checker, reviewer, max_attempts=1).write(brief, meter=UsageMeter())
 
     reviewer.review.assert_not_awaited()
+
+
+async def test_the_reviewer_hears_what_the_user_said(brief: SlideBrief) -> None:  # FR-12
+    said = brief.model_copy(update={"messages": ["Leave the chart out"]})
+    checker = autospec_checker()
+    checker.check.return_value = []
+    reviewer_model = ScriptedModel([[assistant_message(review())]])
+    writer_model = ScriptedModel([[assistant_message(SECTION)]])
+
+    await make_writer(writer_model, checker, make_reviewer(reviewer_model)).write(
+        said, meter=UsageMeter()
+    )
+
+    assert "Leave the chart out" in str(reviewer_model.calls[0].input)

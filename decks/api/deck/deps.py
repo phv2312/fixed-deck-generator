@@ -13,6 +13,7 @@ async def get_deck_service(container: ContainerDep) -> DeckService:
         pages=container.pages,
         writer=container.slide_writer,
         run_config=container.run_config,
+        jobs=container.jobs,
     )
 
 

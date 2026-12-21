@@ -33,7 +33,9 @@ class PublishResponses:
     REVIEW: ClassVar[Responses] = {
         HTTPStatus.OK: HOLDS_OK,
         HTTPStatus.NOT_FOUND: NOT_FOUND,
-        HTTPStatus.CONFLICT: ErrorResponse(TokenBudgetExceededError).to_openapi(),
+        HTTPStatus.CONFLICT: ErrorResponse(
+            TokenBudgetExceededError, TurnInProgressError
+        ).to_openapi(),
     }
     PUBLISH: ClassVar[Responses] = {
         HTTPStatus.OK: ExampleResponse(PublishExamples.PUBLICATION).to_openapi(),

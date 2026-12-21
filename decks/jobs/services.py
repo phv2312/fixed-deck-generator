@@ -22,6 +22,7 @@ from decks.jobs.models import JOBS, ORCHESTRATOR, Command, Question, Run, SlideT
 from decks.jobs.repos import JobStores
 from decks.jobs.worker import RunLimits, RunWorker
 from decks.models.plan import Plan
+from decks.models.review import Verdict
 from decks.models.slides import Deck
 from decks.repos import ProjectRepositories, Repos
 from decks.repos.exceptions import DeckMissingError, SlideNotFoundError
@@ -164,6 +165,19 @@ class DeckJobs:
     ) -> None:
         question = Question(text=text, options=options, slide_id=slide_id)
         await self._stores.questions.ask(project_id, question)
+
+    async def ask_findings(self, project_id: str, slide_id: str, verdict: Verdict) -> None:
+        """Ask the user what the reviewer cannot decide, for a review outside a run."""
+        for question in Question.of_verdict(slide_id, verdict):
+            await self._stores.questions.ask(project_id, question)
+
+    async def words(self, project_id: str, slide_id: str) -> list[str]:
+        """What the user said about the slide, also what no writer read yet."""
+        run = await self._stores.runs.latest(project_id)
+        task = run.find(slide_id) if run else None
+        read = task.messages if task else []
+        waiting = await self._stores.inbox.pending(project_id, f"writer:{slide_id}")
+        return [*read, *(m.body for m in waiting if m.body not in read)]
 
     async def questions(self, project_id: str) -> list[Question]:
         await self._repositories.for_project(project_id)

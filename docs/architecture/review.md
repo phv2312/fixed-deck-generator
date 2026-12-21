@@ -6,14 +6,14 @@ A **reviewer** judges each slide. The user publishes one revision of the deck. A
 
 ## The reviewer
 
-`SlideReviewer` (`decks/agents/deck/services/reviewer.py`) gets the picture of the slide, its HTML and its brief. It has no tools, so it cannot change anything. It has its own conversation, apart from that of the writer. It can use its own deployment (`AZURE_OPENAI_REVIEWER_DEPLOYMENT`).
+`SlideReviewer` (`decks/agents/deck/services/reviewer.py`) gets the picture of the slide, its HTML, its brief and the words of the user about it. It has no tools, so it cannot change anything. It has its own conversation, apart from that of the writer. It can use its own deployment (`AZURE_OPENAI_REVIEWER_DEPLOYMENT`).
 
 It answers with a `Review`: `passed` and a list of findings. A `passed` answer with a `fix` or `ask` finding is refused.
 
 | Kind | What happens |
 |---|---|
 | `fix` | It goes back to the writer. It counts against `writer_max_attempts`. |
-| `ask` | The user gets a question. The writer does not try again for it. |
+| `ask` | The user gets a question, after a run, a review or an added slide. The writer does not try again for it. |
 | `note` | It stays in the verdict. No screen shows it. |
 
 The first message of a conversation has the brief and the whole HTML. A later one has only the changed lines of the HTML, the open findings and the new picture. A conversation lasts for one write of one slide.
@@ -24,7 +24,9 @@ A **verdict** is a review with the hash of the theme and the HTML that the revie
 
 A reviewer that fails gives no verdict. The slide stays.
 
-After an edit by hand, `POST …/review` reviews only the slides without a verdict. It writes no slide. It takes no project lock, because a verdict belongs to one version.
+`DECKS_REVIEWER_ENABLED=false` (old name: `DECKS_CRITIC_ENABLED`) turns off the review during writing. The slides then have no verdict. `POST …/review` still calls the model, because the user asks for it.
+
+After an edit by hand, `POST …/review` reviews only the slides without a verdict. It writes no slide. It takes the project lock, so that a slide is not paid for twice, and a chat message gets 409 meanwhile. While a run of the writers is in progress, it reviews nothing.
 
 ## Holds
 
@@ -32,7 +34,7 @@ After an edit by hand, `POST …/review` reviews only the slides without a verdi
 
 | Publish hold | Kind | Cause |
 |---|---|---|
-| `placeholder` | soft | The slide is still a plain stand-in. |
+| `placeholder` | soft | The slide is still a plain stand-in with the texts of the plan. An edit of a text ends that. |
 | `layout` | soft | Chrome finds an error, or a picture of the slide is gone. |
 | `unchecked` | soft | Chrome cannot check the slide. |
 | `no_verdict` | soft | No verdict for this version. |

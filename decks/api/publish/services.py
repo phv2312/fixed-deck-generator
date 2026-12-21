@@ -17,6 +17,7 @@ from decks.api.publish.exceptions import (
 from decks.api.publish.models import DeckReadiness, Hold
 from decks.jobs.services import DeckJobs
 from decks.models.holds import HoldCode
+from decks.models.plan import Plan
 from decks.models.review import Publication, ReviewLog, Verdict
 from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
@@ -64,16 +65,20 @@ class PublishService:
     async def review(self, project_id: str) -> DeckReadiness:
         """Get a verdict for each slide that has none for its version. No slide is written.
 
-        It takes no project lock: a verdict belongs to one version of one slide.
+        The caller holds the project lock, so that no slide is paid for twice. While writers
+        run, nothing is reviewed: their slides are about to change.
         """
         repos = await self._repositories.for_project(project_id)
         deck = await repos.deck.get()
+        if await self._writing(project_id):
+            return await self._readiness(repos, deck)
+        plan = await repos.plan.get()
         verdicts = (await repos.review.log()).verdicts
         stale = [
             s
             for s in deck.slides
             if Verdict.hash_of(s.html, deck.theme) not in verdicts
-            and not SlidePlaceholder.matches(s.html)
+            and not self._is_stand_in(plan, s)
         ]
         meter, gate = UsageMeter(), asyncio.Semaphore(REVIEWS_AT_ONCE)
 
@@ -140,7 +145,9 @@ class PublishService:
     ) -> None:
         plan, html = await repos.plan.get(), SlideHtml(text=slide.html)
         draft = plan.slide(slide.id)
-        brief = SlideBrief.of(plan, draft, await repos.assets.uploads()).request if draft else ""
+        words = await self._jobs.words(repos.project_id, slide.id)
+        uploads = await repos.assets.uploads()
+        brief = SlideBrief.of(plan, draft, uploads, messages=words).review_text if draft else ""
         images = await SlideImages(repos.assets).uris(html.asset_names)
         try:
             verdict = await self._reviewer.review(
@@ -150,17 +157,29 @@ class PublishService:
             return  # no verdict: the hold stays, and the user can override it
         if verdict is not None:
             await repos.review.record(verdict)
+            await self._jobs.ask_findings(repos.project_id, slide.id, verdict)
 
     async def _readiness(self, repos: Repos, deck: Deck) -> DeckReadiness:
         holds: list[Hold] = []
-        run = await self._jobs.latest(repos.project_id)
-        if run is not None and run.status == "running":
+        if await self._writing(repos.project_id):
             holds.append(Hold.of(HoldCode.WRITING))
-        log = await repos.review.log()
+        log, plan = await repos.review.log(), await repos.plan.get()
         for slide, found in zip(deck.slides, await self._check(repos, deck), strict=True):
-            holds += self._slide_holds(slide, deck, found, log)
+            stand_in = self._is_stand_in(plan, slide)
+            holds += self._slide_holds(slide, deck, found, log, stand_in=stand_in)
         return DeckReadiness(
             deck.revision, [replace(h, overridden=h.id in log.overrides) for h in holds]
+        )
+
+    async def _writing(self, project_id: str) -> bool:
+        run = await self._jobs.latest(project_id)
+        return run is not None and run.status == "running"
+
+    @staticmethod
+    def _is_stand_in(plan: Plan, slide: Slide) -> bool:
+        draft = plan.slide(slide.id)
+        return draft is not None and SlidePlaceholder.matches(
+            slide.html, draft.title, draft.content.summary
         )
 
     async def _check(self, repos: Repos, deck: Deck) -> list[list[Issue]]:
@@ -182,13 +201,15 @@ class PublishService:
         ]
 
     @staticmethod
-    def _slide_holds(slide: Slide, deck: Deck, found: list[Issue], log: ReviewLog) -> list[Hold]:
+    def _slide_holds(
+        slide: Slide, deck: Deck, found: list[Issue], log: ReviewLog, *, stand_in: bool
+    ) -> list[Hold]:
         content = Verdict.hash_of(slide.html, deck.theme)
 
         def hold(code: HoldCode, detail: str = "") -> Hold:
             return Hold.of(code, slide.id, content=content, detail=detail)
 
-        if SlidePlaceholder.matches(slide.html):
+        if stand_in:
             return [hold(HoldCode.PLACEHOLDER)]
         holds = []
         if errors := [i.message for i in found if i.is_error]:
