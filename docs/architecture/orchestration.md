@@ -107,6 +107,7 @@ Each turn of the deck agent starts with a developer message with the state of th
 
 | Requirement | What the code does | Why |
 |---|---|---|
+| FR-4: every result is a message | A written slide is stored in its run. Only a report that needs the deck agent is a message. `set_theme` and a retry act at once. | The run is already durable, and they can be done again with no harm. |
 | FR-8: reserve tokens for parallel writers | Before each call, the tokens of all writers in flight are counted. A call can go over a cap by its own size. | The size of a call is not known before it. |
 | FR-16: a task has `blocks` | The edge is on the task that waits (`blocked_by`). | It is the same edge, and the turn rule reads it there. |
 | FR-17: apply at the next try | The words apply at the next write of the slide, after the tries of this one. | One write is short, and the writer stays simple. |
