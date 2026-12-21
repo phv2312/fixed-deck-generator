@@ -36,6 +36,13 @@ Takeaways of the slides that this one builds on. Agree with them:
 - {{ line }}
 {% endfor %}
 {% endif %}
+{% if brief.directives %}
+
+Rules of the user for every slide of this deck. Keep them:
+{% for directive in brief.directives %}
+- {{ directive }}
+{% endfor %}
+{% endif %}
 {% if brief.messages %}
 
 Messages of the user, in their words. They apply to this slide, and the later one wins:

@@ -6,6 +6,7 @@ from datetime import datetime
 
 from decks import limits
 from decks.models.build import BuildState, ProjectInfo
+from decks.models.memory import ProjectMemory
 from decks.models.review import Publication, ReviewLog
 from decks.models.usage import ProjectUsage
 from decks.repos.assets import AssetRepository
@@ -13,6 +14,7 @@ from decks.repos.base import ModelRepository
 from decks.repos.chat import ChatRepository
 from decks.repos.deck import DeckRepository
 from decks.repos.exceptions import ProjectNotFoundError
+from decks.repos.memory import MemoryRepository
 from decks.repos.plan import PlanRepository
 from decks.repos.project import ProjectRepository
 from decks.repos.review import ReviewRepository
@@ -26,6 +28,7 @@ DECK_FILE = "deck.json"
 USAGE_FILE = "usage.json"
 REVIEW_FILE = "reviews.json"
 PUBLICATION_FILE = "published.json"
+MEMORY_FILE = "memory.json"
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,7 @@ class Repos:
     assets: AssetRepository
     usage: UsageRepository
     review: ReviewRepository
+    memory: MemoryRepository
 
 
 class ProjectRepositories:
@@ -54,6 +58,7 @@ class ProjectRepositories:
         self._token_budget = token_budget
         self._usage_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._review_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._memory_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def for_project(self, project_id: str, *, must_exist: bool = True) -> Repos:
         if not project_id or project_id.startswith(".") or {"/", "\\"} & set(project_id):
@@ -82,6 +87,10 @@ class ProjectRepositories:
                 ModelRepository(ReviewLog, storage, REVIEW_FILE),
                 ModelRepository(Publication, storage, PUBLICATION_FILE),
                 self._review_locks[project_id],
+            ),
+            memory=MemoryRepository(
+                ModelRepository(ProjectMemory, storage, MEMORY_FILE),
+                self._memory_locks[project_id],
             ),
         )
 
@@ -116,6 +125,7 @@ __all__ = [
     "AssetRepository",
     "ChatRepository",
     "DeckRepository",
+    "MemoryRepository",
     "ModelRepository",
     "PlanRepository",
     "ProjectRepositories",

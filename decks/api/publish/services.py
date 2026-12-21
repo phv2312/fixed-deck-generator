@@ -146,7 +146,12 @@ class PublishService:
         draft = plan.slide(slide.id)
         words = await self._jobs.words(repos.project_id, slide.id)
         uploads = await repos.assets.uploads()
-        brief = SlideBrief.of(plan, draft, uploads, messages=words).review_text if draft else ""
+        directives = (await repos.memory.get()).directives
+        brief = (
+            SlideBrief.of(plan, draft, uploads, messages=words, directives=directives).review_text
+            if draft
+            else ""
+        )
         images = await SlideImages(repos.assets).uris(html.asset_names)
         try:
             verdict = await self._reviewer.review(

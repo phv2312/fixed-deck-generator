@@ -211,6 +211,9 @@ class DeckJobs:
         run = await self._stores.runs.latest(project_id)
         writers = run.status if run else "not started"
         lines = {"deck": f"theme {plan.effective_theme}, writers {writers}"}
+        # A line of the state: the deck agent gets it once, and again only when it changes.
+        if directives := (await repos.memory.get()).directives:
+            lines["directives"] = "for every slide: " + " / ".join(directives)
         for slide in plan.slides:
             task = run.find(slide.id) if run else None
             line = f"{slide.title} - {slide.purpose}"

@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from decks.api.chat import router as chat
 from decks.api.deck import router as deck
+from decks.api.memory import router as memory
 from decks.api.plan import router as plan
 from decks.api.projects import router as projects
 from decks.api.publish import router as publish
@@ -21,6 +22,7 @@ def create_v1_router() -> APIRouter:
     router.include_router(projects.router, prefix="/projects", tags=["Projects"])
     router.include_router(chat.router, prefix="/projects", tags=["Chat"])
     router.include_router(deck.router, prefix="/projects", tags=["Deck"])
+    router.include_router(memory.router, prefix="/projects", tags=["Memory"])
     router.include_router(plan.router, prefix="/projects", tags=["Plan"])
     router.include_router(publish.router, prefix="/projects", tags=["Publish"])
     router.include_router(runs.router, prefix="/projects", tags=["Runs"])

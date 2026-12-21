@@ -169,7 +169,10 @@ class DeckService:
             # The writer must see the slide at its place, so move it before it draws.
             await self._place_first(ops, result.slide_id, after_id, deck)
             await DeckGenerator.from_context(context).rewrite(
-                await repos.plan.get(), result.slide_id, instruction
+                await repos.plan.get(),
+                result.slide_id,
+                instruction,
+                directives=(await repos.memory.get()).directives,
             )
         except BaseException:
             await repos.deck.save(deck)

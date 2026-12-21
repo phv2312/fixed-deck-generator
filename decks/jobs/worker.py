@@ -226,6 +226,7 @@ class RunWorker:
             current_html=task.current,
             messages=[*task.messages, *(n for n in notes if n not in task.messages)],
             takeaways=await self._takeaways(plan, task.blocked_by),
+            directives=(await self._repos.memory.get()).directives,
         )
 
     async def _takeaways(self, plan: Plan, slide_ids: list[str]) -> list[str]:

@@ -96,6 +96,7 @@ class SlideBrief(BaseModel):
     current_html: str = Field(default="", description="The slide to change, for a rewrite.")
     messages: list[str] = Field(default_factory=list, description="Words of the user, verbatim.")
     takeaways: list[str] = Field(default_factory=list, description="Of the slides it waits for.")
+    directives: list[str] = Field(default_factory=list, description="Rules for every slide.")
 
     @classmethod
     def of(
@@ -108,6 +109,7 @@ class SlideBrief(BaseModel):
         current_html: str = "",
         messages: list[str] | None = None,
         takeaways: list[str] | None = None,
+        directives: list[str] | None = None,
     ) -> Self:
         """The brief of ``slide``. ``uploads`` are the pictures of the project."""
         index = next(i for i, s in enumerate(plan.slides) if s.id == slide.id)
@@ -141,6 +143,7 @@ class SlideBrief(BaseModel):
             current_html=current_html,
             messages=messages or [],
             takeaways=takeaways or [],
+            directives=directives or [],
         )
 
     @staticmethod
@@ -160,8 +163,10 @@ class SlideBrief(BaseModel):
     @property
     def review_text(self) -> str:
         """What the reviewer judges the slide against: the plan, the change and the user's words."""
+        rules = [f"Rule of the user for every slide: {d}" for d in self.directives]
         said = [f"The user said, which counts more than the plan: {m}" for m in self.messages]
-        return "\n\n".join(part for part in [self.request, self.instruction, *said] if part)
+        parts = [self.request, self.instruction, *rules, *said]
+        return "\n\n".join(part for part in parts if part)
 
     @property
     def picture_names(self) -> set[str]:

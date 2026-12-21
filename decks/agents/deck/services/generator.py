@@ -55,7 +55,9 @@ class DeckGenerator:
             budget_check=ctx.ensure_budget,
         )
 
-    async def rewrite(self, plan: Plan, slide_id: str, instruction: str) -> CheckReport:
+    async def rewrite(
+        self, plan: Plan, slide_id: str, instruction: str, *, directives: list[str] | None = None
+    ) -> CheckReport:
         """Write one slide again with the instruction. Return the issues that remain."""
         self.require_ready(plan)
         deck = await self._deck.get()
@@ -69,6 +71,7 @@ class DeckGenerator:
             await self._assets.uploads(),
             instruction=instruction,
             current_html=deck.slides[index].html,
+            directives=directives,
         )
         written = await self.write(brief)
         slide = Slide(id=slide_id, html=written.html.text)
