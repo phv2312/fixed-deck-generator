@@ -7,7 +7,9 @@
   }
   function add(n, code, message) { out.push({ slide: n, code: code, message: message }); }
   var INLINE = { B: 1, I: 1, EM: 1, STRONG: 1, SPAN: 1, CODE: 1, BR: 1 };
-  document.querySelectorAll('.slide').forEach(function (slide, i) {
+  document.querySelectorAll('.frame').forEach(function (frame, i) {
+    var slide = frame.querySelector(':scope > .slide');
+    if (!slide) return;
     var n = i + 1, base = slide.getBoundingClientRect(), framed = !!slide.querySelector('.take');
     var leaves = [], boxes = [];
     slide.querySelectorAll('*').forEach(function (el) {

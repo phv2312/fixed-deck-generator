@@ -54,3 +54,15 @@ async def test_the_slides_of_one_page_are_measured_apart() -> None:
     first, second = await issues(good, bad)
     assert first == set()
     assert "takeaway-zone" in second
+
+
+async def test_a_second_or_nested_slide_element_is_not_counted_as_a_slide() -> None:
+    nested = slide('<div class="slide">inner</div>')
+    twice = SlideHtml(text=slide("").text * 2)
+
+    box = BOX.format(top=590, w=300, h=40)
+    low = slide(f'<div class="abs" {box}>low</div>')
+
+    *_, last = await issues(nested, twice, low)
+
+    assert "takeaway-zone" in last
