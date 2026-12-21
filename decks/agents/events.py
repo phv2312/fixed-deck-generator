@@ -36,7 +36,7 @@ class EventSink:
 
 class SdkEventMapper:
     def __init__(self) -> None:
-        self._names: dict[str, str] = {}
+        self._calls: dict[str, ResponseFunctionToolCall] = {}
 
     def map(self, event: SdkStreamEvent) -> StreamEvent | None:
         if isinstance(event, RawResponsesStreamEvent):
@@ -46,9 +46,17 @@ class SdkEventMapper:
             return None
         item = event.item
         if isinstance(item, ToolCallItem) and isinstance(item.raw_item, ResponseFunctionToolCall):
-            self._names[item.raw_item.call_id] = item.raw_item.name
+            self._calls[item.raw_item.call_id] = item.raw_item
             return ToolStarted(name=item.raw_item.name)
-        if isinstance(item, ToolCallOutputItem) and isinstance(item.raw_item, dict):
-            call_id = str(item.raw_item.get("call_id", ""))
-            return ToolFinished(name=self._names.get(call_id, ""))
+        if call := self.finished_call(event):
+            return ToolFinished(name=call.name)
         return None
+
+    def finished_call(self, event: SdkStreamEvent) -> ResponseFunctionToolCall | None:
+        """The tool call that ``event`` has the output of, or ``None``."""
+        if not isinstance(event, RunItemStreamEvent):
+            return None
+        item = event.item
+        if not isinstance(item, ToolCallOutputItem) or not isinstance(item.raw_item, dict):
+            return None
+        return self._calls.get(str(item.raw_item.get("call_id", "")))

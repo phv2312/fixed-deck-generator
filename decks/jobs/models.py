@@ -1,3 +1,5 @@
+import json
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -5,6 +7,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from decks import limits
 from decks.agents.deck.models import MadeSlide, Report, SpawnOrder
 from decks.jobs.exceptions import TaskCycleError
 from decks.models.holds import HoldCode
@@ -179,6 +182,30 @@ class Run(BaseModel):
             else:
                 task.requeue()
         self.status, self.base, self.kept, self.tokens = "running", deck, [], 0
+
+
+class CallTally:
+    """How often each tool call of the deck agent failed or worked, to find a loop."""
+
+    def __init__(self) -> None:
+        self._counts: Counter[tuple[str, str, bool]] = Counter()
+
+    def note(self, name: str, arguments: str, *, failed: bool) -> str | None:
+        """Count the call. Return the report when it just became a loop, else ``None``."""
+        try:  # the order of the arguments does not make another call
+            arguments = json.dumps(json.loads(arguments), sort_keys=True, ensure_ascii=False)
+        except ValueError:
+            pass  # arguments that are not JSON are compared as they are
+        self._counts[name, arguments, failed] += 1
+        cap = limits.FAILED_SAME_CALLS if failed else limits.DONE_SAME_CALLS
+        if self._counts[name, arguments, failed] != cap.value:
+            return None
+        outcome = "failed" if failed else "worked"
+        shown = " ".join(arguments.split())[: limits.ERROR_DETAIL_CHARS.value]
+        return (
+            f"deck needs_orchestrator: the call {name} {shown} {outcome} {cap.value} times; "
+            "do not repeat it"
+        )
 
 
 class Command(BaseModel):

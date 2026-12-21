@@ -1,7 +1,8 @@
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import structlog
 from agents import ModelBehaviorError, RunContextWrapper
+from agents.tool_context import ToolContext
 from pydantic import ValidationError
 
 from decks.agents.exceptions import AgentsError
@@ -11,6 +12,13 @@ from decks.slides.exceptions import SlidesError
 
 GENERIC_TOOL_ERROR = "The tool failed because of an internal error."
 logger = structlog.get_logger()
+
+
+@runtime_checkable
+class FailureLog(Protocol):
+    """A run context that notes which tool calls failed."""
+
+    def mark_failed(self, call_id: str) -> None: ...
 
 
 def tool_error(ctx: RunContextWrapper[Any], error: Exception) -> str:
@@ -23,6 +31,8 @@ def tool_error(ctx: RunContextWrapper[Any], error: Exception) -> str:
     arguments that are not valid. Any other error is logged, and the model gets a generic text,
     because its message can hold paths or other internal data.
     """
+    if isinstance(ctx, ToolContext) and isinstance(ctx.context, FailureLog):
+        ctx.context.mark_failed(ctx.tool_call_id)
     known = AgentsError | RepositoryError | ModelError | SlidesError | ModelBehaviorError
     if isinstance(error, known):
         return str(error)

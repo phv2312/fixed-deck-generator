@@ -29,6 +29,10 @@ class DeckRuns(Protocol):
 
     async def state(self, project_id: str) -> dict[str, str]: ...
 
+    async def tool_called(
+        self, project_id: str, name: str, arguments: str, *, failed: bool
+    ) -> None: ...
+
     async def reports(self, project_id: str) -> dict[int, str]: ...
 
     async def ack(self, ids: list[int]) -> None: ...
@@ -45,9 +49,13 @@ class ProjectContext:
     meter: UsageMeter = field(default_factory=UsageMeter)  # tokens of this turn, not stored yet
     run_usage: Usage | None = None  # usage of the main agent run, while it runs
     plan_checks: int = 0  # final_check calls of this turn
+    failed_calls: set[str] = field(default_factory=set)  # ids of the tool calls that failed
     # Tool calls of one turn can run in parallel. An edit reads the deck, then commits it, so
     # two edits at the same time would lose one change.
     edit_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+
+    def mark_failed(self, call_id: str) -> None:
+        self.failed_calls.add(call_id)
 
     def count_plan_check(self) -> int:
         """Count one final_check call and return how many this turn has made."""

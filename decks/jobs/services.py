@@ -19,7 +19,7 @@ from decks.agents.exceptions import (
 )
 from decks.exceptions import AppError
 from decks.jobs.exceptions import QuestionNotFoundError
-from decks.jobs.models import JOBS, ORCHESTRATOR, Command, Question, Run, SlideTask
+from decks.jobs.models import JOBS, ORCHESTRATOR, CallTally, Command, Question, Run, SlideTask
 from decks.jobs.repos import JobStores
 from decks.jobs.worker import RunLimits, RunWorker
 from decks.models.plan import Plan
@@ -61,6 +61,8 @@ class DeckJobs:
         # Commands of one project do not overlap. A chat turn already holds the project lock,
         # so this is another lock.
         self._commands: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        # Since the user last said something. A restart forgets it, and counts again.
+        self._calls: defaultdict[str, CallTally] = defaultdict(CallTally)
 
     async def latest(self, project_id: str) -> Run | None:
         await self._repositories.for_project(project_id)
@@ -202,7 +204,18 @@ class DeckJobs:
 
     async def user_spoke(self, project_id: str) -> None:
         """The user said something: the orchestrator may wake on its own again."""
+        self._calls.pop(project_id, None)
         await self._stores.inbox.set_wakes(project_id, 0)
+
+    async def tool_called(
+        self, project_id: str, name: str, arguments: str, *, failed: bool
+    ) -> None:
+        """Report a call that the deck agent repeats in a loop, once."""
+        if report := self._calls[project_id].note(name, arguments, failed=failed):
+            await self._stores.inbox.post(
+                project_id, ORCHESTRATOR, key=f"loop:{uuid4().hex}", body=report
+            )
+            self._wake(project_id)
 
     async def state(self, project_id: str) -> dict[str, str]:
         """One line for the deck and one for each plan slide, for the deck agent."""

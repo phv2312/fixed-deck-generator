@@ -120,6 +120,14 @@ class ProjectRunner:
                 event = mapper.map(raw)
                 if event is not None:
                     await context.sink.emit(event)
+                call = mapper.finished_call(raw)
+                if call and agent is self._deck_agent and context.jobs is not None:
+                    await context.jobs.tool_called(
+                        repos.project_id,
+                        call.name,
+                        call.arguments,
+                        failed=call.call_id in context.failed_calls,
+                    )
         finally:
             # The SDK run goes on in its own task: stop it, so that no call is left uncounted.
             if not result.is_complete:
