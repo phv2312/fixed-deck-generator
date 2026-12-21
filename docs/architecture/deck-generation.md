@@ -13,7 +13,7 @@
 3. It makes one `SlideBrief` for each plan slide: the slide, the outline of the deck, the audience, the theme and the pictures.
 4. It gives the briefs to the `SlideWriter`. The slides are written in parallel.
 5. It saves the deck with the next revision and sets the phase `generated`.
-6. It sends a `SlideReady` event after each slide, and `DeckReady` at the end.
+6. It sends a `SlideReady` event after each slide, and `DeckReady` at the end. A background run has no reader for them: the client reads the run instead.
 
 `SlideReady` has the position, the total, the slide id, the HTML of the section, and `stood_in`. A chat turn sends it for `add_slides`. The slides finish in any order, so the client places each one by its position. The deck is saved once, at the end.
 
@@ -21,7 +21,7 @@ Every call rebuilds the whole deck. A failure sets the phase back to its old val
 
 ## The background run
 
-The `generate_deck` tool does not write slides in the chat turn. It starts a run of `DeckJobs` (`decks/jobs/`) and returns its `run_id`. A project has one running run at a time.
+A generation takes minutes, so it must not depend on an open request: the `generate_deck` tool does not write slides in the chat turn. It starts a run of `DeckJobs` (`decks/jobs/`) and returns its `run_id`. A project has one running run at a time.
 
 `RunGenerator` is the `DeckGenerator` of a run. It adds these rules.
 
