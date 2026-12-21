@@ -1,5 +1,6 @@
 from pydantic import ValidationError
 
+from decks.models.build import Phase
 from decks.models.slides import Deck
 from decks.repos.exceptions import ArtifactCorruptError, DeckMissingError
 from decks.storages.exceptions import ObjectNotFoundError
@@ -26,6 +27,10 @@ class DeckRepository:
             return Deck.model_validate_json(data)
         except ValidationError as error:
             raise ArtifactCorruptError(self._key) from error
+
+    async def resting_phase(self) -> Phase:
+        """The phase of an approved project while no run builds its deck."""
+        return "generated" if await self.find() else "approved"
 
     async def commit(self, deck: Deck) -> int:
         """Save the deck with the next revision number and return that number."""

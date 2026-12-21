@@ -7,7 +7,7 @@ export function CancelRunButton({ projectId, onDone }: { projectId: string; onDo
   const cancel = useCancelRun(projectId, onDone);
   return (
     <Button variant="outlined" color="inherit" size="small" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-      {cancel.isError ? RUN_TEXTS.actionFailed : RUN_TEXTS.cancel}
+      {cancel.isError ? RUN_TEXTS.cancelFailed : RUN_TEXTS.cancel}
     </Button>
   );
 }

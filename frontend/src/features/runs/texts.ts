@@ -14,5 +14,6 @@ export const RUN_TEXTS = {
   kept: (count: number): string => `Đã giữ ${count} slide bạn sửa trong lúc tạo.`,
   cancelled: "Đã dừng tạo bộ slide. Hãy nhắn trợ lý nếu bạn muốn tạo lại.",
   failed: "Tạo bộ slide không thành công. Hãy nhắn trợ lý tạo lại.",
+  cancelFailed: "Không dừng được. Hãy thử lại.",
   actionFailed: "Không thực hiện được. Hãy thử lại khi trợ lý đã xong.",
 } as const;

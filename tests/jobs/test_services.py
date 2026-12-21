@@ -7,18 +7,22 @@ from unittest.mock import create_autospec
 import httpx
 import pytest
 from agents.testing import ScriptedModel, assistant_message
+from agents.usage import Usage
 from openai import APIConnectionError
 
 from decks.agents.deck.models import MadeSlide, SlideBrief, WrittenSlide
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.exceptions import SlideNotWrittenError
+from decks.agents.usage import UsageMeter
 from decks.jobs.models import HoldCode, Run, SlideTask
 from decks.jobs.repos import RunRepository
 from decks.jobs.services import DeckJobs
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
 from decks.models.slides import Deck, Slide
+from decks.models.usage import TokenUsage
 from decks.repos import ProjectRepositories, Repos
 from decks.repos.exceptions import TokenBudgetExceededError
+from decks.repos.usage import UsageRepository
 from decks.slides.models import SlideHtml
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
 from tests.conftest import make_repositories, phase_of
@@ -272,3 +276,34 @@ async def test_a_run_that_fails_leaves_the_building_phase(
     await finished(jobs, "failed")
 
     assert await phase_of(project) != "generating"
+
+
+async def test_a_cancel_does_not_lose_the_tokens(
+    runs: RunRepository,
+    repositories: ProjectRepositories,
+    project: Repos,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recording = asyncio.Event()
+    record = UsageRepository.record
+
+    async def slow_record(self: UsageRepository, usage: TokenUsage) -> None:
+        recording.set()
+        await asyncio.sleep(0.05)
+        await record(self, usage)
+
+    async def use_tokens(brief: SlideBrief, *, meter: UsageMeter, **_: object) -> WrittenSlide:
+        meter.add(Usage(requests=1, input_tokens=10, output_tokens=5, total_tokens=15))
+        return await written(brief)
+
+    monkeypatch.setattr(UsageRepository, "record", slow_record)
+    writer = fake_writer()
+    writer.write.side_effect = use_tokens
+    jobs = make_jobs(runs, repositories, writer)
+    await jobs.start("demo")
+    await recording.wait()
+
+    await jobs.cancel("demo")
+    await asyncio.sleep(0.2)
+
+    assert (await project.usage.get()).used.requests == writer.write.call_count

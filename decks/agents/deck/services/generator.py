@@ -67,7 +67,7 @@ class DeckGenerator:
         self.require_ready(plan)
         before = await self._project.phase()
         if before == "generating":  # a run that goes on after a restart
-            before = "generated" if await self._deck.find() else "approved"
+            before = await self._deck.resting_phase()
         await self._project.set_phase("generating")
         try:
             report = await self._generate(plan)

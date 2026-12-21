@@ -90,7 +90,8 @@ class RunGenerator(DeckGenerator):
         try:
             return await super().write(brief)
         finally:
-            await self._usage.record(self._meter.take())
+            # Shielded: the meter is empty now, so a cancel must not stop the write.
+            await asyncio.shield(self._usage.record(self._meter.take()))
 
     async def _ensure_budget(self) -> None:
         # The meter has the tokens of every slide in flight that are not stored yet.
@@ -199,7 +200,7 @@ class DeckJobs:
             if run is not None and run.status == "running":
                 run.status = "cancelled"
                 await self._runs.save(run)
-                await self._leave_building(repos)
+                await repos.project.set_phase(await repos.deck.resting_phase())
             return run
 
     async def resume(self) -> None:
@@ -247,9 +248,6 @@ class DeckJobs:
             logger.exception("run_failed", run_id=run.id)
             run.status = "failed"
             with suppress(AppError):  # the project can be gone or unreadable
-                await self._leave_building(await self._repositories.for_project(run.project_id))
+                repos = await self._repositories.for_project(run.project_id)
+                await repos.project.set_phase(await repos.deck.resting_phase())
         await self._runs.save(run)
-
-    @staticmethod
-    async def _leave_building(repos: Repos) -> None:
-        await repos.project.set_phase("generated" if await repos.deck.find() else "approved")

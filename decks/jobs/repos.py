@@ -30,9 +30,11 @@ class RunRepository:
             )
 
     async def latest(self, project_id: str) -> Run | None:
-        rows = await self._query(
-            "SELECT data FROM runs WHERE project_id = ? ORDER BY rowid DESC LIMIT 1", (project_id,)
-        )
+        async with self._lock:  # a shielded save of a stopped run can still be writing
+            rows = await self._query(
+                "SELECT data FROM runs WHERE project_id = ? ORDER BY rowid DESC LIMIT 1",
+                (project_id,),
+            )
         return Run.model_validate_json(rows[0]) if rows else None
 
     async def running(self) -> list[Run]:
