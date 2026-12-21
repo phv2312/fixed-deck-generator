@@ -4,9 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from decks import limits
 from decks.models.build import BuildState, ProjectInfo
 from decks.models.review import Publication, ReviewLog
-from decks.models.usage import DEFAULT_TOKEN_BUDGET, ProjectUsage
+from decks.models.usage import ProjectUsage
 from decks.repos.assets import AssetRepository
 from decks.repos.base import ModelRepository
 from decks.repos.chat import ChatRepository
@@ -46,7 +47,7 @@ class ProjectRepositories:
         root: FileStorage,
         open_storage: Callable[[str], FileStorage],
         *,
-        token_budget: int = DEFAULT_TOKEN_BUDGET,
+        token_budget: int = limits.TOKEN_BUDGET.value,
     ) -> None:
         self._root = root
         self._open_storage = open_storage

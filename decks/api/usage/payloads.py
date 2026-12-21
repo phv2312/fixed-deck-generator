@@ -2,6 +2,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from decks.limits import MAX_TOKEN_BUDGET
 from decks.models.usage import ProjectUsage
 
 
@@ -11,7 +12,9 @@ class BudgetUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     budget: int = Field(
-        gt=0, le=1_000_000_000, description="Tokens that the project may use, input plus output."
+        gt=0,
+        le=MAX_TOKEN_BUDGET.value,
+        description="Tokens that the project may use, input plus output.",
     )
 
 

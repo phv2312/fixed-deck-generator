@@ -2,6 +2,7 @@ from collections.abc import Mapping
 
 from agents import RunConfig
 
+from decks import limits
 from decks.agents.context import ProjectContext
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.images import SlideImages
@@ -22,8 +23,6 @@ from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import SlideHtml
 from decks.slides.pages import DeckPages
-
-TITLE_CHARS = 60  # longest plan title that an AI slide takes from its instruction
 
 
 class DeckService:
@@ -164,7 +163,7 @@ class DeckService:
             result = await ops.insert(
                 SlidePlaceholder.html(BLANK_TITLE),
                 after_id=after_id,
-                title=instruction[:TITLE_CHARS],
+                title=instruction[: limits.AI_SLIDE_TITLE_CHARS.value],
                 purpose=instruction,
             )
             # The writer must see the slide at its place, so move it before it draws.

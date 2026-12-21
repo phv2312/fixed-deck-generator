@@ -7,6 +7,7 @@ from functools import partial
 import structlog
 from openai import APIConnectionError, InternalServerError, RateLimitError
 
+from decks import limits
 from decks.agents.deck.models import MadeSlide, Report, SlideBrief, WrittenSlide
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
@@ -24,10 +25,6 @@ from decks.slides.models import SlideHtml
 
 logger = structlog.get_logger()
 
-MAX_STARTS = 3  # a slide that was writing when the process died is tried this many times
-MAX_REPEATS = 3  # the same errors this often: stop writing and ask the user
-FIRST_RETRY_SECONDS = 2.0
-MAX_RETRY_SECONDS = 60.0
 TRANSIENT_ERRORS = (APIConnectionError, InternalServerError, RateLimitError)
 
 BUDGET_QUESTION = "Slide {slide_id} đã hết ngân sách token. Bạn muốn làm gì?"
@@ -164,7 +161,7 @@ class RunWorker:
 
     async def _attempt(self, task: SlideTask, draft: PlannedSlide) -> None:
         task.reviewing = False  # left over when the process died during a review
-        if task.starts >= MAX_STARTS:
+        if task.starts >= limits.CRASH_STARTS.value:
             return await self._hold(task, draft, HoldCode.CRASHED, "the process stopped")
         task.starts += 1
         try:
@@ -251,7 +248,7 @@ class RunWorker:
         """Wait and try again while the model service fails, for at most ``retry_seconds``."""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._limits.retry_seconds
-        delay = FIRST_RETRY_SECONDS
+        delay = limits.FIRST_RETRY_SECONDS.value
         while True:
             try:
                 return await generator.write(
@@ -270,7 +267,7 @@ class RunWorker:
                 # Shielded: the meter is empty now, so a cancel must not stop the write.
                 await asyncio.shield(self._repos.usage.record(used))
             await asyncio.sleep(delay)
-            delay = min(delay * 2, MAX_RETRY_SECONDS)
+            delay = min(delay * 2, limits.MAX_RETRY_SECONDS.value)
 
     @asynccontextmanager
     async def _reviewing(self, task: SlideTask) -> AsyncGenerator[None]:
@@ -312,7 +309,7 @@ class RunWorker:
         task.repeats = task.repeats + 1 if errors == task.refusal else 1
         task.refusal = errors
         task.report = Report(status="needs_orchestrator", reason=f"errors remain: {errors}")
-        if task.repeats >= MAX_REPEATS:  # writing it again would give the same
+        if task.repeats >= limits.SAME_ERRORS.value:  # writing it again would give the same
             await self._ask(task, REPEATED_QUESTION.format(slide_id=slide.id, errors=errors))
             return
         await self._report(task)

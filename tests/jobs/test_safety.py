@@ -6,6 +6,7 @@ import httpx
 import pytest
 from openai import APIConnectionError
 
+from decks import limits
 from decks.agents.deck.models import SlideBrief, SpawnOrder, WrittenSlide
 from decks.agents.exceptions import RunCancelledError, UnaskedRedrawError
 from decks.jobs import worker as worker_module
@@ -226,7 +227,7 @@ async def test_waiting_to_try_again_is_not_silence(
         beat()  # type: ignore[operator]
         raise APIConnectionError(request=httpx.Request("POST", "http://x"))
 
-    monkeypatch.setattr(worker_module, "FIRST_RETRY_SECONDS", 30.0)
+    monkeypatch.setattr(limits, "FIRST_RETRY_SECONDS", limits.Cap(30.0, "test"))
     writer = fake_writer()
     writer.write.side_effect = down
     jobs = DeckJobs(

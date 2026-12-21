@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from decks.models.usage import DEFAULT_TOKEN_BUDGET
+from decks import limits
 
 
 class AzureOpenAISettings(BaseSettings):
@@ -31,16 +31,24 @@ class Settings(BaseSettings):
     )
 
     projects_root: Path = Path("projects")
-    max_turns: int = 20
-    history_limit: int = 20  # newest chat items that a turn loads from the session
-    token_budget: int = Field(default=DEFAULT_TOKEN_BUDGET, gt=0)  # tokens of a new project
-    upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
-    upload_max_count: int = Field(default=20, gt=0)  # pictures of one project
-    writer_max_attempts: int = Field(default=3, gt=0)  # tries of the writer for one slide
-    writer_concurrency: int = Field(default=4, gt=0)  # slides that the writer makes at once
-    run_token_budget: int = Field(default=512_000, gt=0)  # tokens of one run of the writers
-    task_token_budget: int = Field(default=150_000, gt=0)  # tokens of one slide in a run
-    provider_retry_seconds: float = Field(default=1800, ge=0)  # wait for a failing model service
+    max_turns: int = limits.TURN_MODEL_CALLS.value
+    # Newest chat items that a turn loads from the session.
+    history_limit: int = limits.HISTORY_ITEMS.value
+    # Tokens of a new project
+    token_budget: int = Field(default=limits.TOKEN_BUDGET.value, gt=0)
+    upload_max_bytes: int = Field(default=limits.UPLOAD_BYTES.value, gt=0)
+    # Pictures of one project
+    upload_max_count: int = Field(default=limits.UPLOAD_COUNT.value, gt=0)
+    # Tries of the writer for one slide
+    writer_max_attempts: int = Field(default=limits.WRITER_ATTEMPTS.value, gt=0)
+    # Slides that the writer makes at once
+    writer_concurrency: int = Field(default=limits.WRITER_CONCURRENCY.value, gt=0)
+    # Tokens of one run of the writers
+    run_token_budget: int = Field(default=limits.RUN_TOKENS.value, gt=0)
+    # Tokens of one slide in a run
+    task_token_budget: int = Field(default=limits.TASK_TOKENS.value, gt=0)
+    # Wait for a failing model service
+    provider_retry_seconds: float = Field(default=limits.PROVIDER_RETRY_SECONDS.value, ge=0)
     # A model looks at each slide that is written. `DECKS_CRITIC_ENABLED` is the old name.
     reviewer_enabled: bool = Field(
         default=True,

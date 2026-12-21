@@ -1,8 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+from decks import limits
 from decks.agents.models import Question
-
-MAX_PAGE_SIZE = 100
 
 
 class PageQuery(BaseModel):
@@ -11,7 +10,7 @@ class PageQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     limit: int = Field(
-        default=50, ge=1, le=MAX_PAGE_SIZE, description="How many items to return at most."
+        default=50, ge=1, le=limits.PAGE_SIZE.value, description="How many items to return at most."
     )
     offset: int = Field(default=0, ge=0, description="How many items to skip.")
 

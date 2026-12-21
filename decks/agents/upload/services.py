@@ -5,10 +5,9 @@ import structlog
 from agents import Agent, RunConfig, Runner
 from agents.items import TResponseInputItem
 
+from decks import limits
 from decks.agents.usage import UsageMeter
 
-DESCRIBE_MAX_TURNS = 1  # the answer is one text reply
-DESCRIBE_TIMEOUT_SECONDS = 20.0
 logger = structlog.get_logger()
 
 
@@ -18,7 +17,7 @@ class ImageDescriber:
         agent: Agent[None],
         run_config: RunConfig,
         *,
-        timeout: float = DESCRIBE_TIMEOUT_SECONDS,
+        timeout: float = limits.DESCRIBE_SECONDS.value,
     ) -> None:
         self._agent = agent
         self._run_config = run_config
@@ -39,7 +38,7 @@ class ImageDescriber:
                     self._agent,
                     message,
                     run_config=self._run_config,
-                    max_turns=DESCRIBE_MAX_TURNS,
+                    max_turns=limits.SINGLE_ANSWER_TURNS.value,
                 )
         except Exception as error:  # the upload must not fail because the model did
             meter.add_failed(error)

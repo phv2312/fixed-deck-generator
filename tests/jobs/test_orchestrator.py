@@ -7,11 +7,12 @@ from agents import RunConfig
 from agents.items import TResponseInputItem
 from agents.testing import ScriptedModel, assistant_message, function_call
 
+from decks import limits
 from decks.agents.deck.models import SlideBrief, WrittenSlide
 from decks.agents.deck.services.state import DeckState
 from decks.api.chat.models import ChatTranscript
 from decks.jobs.models import ORCHESTRATOR
-from decks.jobs.orchestrator import MAX_WAKES, Orchestrator
+from decks.jobs.orchestrator import Orchestrator
 from decks.jobs.repos import JobStores
 from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories, Repos
@@ -132,15 +133,15 @@ async def test_a_report_wakes_a_turn_without_a_user_message(
 async def test_the_orchestrator_stops_waking_on_its_own(
     stores: JobStores, repositories: ProjectRepositories, project: Repos
 ) -> None:
-    model = replies(MAX_WAKES + 1)
+    model = replies(limits.ORCHESTRATOR_WAKES.value + 1)
     orchestrator = make_orchestrator(model, stores, repositories, defaultdict(asyncio.Lock))
 
-    for number in range(MAX_WAKES + 1):
+    for number in range(limits.ORCHESTRATOR_WAKES.value + 1):
         await report(stores, str(number))
         orchestrator.schedule("demo")
         await until(lambda: not orchestrator.busy("demo"))
 
-    assert len(model.calls) == MAX_WAKES
+    assert len(model.calls) == limits.ORCHESTRATOR_WAKES.value
     assert len(await stores.inbox.pending("demo", ORCHESTRATOR)) == 1  # for the next user turn
 
     await stores.inbox.set_wakes("demo", 0)  # the user said something

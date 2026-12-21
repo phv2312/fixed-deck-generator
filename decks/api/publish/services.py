@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import replace
 
+from decks import limits
 from decks.agents.deck.models import SlideBrief
 from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.images import SlideImages
@@ -24,8 +25,6 @@ from decks.repos import ProjectRepositories, Repos
 from decks.slides.exceptions import ChromeFailedError, ChromeNotFoundError
 from decks.slides.models import Issue, SlideHtml
 from decks.slides.pages import DeckPages
-
-REVIEWS_AT_ONCE = 4
 
 
 class PublishService:
@@ -80,7 +79,7 @@ class PublishService:
             if Verdict.hash_of(s.html, deck.theme) not in verdicts
             and not self._is_stand_in(plan, s)
         ]
-        meter, gate = UsageMeter(), asyncio.Semaphore(REVIEWS_AT_ONCE)
+        meter, gate = UsageMeter(), asyncio.Semaphore(limits.REVIEWS_AT_ONCE.value)
 
         async def review_one(slide: Slide) -> None:
             async with gate:

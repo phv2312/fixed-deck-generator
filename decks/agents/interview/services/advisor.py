@@ -1,9 +1,8 @@
+from decks import limits
 from decks.agents.exceptions import NoSlidesError
 from decks.agents.interview.models import CheckIssue, PlanCheck, PlanView
 from decks.models.build import Phase
 from decks.models.plan import Plan
-
-MAX_CHECKS = 3  # the first final_check and two revisions
 
 
 class PlanAdvisor:
@@ -55,7 +54,7 @@ class PlanAdvisor:
         if not plan.slides:
             raise NoSlidesError
         issues = self.issues(plan)
-        remaining = max(MAX_CHECKS - attempt, 0)
+        remaining = max(limits.PLAN_CHECKS.value - attempt, 0)
         return PlanCheck(
             revision=plan.revision,
             ok=not issues,

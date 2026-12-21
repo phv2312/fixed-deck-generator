@@ -4,12 +4,13 @@ from unittest.mock import create_autospec
 import pytest
 from agents import Model, RunConfig
 
+from decks import limits
 from decks.agents.context import DeckRuns, ProjectContext
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.models import StreamEvent
-from decks.agents.runner import DEFAULT_MAX_TURNS, ProjectRunner
+from decks.agents.runner import ProjectRunner
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
 from decks.repos import Repos
 
@@ -55,7 +56,7 @@ def make_runner(
     run_config: RunConfig,
     *,
     runner_class: type[ProjectRunner] = ProjectRunner,
-    max_turns: int = DEFAULT_MAX_TURNS,
+    max_turns: int = limits.TURN_MODEL_CALLS.value,
 ) -> ProjectRunner:
     return runner_class(
         build_interview_agent(),

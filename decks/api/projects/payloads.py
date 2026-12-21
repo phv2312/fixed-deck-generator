@@ -5,6 +5,7 @@ from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from decks.api.projects.models import ProjectSummary
+from decks.limits import PROJECT_NAME_CHARS
 from decks.models.build import Phase
 
 SLIDE_HTML_URL = "/api/v1/projects/{project_id}/deck/slides/{index}/html"
@@ -24,7 +25,9 @@ class ProjectCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = Field(
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=PROJECT_NAME_CHARS.value)
+    ] = Field(
         default="",
         description=(
             "Name of the project, shown in the project list. "

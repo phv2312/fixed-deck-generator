@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from decks.agents.models import StreamEvent
 from decks.api.chat.models import ChatMessage, ChatTranscript, Role, ToolCall, ToolStatus
 from decks.api.payloads import QuestionResponse
+from decks.limits import MESSAGE_CHARS
 
 
 class ChatMessageCreate(BaseModel):
@@ -14,7 +15,8 @@ class ChatMessageCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=MESSAGE_CHARS.value),
     ] = Field(
         description="The text of the user message.", examples=["Make a deck for the sales team."]
     )

@@ -3,7 +3,8 @@ from typing import Any, cast
 from agents.items import TResponseInputItem
 from agents.run_config import CallModelData, ModelInputData
 
-MAX_OUTPUT_CHARS = 1_000  # a tool output in an earlier turn keeps this many characters
+from decks import limits
+
 ELIDED_NOTE = "\n...[output shortened to save context]"
 
 
@@ -18,7 +19,7 @@ class HistoryTrimmer:
     An instance is a ``RunConfig.call_model_input_filter``.
     """
 
-    def __init__(self, *, max_output_chars: int = MAX_OUTPUT_CHARS) -> None:
+    def __init__(self, *, max_output_chars: int = limits.OLD_TOOL_OUTPUT_CHARS.value) -> None:
         self._max_output_chars = max_output_chars
 
     def __call__(self, data: CallModelData[Any]) -> ModelInputData:

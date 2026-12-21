@@ -3,6 +3,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from decks.jobs.models import HoldCode, Question, Run, RunStatus, SlideTask, TaskStatus
+from decks.limits import MESSAGE_CHARS
 
 
 class SlideTaskResponse(BaseModel):
@@ -85,5 +86,6 @@ class AnswerCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     answer: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=MESSAGE_CHARS.value),
     ] = Field(description="The answer of the user.", examples=["Use the figures of 2025."])

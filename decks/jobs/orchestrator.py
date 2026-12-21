@@ -4,6 +4,7 @@ from collections.abc import Mapping
 import structlog
 from agents import RunConfig
 
+from decks import limits
 from decks.agents.context import ProjectContext
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.runner import ProjectRunner
@@ -14,8 +15,6 @@ from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories
 
 logger = structlog.get_logger()
-
-MAX_WAKES = 3  # turns that the deck agent takes on its own after the user last said something
 
 
 class Orchestrator:
@@ -77,7 +76,9 @@ class Orchestrator:
             if not await self._inbox.pending(project_id, ORCHESTRATOR):
                 return
             wakes = await self._inbox.wakes(project_id)
-            if wakes >= MAX_WAKES:  # the reports wait for the next message of the user
+            if (
+                wakes >= limits.ORCHESTRATOR_WAKES.value
+            ):  # the reports wait for the next message of the user
                 return
             await repos.usage.ensure_available()
             await self._inbox.set_wakes(project_id, wakes + 1)

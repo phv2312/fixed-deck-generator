@@ -10,6 +10,7 @@ from agents.exceptions import AgentsException
 from agents.items import TResponseInputItem
 from openai import APIError
 
+from decks import limits
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.usage import BudgetCheck, UsageMeter
 from decks.models.review import Finding, Review, Verdict
@@ -19,7 +20,6 @@ from decks.slides.render import SlideRenderer
 
 logger = structlog.get_logger()
 
-REVIEWER_MAX_TURNS = 1  # the review is one answer
 IMAGE_URL_PREFIX = "data:image/png;base64,"
 
 
@@ -89,7 +89,7 @@ class SlideReviewer:
                 self._agent,
                 [*session.items, message],
                 run_config=self._run_config,
-                max_turns=REVIEWER_MAX_TURNS,
+                max_turns=limits.SINGLE_ANSWER_TURNS.value,
             )
         except (AgentsException, APIError) as error:
             meter.add_failed(error)

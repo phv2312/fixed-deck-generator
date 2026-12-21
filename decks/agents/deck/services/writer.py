@@ -7,6 +7,7 @@ from agents.exceptions import AgentsException
 from agents.items import TResponseInputItem
 from pydantic import ValidationError
 
+from decks import limits
 from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
@@ -17,9 +18,6 @@ from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
 from decks.models.review import Verdict
 from decks.slides.exceptions import ChromeFailedError, SlideParseError
 from decks.slides.models import Issue, SlideHtml
-
-WRITER_MAX_TURNS = 1  # one answer for each try
-ERROR_DETAIL_CHARS = 120  # longest error text kept in a failure reason
 
 # Entered while the reviewer looks at a try.
 type ReviewStage = Callable[[], AbstractAsyncContextManager[None]]
@@ -96,11 +94,15 @@ class SlideWriter:
             beat()
             try:
                 result = await Runner.run(
-                    self._agent, messages, run_config=self._run_config, max_turns=WRITER_MAX_TURNS
+                    self._agent,
+                    messages,
+                    run_config=self._run_config,
+                    max_turns=limits.SINGLE_ANSWER_TURNS.value,
                 )
             except AgentsException as error:
                 meter.add_failed(error)
-                cause = f"{type(error).__name__}: {str(error).splitlines()[0][:ERROR_DETAIL_CHARS]}"
+                detail = str(error).splitlines()[0][: limits.ERROR_DETAIL_CHARS.value]
+                cause = f"{type(error).__name__}: {detail}"
                 continue
             meter.add(result.context_wrapper.usage)
             beat()

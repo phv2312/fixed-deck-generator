@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from decks import limits
 from decks.slides.canvas import CANVAS_H, CANVAS_W
 from decks.slides.exceptions import ChromeFailedError, ChromeNotFoundError
 
@@ -32,7 +33,11 @@ class Chrome:
     )
 
     def __init__(
-        self, *, executable: str | None = None, timeout: float = 40.0, concurrency: int = 2
+        self,
+        *,
+        executable: str | None = None,
+        timeout: float = limits.CHROME_SECONDS.value,
+        concurrency: int = limits.CHROME_PROCESSES.value,
     ) -> None:
         self._executable = executable  # looked up at the first run, so a missing Chrome fails there
         self._timeout = timeout

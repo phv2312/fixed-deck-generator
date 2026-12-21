@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import structlog
 
+from decks import limits
 from decks.agents.deck.models import SpawnOrder
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
@@ -28,9 +29,6 @@ from decks.repos import ProjectRepositories, Repos
 from decks.repos.exceptions import DeckMissingError, SlideNotFoundError
 
 logger = structlog.get_logger()
-
-SILENCE_SECONDS = 120.0  # a writer without a heartbeat for this long is stalled
-TICK_SECONDS = 10.0
 
 
 class DeckJobs:
@@ -237,7 +235,7 @@ class DeckJobs:
         for project_id, (worker, _) in list(self._workers.items()):
             async with self._commands[project_id]:
                 for slide_id, beat in list(worker.beats.items()):
-                    if self._clock() - beat > SILENCE_SECONDS:
+                    if self._clock() - beat > limits.SILENCE_SECONDS.value:
                         await worker.stall(slide_id)
 
     async def resume(self) -> None:
@@ -264,7 +262,7 @@ class DeckJobs:
 
     async def _tick_forever(self) -> None:
         while True:
-            await asyncio.sleep(TICK_SECONDS)
+            await asyncio.sleep(limits.TICK_SECONDS.value)
             try:
                 await self.tick()
             except Exception:
