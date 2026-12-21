@@ -5,7 +5,14 @@ from dataclasses import replace
 from functools import cached_property
 from typing import Self
 
-from agents import Agent, ModelSettings, OpenAIChatCompletionsModel, OpenAIResponsesModel, RunConfig
+from agents import (
+    Agent,
+    Model,
+    ModelSettings,
+    OpenAIChatCompletionsModel,
+    OpenAIResponsesModel,
+    RunConfig,
+)
 from agents.memory import SessionSettings
 from openai import AsyncAzureOpenAI
 from openai.types.shared import Reasoning
@@ -20,6 +27,7 @@ from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
+from decks.agents.tape import RecordingModel, Role
 from decks.agents.upload.services import ImageDescriber
 from decks.jobs.orchestrator import Orchestrator
 from decks.jobs.repos import JobStores
@@ -84,6 +92,18 @@ class Container:
             call_model_input_filter=HistoryTrimmer(),
         )
 
+    def _taped(self, run_config: RunConfig, role: Role) -> RunConfig:
+        """``run_config`` that records its answers, when a tape is asked for."""
+        path = self._settings.tape_file
+        if path is None:
+            return run_config
+        assert isinstance(run_config.model, Model)  # made by _model
+        return replace(run_config, model=RecordingModel(run_config.model, role, path))
+
+    @cached_property
+    def deck_run_config(self) -> RunConfig:
+        return self._taped(self.run_config, "deck")
+
     @cached_property
     def prompts(self) -> DeckPrompts:
         return DeckPrompts()
@@ -137,13 +157,16 @@ class Container:
             self.prompts,
             self.checker,
             self.reviewer if settings.reviewer_enabled else None,
-            self.run_config,
+            self._taped(self.run_config, "writer"),
             max_attempts=settings.writer_max_attempts,
             concurrency=settings.writer_concurrency,
             deployments=Deployments(
                 normal=azure.deployment, easy=azure.easy_deployment, hard=azure.hard_deployment
             ),
-            run_configs={d: replace(self.run_config, model=self._model(d)) for d in others},
+            run_configs={
+                d: self._taped(replace(self.run_config, model=self._model(d)), "writer")
+                for d in others
+            },
             decisions=self.decisions,
         )
 
@@ -219,7 +242,7 @@ class Container:
             self.job_stores.inbox,
             self.repositories,
             writer=self.slide_writer,
-            run_config=self.run_config,
+            run_config=self.deck_run_config,
             locks=self.project_locks,
         )
         self._stack.push_async_callback(orchestrator.shutdown)
@@ -230,6 +253,6 @@ class Container:
         return ProjectRunner(
             self.interview_agent,
             self.deck_agent,
-            run_config=self.run_config,
+            run_config=self.deck_run_config,
             max_turns=self._settings.max_turns,
         )

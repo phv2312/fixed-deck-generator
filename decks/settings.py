@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     )
 
     projects_root: Path = Path("projects")
+    # Write each answer of the deck agent and of the writers to this file, for a replay eval.
+    # The file holds the messages of the user and the slides.
+    tape_file: Path | None = None
     max_turns: int = limits.TURN_MODEL_CALLS.value
     # Newest chat items that a turn loads from the session.
     history_limit: int = limits.HISTORY_ITEMS.value

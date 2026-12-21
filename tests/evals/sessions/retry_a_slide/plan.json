@@ -1,0 +1,62 @@
+{
+  "revision": 0,
+  "approved": true,
+  "theme": "green",
+  "meta": {
+    "audience": "board",
+    "slide_count": "3"
+  },
+  "slides": [
+    {
+      "id": "p1",
+      "added": false,
+      "purpose": "explain",
+      "title": "Year in review",
+      "content": {
+        "summary": "",
+        "points": [],
+        "items": [],
+        "rows": [],
+        "categories": [],
+        "series": [],
+        "stages": [],
+        "image": null,
+        "source": null
+      }
+    },
+    {
+      "id": "p2",
+      "added": false,
+      "purpose": "explain",
+      "title": "Revenue",
+      "content": {
+        "summary": "Revenue grew.",
+        "points": [],
+        "items": [],
+        "rows": [],
+        "categories": [],
+        "series": [],
+        "stages": [],
+        "image": null,
+        "source": null
+      }
+    },
+    {
+      "id": "p3",
+      "added": false,
+      "purpose": "explain",
+      "title": "Next steps",
+      "content": {
+        "summary": "",
+        "points": [],
+        "items": [],
+        "rows": [],
+        "categories": [],
+        "series": [],
+        "stages": [],
+        "image": null,
+        "source": null
+      }
+    }
+  ]
+}
