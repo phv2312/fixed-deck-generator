@@ -87,7 +87,12 @@ class DeckJobs:
             run = await self._pool.current(project_id)
             if run is None or run.status != "running":
                 raise NoRunningWriterError
-            targets = slide_ids or [t.slide_id for t in run.slides if t.hold is None]
+            deck = await repos.deck.find()  # words that name no slide leave a hand edit
+            targets = slide_ids or [
+                t.slide_id
+                for t in run.slides
+                if t.hold is None and not run.edited(deck, t.slide_id)
+            ]
             for slide_id in targets:
                 if run.find(slide_id) is None:
                     raise SlideNotFoundError(slide_id)
@@ -190,11 +195,6 @@ class DeckJobs:
     async def reports(self, project_id: str) -> dict[int, str]:
         pending = await self._stores.inbox.pending(project_id, ORCHESTRATOR)
         return {m.id: m.body for m in pending}
-
-    async def answers(self, project_id: str) -> str:
-        """The answers of the user that the deck agent has not handled yet."""
-        pending = await self._stores.inbox.pending(project_id, ORCHESTRATOR)
-        return "\n".join(m.body for m in pending if m.key.startswith("answer:"))
 
     async def ack(self, ids: list[int]) -> None:
         await self._stores.inbox.ack(ids)

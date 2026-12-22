@@ -444,6 +444,7 @@ async def test_a_rebuild_forgets_the_hold_of_a_slide_that_the_user_fixed(
     [
         SpawnOrder(slide_ids=["p1", "p2", "p3"], request=REQUEST),  # no word on what to change
         SpawnOrder(slide_ids=["p2"], instruction="shorter"),  # a turn without the user
+        SpawnOrder(slide_ids=["p1", "p2", "p3"], instruction="rebuild", request=REQUEST),
     ],
 )
 async def test_naming_an_edited_slide_is_not_enough_to_write_over_it(
@@ -459,3 +460,26 @@ async def test_naming_an_edited_slide_is_not_enough_to_write_over_it(
 
     assert "p2" not in asked(writer)
     assert (await project.deck.get()).slide("p2") == mine
+
+
+async def test_a_steer_that_names_no_slide_leaves_a_slide_edited_during_the_run(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    await project.deck.save(deck_of("p1", "p2", "p3"))
+    gate = Gate()
+
+    async def wait_for_p2(brief: SlideBrief) -> WrittenSlide:
+        return await (gate.write(brief) if brief.slide_id == "p2" else written(brief))
+
+    writer = fake_writer(wait_for_p2)
+    jobs = make_jobs(stores, repositories, writer)
+    await spawn(jobs, SpawnOrder(slide_ids=["p1", "p2"]))
+    await until(lambda: len(asked(writer)) == 2)
+    await asyncio.sleep(0.05)  # p1 is written, not merged
+    await edit(project, "p1")
+
+    assert await jobs.steer("demo", "Shorter", [], restart=False, key="s") == ["p2"]
+    gate.opened.set()
+    await finished(jobs)
+
+    assert (await htmls(project))["p1"] == EDITED

@@ -79,7 +79,7 @@ class CommandRunner:
             run.added += [d.id for d in drafts]
         worker = self._pool.worker(repos.project_id)
         ids = [*order.slide_ids, *(d.id for d in command.drafts)]
-        kept = order.keeps(deck.edited_ids if deck else [])
+        kept = order.keeps(deck)
         queued = [i for i in ids or [s.id for s in plan.slides] if i not in kept]
         freed = [t.slide_id for t in run.held if order.is_full and t.slide_id in kept]
         run.slides = [t for t in run.slides if t.slide_id not in freed]

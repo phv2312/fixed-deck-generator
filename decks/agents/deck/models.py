@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide, PlannedSlideInput
 from decks.models.review import Verdict
+from decks.models.slides import Deck
 from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue, SlideHtml
@@ -74,14 +75,17 @@ class SpawnOrder(BaseModel):
     def is_full(self) -> bool:
         return not (self.slide_ids or self.new_slides)
 
-    def keeps(self, edited: list[str]) -> list[str]:
-        """Of the slides that the user edited by hand, those that this order must leave.
+    def keeps(self, deck: Deck | None) -> list[str]:
+        """The slides of ``deck`` that the user edited by hand and this order must leave.
 
-        One is written again only when the user asks, and the order names it and says what to
-        change: an agent can name every slide on its own.
+        One is written again only when the order has words of the user, says what to change and
+        names it. Naming every slide is a rebuild: an agent can do that on its own.
         """
-        asked = self.request and self.instruction
-        return [i for i in edited if not (asked and i in self.slide_ids)]
+        if deck is None:
+            return []
+        every = len(deck.slides) > 1 and {s.id for s in deck.slides} <= set(self.slide_ids)
+        asked = self.request and self.instruction and not every
+        return [i for i in deck.edited_ids if not (asked and i in self.slide_ids)]
 
 
 class SlideBrief(BaseModel):

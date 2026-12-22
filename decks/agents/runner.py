@@ -105,8 +105,6 @@ class ProjectRunner:
                 turn.append({"role": "developer", "content": note})
         if query is not None:
             turn.append({"role": "user", "content": query})
-        elif context.jobs is not None:  # an answer in the question panel is their word too
-            context.request = await context.jobs.answers(repos.project_id)
         result = Runner.run_streamed(
             agent,
             turn,
