@@ -12,6 +12,7 @@ from decks.repos import ProjectRepositories
 from decks.slides.models import SlideHtml
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
 from tests.jobs.conftest import finished, make_jobs, spawn
+from tests.polling import until
 
 
 @pytest.mark.usefixtures("project")
@@ -34,9 +35,11 @@ async def test_a_run_asks_the_user_what_the_reviewer_cannot_decide(  # FR-19, FR
     jobs = make_jobs(stores, repositories, make_writer(model, checker, reviewer))
 
     await spawn(jobs)
-    async with asyncio.timeout(5):
-        while "reviewing" not in (await _statuses(jobs)):
-            await asyncio.sleep(0.01)
+
+    async def reviewing() -> bool:
+        return "reviewing" in await _statuses(jobs)
+
+    await until(reviewing)
     release.set()
     run = await finished(jobs)
 

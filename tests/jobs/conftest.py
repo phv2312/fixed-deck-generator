@@ -20,6 +20,7 @@ from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import SlideHtml
 from tests.agents.deck.conftest import SECTION
 from tests.conftest import make_repositories
+from tests.polling import until
 
 NEW = SECTION.replace(">T<", ">new<")
 REQUEST = "Make the deck"
@@ -92,19 +93,25 @@ async def spawn(jobs: DeckJobs, order: SpawnOrder | None = None, *, key: str = "
 
 
 async def finished(jobs: DeckJobs, status: str = "done") -> Run:
-    async with asyncio.timeout(5):
-        while True:
-            run = await jobs.latest("demo")
-            assert run is not None
-            if run.status == status:
-                return run
-            await asyncio.sleep(0.01)
+    async def reached() -> bool:
+        run = await jobs.latest("demo")
+        assert run is not None
+        return run.status == status
+
+    await until(reached)
+    run = await jobs.latest("demo")
+    assert run is not None
+    return run
 
 
-async def until(done: Callable[[], bool]) -> None:
-    async with asyncio.timeout(5):
-        while not done():
-            await asyncio.sleep(0.01)
+async def written_in_run(stores: JobStores, slide_id: str) -> None:
+    """Wait until the running run holds the written slide ``slide_id``."""
+
+    async def made() -> bool:
+        run = (await stores.runs.running())[0]
+        return any(t.slide_id == slide_id and t.made is not None for t in run.slides)
+
+    await until(made)
 
 
 def asked(writer: SlideWriter) -> list[str]:

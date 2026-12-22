@@ -118,7 +118,8 @@ async def test_a_report_wakes_a_turn_without_a_user_message(
 
     async with locks["demo"]:  # a chat turn runs
         orchestrator.schedule("demo")
-        await asyncio.sleep(0.05)
+        for _ in range(100):  # let the turn reach the lock
+            await asyncio.sleep(0)
         assert model.calls == ()
         assert orchestrator.busy("demo")
     await until(lambda: not orchestrator.busy("demo"))

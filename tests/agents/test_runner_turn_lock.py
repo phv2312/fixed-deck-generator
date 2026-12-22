@@ -38,7 +38,7 @@ class SlowCleanupRunner(ProjectRunner):
         try:
             await asyncio.Event().wait()
         finally:
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0)  # a cleanup that needs the loop again
             self.cleaned = True
 
 

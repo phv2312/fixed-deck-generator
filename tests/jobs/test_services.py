@@ -27,7 +27,9 @@ from tests.jobs.conftest import (
     make_jobs,
     spawn,
     written,
+    written_in_run,
 )
+from tests.polling import until
 
 EDITED = SECTION.replace(">T<", ">edited<")
 
@@ -58,9 +60,8 @@ async def test_a_restart_does_not_write_a_finished_slide_again(
 
     first = make_jobs(stores, repositories, fake_writer(stop_at_p3))
     await spawn(first)
-    async with asyncio.timeout(5):
-        while sum(t.made is not None for t in (await stores.runs.running())[0].slides) < 2:
-            await asyncio.sleep(0.01)
+    await written_in_run(stores, "p1")
+    await written_in_run(stores, "p2")
     await first.shutdown()
 
     writer = fake_writer()
@@ -230,12 +231,12 @@ async def test_a_cancel_does_not_lose_the_tokens(
     project: Repos,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    recording = asyncio.Event()
+    recording, release = asyncio.Event(), asyncio.Event()
     record = UsageRepository.record
 
     async def slow_record(self: UsageRepository, usage: TokenUsage) -> None:
         recording.set()
-        await asyncio.sleep(0.05)
+        await release.wait()
         await record(self, usage)
 
     async def use_tokens(brief: SlideBrief, *, meter: UsageMeter, **_: object) -> WrittenSlide:
@@ -249,9 +250,13 @@ async def test_a_cancel_does_not_lose_the_tokens(
     await spawn(jobs)
     await recording.wait()
 
-    await jobs.cancel("demo")
-    await asyncio.sleep(0.2)
+    await jobs.cancel("demo")  # while the tokens are being recorded
+    release.set()
 
+    async def recorded() -> bool:
+        return (await project.usage.get()).used.requests > 0
+
+    await until(recorded)
     assert (await project.usage.get()).used.requests == writer.write.call_count
 
 

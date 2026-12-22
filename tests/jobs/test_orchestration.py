@@ -37,6 +37,7 @@ from tests.jobs.conftest import (
     spawn,
     until,
     written,
+    written_in_run,
 )
 
 
@@ -148,7 +149,7 @@ async def test_a_steer_rewrites_a_slide_that_the_run_already_wrote(  # FR-17
     jobs = make_jobs(stores, repositories, writer)
     await spawn(jobs)
     await until(lambda: len(asked(writer)) == 2)
-    await asyncio.sleep(0.05)  # p1 is done
+    await written_in_run(stores, "p1")
 
     await jobs.steer("demo", "In English", ["p1"], restart=False, key="s")
     await until(lambda: asked(writer).count("p1") == 2)

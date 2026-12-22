@@ -31,6 +31,7 @@ from decks.repos import Repos
 from tests.agents.conftest import make_context, make_runner
 from tests.agents.deck.conftest import autospec_checker
 from tests.conftest import make_repositories
+from tests.polling import until
 
 
 class EvalMetrics(BaseModel):
@@ -151,12 +152,11 @@ class Replay:
 
     @staticmethod
     async def _settle(jobs: DeckJobs, orchestrator: Orchestrator) -> None:
-        async with asyncio.timeout(10):
-            while True:
-                run = await jobs.latest("demo")
-                if (run is None or run.status != "running") and not orchestrator.busy("demo"):
-                    return
-                await asyncio.sleep(0.01)
+        async def settled() -> bool:
+            run = await jobs.latest("demo")
+            return (run is None or run.status != "running") and not orchestrator.busy("demo")
+
+        await until(settled, timeout=10)
 
     @staticmethod
     def _metrics(jobs: CountingJobs, stores: JobStores, deck: ScriptedModel) -> EvalMetrics:

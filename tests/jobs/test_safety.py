@@ -30,6 +30,7 @@ from tests.jobs.conftest import (
     spawn,
     until,
     written,
+    written_in_run,
 )
 
 EDITED = SECTION.replace(">T<", ">mine<")
@@ -129,7 +130,7 @@ async def test_a_steer_after_a_hand_edit_changes_the_edited_slide(
     jobs = make_jobs(stores, repositories, writer)
     await spawn(jobs, SpawnOrder(slide_ids=["p1", "p2"]))
     await until(lambda: len(asked(writer)) == 2)
-    await asyncio.sleep(0.05)  # p1 is written, not merged
+    await written_in_run(stores, "p1")
     await edit(project, "p1")
 
     await jobs.steer("demo", "Shorter", ["p1"], restart=False, key="s")
@@ -239,8 +240,7 @@ async def test_waiting_to_try_again_is_not_silence(
     )
     await project.deck.save(deck_of("p1", "p2", "p3"))
     await spawn(jobs, SpawnOrder(slide_ids=["p1"]))
-    await until(lambda: writer.write.call_count == 1)
-    await asyncio.sleep(0.05)
+    await until(lambda: writer.write.call_count == 1)  # it failed before this returns
 
     now = 500.0
     await jobs.tick()
@@ -477,7 +477,7 @@ async def test_a_steer_for_all_slides_leaves_a_slide_edited_during_the_run(
     jobs = make_jobs(stores, repositories, writer)
     await spawn(jobs, SpawnOrder(slide_ids=["p1", "p2"]))
     await until(lambda: len(asked(writer)) == 2)
-    await asyncio.sleep(0.05)  # p1 is written, not merged
+    await written_in_run(stores, "p1")
     await edit(project, "p1")
 
     said = await jobs.steer("demo", "Shorter", named, restart=False, key="s")

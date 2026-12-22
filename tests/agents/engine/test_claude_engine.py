@@ -219,7 +219,7 @@ async def test_a_cancelled_turn_stops_and_keeps_its_count(
         yield started()
         yield stream({"type": "content_block_delta", "delta": {"type": "text_delta", "text": "A"}})
         try:
-            await asyncio.sleep(60)
+            await asyncio.Event().wait()  # until cancelled
         finally:
             stopped.set()
 

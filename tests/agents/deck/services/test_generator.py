@@ -97,7 +97,7 @@ async def test_the_gate_of_the_writer_limits_the_slides_made_at_once() -> None:
         nonlocal running, peak
         running += 1
         peak = max(peak, running)
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)  # the other writers get a turn
         running -= 1
         return []
 
