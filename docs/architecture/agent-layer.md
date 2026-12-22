@@ -141,6 +141,10 @@ The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` b
 
 A background run stores the tokens of each slide while a turn can run, so `UsageRepository` has its own lock for each project. A turn that used tokens sends a `usage` event before `done`.
 
+## Traces
+
+`TraceLog` takes the place of the trace exporter of the SDK. It writes one `agent_step` log line for each agent run, model call, tool call and handoff: the name, the time, the tokens and the error. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
+
 ## Uploaded pictures
 
 A user uploads a picture and mentions it in a message, for example `@u1`. The instructions of the interview agent and the deck agent list each upload: its id, path, size, and description. The agent cannot see the picture itself.

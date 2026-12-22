@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 from agents import OpenAIResponsesModel
 
+from decks.agents.trace_log import TraceLog
 from decks.container import Container
 from decks.settings import Settings
 from decks.slides.chrome import Chrome
@@ -112,3 +113,17 @@ async def test_a_recorded_session_is_written_as_the_replay_reads_it(  # FR-29
         writer = container.slide_writer
 
     assert (writer._reviewer is not None) is reviewed
+
+
+async def test_traces_are_logged_here_and_sent_nowhere(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    processors: list[object] = []
+    monkeypatch.setattr("decks.container.set_trace_processors", processors.extend)
+
+    async with Container(settings) as container:
+        run_config = container.run_config
+
+    assert [type(p) for p in processors] == [TraceLog]  # no exporter of the SDK is left
+    assert not run_config.tracing_disabled
+    assert not run_config.trace_include_sensitive_data

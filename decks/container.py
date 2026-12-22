@@ -12,6 +12,7 @@ from agents import (
     OpenAIChatCompletionsModel,
     OpenAIResponsesModel,
     RunConfig,
+    set_trace_processors,
 )
 from agents.memory import SessionSettings
 from openai import AsyncAzureOpenAI
@@ -30,6 +31,7 @@ from decks.agents.research.fetch import Fetcher
 from decks.agents.research.services import ResearchService
 from decks.agents.runner import ProjectRunner
 from decks.agents.tape import RecordingModel, Role
+from decks.agents.trace_log import TraceLog
 from decks.agents.upload.services import ImageDescriber
 from decks.jobs.attempt import RunLimits
 from decks.jobs.orchestrator import Orchestrator
@@ -88,10 +90,12 @@ class Container:
             if azure.reasoning_effort is not None
             else None
         )
+        # Before any run: it takes the place of the exporter of the SDK, which sends to OpenAI.
+        set_trace_processors([TraceLog()])
         return RunConfig(
             model=self.openai_model,
             model_settings=model_settings,
-            tracing_disabled=True,
+            trace_include_sensitive_data=False,
             session_settings=SessionSettings(limit=self._settings.history_limit),
             call_model_input_filter=HistoryTrimmer(),
         )
