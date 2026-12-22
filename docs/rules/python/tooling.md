@@ -43,7 +43,7 @@ asyncio_default_fixture_loop_scope = "function"
 
 ## Import-linter
 
-Enforce the layer direction of [modular-design.md](./modular-design.md). Write one contract for each rule.
+Enforce the layer direction and the cycle rule of [modular-design.md](./modular-design.md). Write one contract for each rule.
 
 ```ini
 [importlinter]
@@ -61,7 +61,16 @@ layers =
     (services)
     (repositories)
     (models)
+
+[importlinter:contract:no-cycles]
+name = No dependency cycles
+type = acyclic_siblings
+ancestors =
+    app
 ```
+
+- The `acyclic_siblings` contract finds cycles between the children of `app`, at each level below it. A layer contract checks only the modules that it lists.
+- Do not set `exclude_type_checking_imports`.
 
 - Put each layer in parentheses. A feature can then skip a layer.
 - Add each new feature to `containers`.

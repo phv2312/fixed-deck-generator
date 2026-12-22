@@ -12,16 +12,16 @@ The examples omit imports.
 - Create a new context for each run. Never share a context between runs. It can hold the state of one run, for example the event sink.
 - Create it in a `create` class method. The method collects the shared collaborators of the run. Follow the rule for default collaborators in [dependency-injection.md](../python/dependency-injection.md).
 - The context is a leaf of the layers. It imports repositories, models, and helpers only. It never imports a service, a tool, or a factory. An import-linter `forbidden` contract checks this.
+- When a service from the context needs an object that the context cannot import, type the field with a `Protocol`. See [dependency cycles](../python/modular-design.md#dependency-cycles).
 - Read a value of the stored state in a method, for example `status()`. Do not copy it into a field, because a tool can change the state during the run. Do not use a `@property`, because the read is I/O. See [oop.md](../python/oop.md).
 
 ```python
 @dataclass
 class TicketContext:
-    """Repositories, services, and the event sink of one ticket run."""
+    """Repositories and the event sink of one ticket run."""
 
     repos: TicketRepos
     sink: EventSink
-    replies: ReplyService
 
     def status(self) -> TicketStatus:
         """Return the current status of the ticket."""
@@ -29,9 +29,8 @@ class TicketContext:
 
     @classmethod
     def create(cls, repos: TicketRepos, *, sink: EventSink | None = None) -> Self:
-        """Connect the services of one run. Call it one time for each run."""
-        sink = sink or EventSink()
-        return cls(repos=repos, sink=sink, replies=ReplyService(repos, sink))
+        """Collect what one run shares. Call it one time for each run."""
+        return cls(repos=repos, sink=sink or EventSink())
 ```
 
 ## Services from the context
@@ -83,14 +82,16 @@ When a run must change one item only, put the id of the item in the context. Do 
 class ReplyContext:
     """One reply draft. Its tools act on ``ticket_id`` only."""
 
-    replies: ReplyService
+    repos: TicketRepos
+    sink: EventSink
     ticket_id: str
 
 
 @function_tool(failure_error_function=tool_error)
 def set_reply(ctx: RunContextWrapper[ReplyContext], text: str) -> str:
     """Replace the draft reply of the ticket."""
-    return ctx.context.replies.set_draft(ctx.context.ticket_id, text).model_dump_json()
+    replies = ReplyService(ctx.context.repos, ctx.context.sink)
+    return replies.set_draft(ctx.context.ticket_id, text).model_dump_json()
 ```
 
 ## Rules for tools

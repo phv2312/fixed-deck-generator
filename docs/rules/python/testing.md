@@ -64,6 +64,16 @@ def make_service(orders: OrderRepository, *, clock: Clock | None = None) -> Bill
     return BillingService(orders, clock=clock if clock is not None else FixedClock())
 ```
 
+## Time
+
+The result of a test never depends on how fast the machine is.
+
+- Do not sleep for a fixed time to wait for the code under test. Await its task, or wait on an `asyncio.Event` that a fake sets.
+- When the code gives no signal, use one shared helper that polls a condition inside `asyncio.timeout`.
+- A fake that must stay busy waits on an `asyncio.Event`, not for a duration.
+- When a result depends on the current time, give the code a fake clock. See [factory helpers](#factory-helpers).
+- `asyncio.sleep(0)` to let other tasks run is allowed.
+
 ## TYPE_CHECKING imports
 
 Import fixture types only for type checking, and only the ones that the file uses. Quote them in annotations. Import `MockType` normally, because the test uses it as a return type.

@@ -14,7 +14,7 @@ The examples omit imports.
 @function_tool(failure_error_function=tool_error)
 async def send_reply(ctx: RunContextWrapper[TicketContext], text: str) -> str:
     """Send the reply to the customer. It sends an email."""
-    reply = await ctx.context.replies.send(text)
+    reply = await ReplyService.from_context(ctx.context).send(text)
     return reply.model_dump_json()
 ```
 

@@ -24,6 +24,6 @@ This is the default stack of these rules: Python 3.12 or later, uv, ruff, ty, py
 uv run ruff check
 uv run ruff format --check
 uv run ty check
-uv run lint-imports   # needs import-linter. Required when the project has layer contracts.
+uv run lint-imports   # needs import-linter. Required when the project has import contracts.
 uv run pytest
 ```
