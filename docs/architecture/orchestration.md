@@ -109,7 +109,7 @@ Each turn of the deck agent starts with a developer message with the state of th
 
 ## Store
 
-`runs.db` in the projects folder holds the runs, the inbox, the questions and the wake count. This differs from two [backend rules](../rules/backend/README.md): the store uses `sqlite3` of the standard library, not SQLAlchemy and Alembic, and the jobs do not use Temporal. The app is one process.
+`runs.db` in the projects folder holds the runs, the inbox, the questions, the wake count and the [programs](programs.md). A cancel of a run keeps the questions of a program. This differs from two [backend rules](../rules/backend/README.md): the store uses `sqlite3` of the standard library, not SQLAlchemy and Alembic, and the jobs do not use Temporal. The app is one process.
 
 ## Loops
 
@@ -125,7 +125,7 @@ Each turn of the deck agent starts with a developer message with the state of th
 | FR-17: apply at the next try | The words apply at the next write of the slide, after the tries of this one. | One write is short, and the writer stays simple. |
 | Section 6: an event for each state change | A task keeps its rule, its reason and its route. There is no event table. | No reader needs one yet. |
 | FR-24: the reason is in the event | The reason is in the task (`route`), in `GET …/run` and in the log event `writer_routed`. | The same: no event table. |
-| FR-11: the six tools | The tools stay the six. `status` also searches the knowledge. | A new tool would break FR-11, and a search has the same reader as `status`. |
+| FR-11: the six tools | The tools stay the six. `status` also searches the knowledge. The user starts a [program](programs.md), not the deck agent. | A new tool would break FR-11, and a search has the same reader as `status`. |
 
 ## Settings
 

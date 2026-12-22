@@ -10,6 +10,7 @@ This folder shows how the system is built. Read it before you change more than o
 | [orchestration.md](orchestration.md) | How the deck agent directs the writers: inbox, runs, reports, questions. |
 | [review.md](review.md) | The reviewer, the verdicts, the holds and the publish. |
 | [routing.md](routing.md) | Which deployment writes a slide, the decision model, standing directives, knowledge, loops, the replay eval and the limits. |
+| [programs.md](programs.md) | Research programs: the script of an agent, the sandbox, the journal and `fetch`. |
 | [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose
@@ -54,6 +55,7 @@ flowchart LR
 | `decks/slides/` | The slide package: Chrome measure and render, page template, stylesheet. |
 | `decks/agents/` | The agent layer. |
 | `decks/repos/` | The project repositories. |
+| `decks/programs/` | The sandbox and the runs of research programs. |
 | `decks/jobs/` | The background run that generates a deck, and its SQLite store. |
 | `decks/prompting/` | The Jinja2 wrapper for prompts. |
 | `decks/settings.py` | Azure OpenAI, writer, reviewer and HTTP settings. |

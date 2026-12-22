@@ -43,6 +43,7 @@ Each feature is one folder in `decks/api/`.
 | `plan/` | Read and approve the plan. |
 | `deck/` | Read the deck and the page of a slide. Show a slide that is not saved. Save, add, delete and move slides. Edit an element with AI. |
 | `runs/` | Read, cancel and retry the background run of the writers. List and answer the questions for the user. |
+| `programs/` | Start, read and cancel a [research program](programs.md). Its question is in the list of `runs/`. |
 | `publish/` | List and override the holds, review the changed slides, publish and open the published deck. See [review and publish](review.md). |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
 | `usage/` | Read the token usage of a project, and change its budget. |
