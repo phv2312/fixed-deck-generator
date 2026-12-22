@@ -8,10 +8,10 @@ Goal: for the operator of the server. Find which steps ran, how long they took, 
 
 1. Look at the terminal of the API after a chat turn.
 
-2. Find the lines `agent_step`. Each line is one step of an agent, a model or a tool:
+2. Find the lines `agent_step`. Each line is one model call or one tool call:
 
    ```text
-   agent_step  kind=agent  name=slide-reviewer  ms=4563  input_tokens=None  output_tokens=None  error=None  trace_id=trace_17e4...
+   agent_step  kind=model  agent=slide-reviewer  name=slide-reviewer  ms=4563  input_tokens=5120  output_tokens=210  error=None  trace_id=17e4...
    ```
 
 3. Find the lines `writer_routed`. Each line says which model writes a slide, and why:
