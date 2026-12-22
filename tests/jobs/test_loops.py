@@ -1,14 +1,13 @@
 from uuid import uuid4
 
 import pytest
-from agents import RunConfig
-from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks import limits
 from decks.jobs.models import ORCHESTRATOR
 from decks.jobs.repos import JobStores
 from decks.repos import ProjectRepositories, Repos
 from tests.agents.conftest import make_context, make_runner
+from tests.agents.scripted import ScriptedModel, assistant_message, function_call
 from tests.jobs.conftest import fake_writer, make_jobs
 
 FAILS = ("close", {"slide_ids": ["p9"]})  # there is no run, and no slide p9
@@ -40,7 +39,7 @@ async def test_a_looping_agent_makes_exactly_one_report(  # FR-28
     woken: list[str] = []
     jobs = make_jobs(stores, repositories, fake_writer(), wake=woken.append)
     model = looping(*call, times)
-    runner = make_runner(RunConfig(model=model, tracing_disabled=True))
+    runner = make_runner(model)
     context = make_context(project, jobs=jobs)
 
     async for _ in await runner.start("go", context):

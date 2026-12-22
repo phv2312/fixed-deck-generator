@@ -51,10 +51,8 @@ async def test_chat_session(repos: Repos) -> None:
     await chat.add_items([{"role": "user", "content": "a"}, {"role": "user", "content": "b"}])
     assert len(await chat.get_items()) == 2
     assert await chat.get_items(limit=1) == [{"role": "user", "content": "b"}]
-    assert await chat.pop_item() == {"role": "user", "content": "b"}
     await chat.clear_session()
     assert await chat.get_items() == []
-    assert await chat.pop_item() is None
 
 
 async def test_ids_modified_at_and_delete(tmp_path: Path) -> None:

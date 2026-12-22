@@ -1,22 +1,10 @@
 import asyncio
 from collections import defaultdict
 from contextlib import AsyncExitStack
-from dataclasses import replace
 from functools import cached_property
 from typing import Self, assert_never
 
-from agents import (
-    Agent,
-    Model,
-    ModelSettings,
-    OpenAIChatCompletionsModel,
-    OpenAIResponsesModel,
-    RunConfig,
-    set_trace_processors,
-)
-from agents.memory import SessionSettings
 from openai import AsyncAzureOpenAI
-from openai.types.shared import Reasoning
 
 from decks.agents.context import ProjectContext
 from decks.agents.deck.prompts import DeckPrompts
@@ -26,14 +14,10 @@ from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.agents.deck.services.routing import Deployments
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
-from decks.agents.engine import AgentEngine, Engine
-from decks.agents.engine.claude_engine import ClaudeEngine, ClaudeModel
-from decks.agents.engine.openai_engine import OpenAIEngine
+from decks.agents.engine import AgentSpec, Engine
 from decks.agents.engine.pydantic_engine import PydanticEngine
-from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
-from decks.agents.tape import RecordingEngine, RecordingModel
-from decks.agents.trace_log import TraceLog
+from decks.agents.tape import RecordingEngine
 from decks.agents.upload.services import ImageDescriber
 from decks.jobs.attempt import RunLimits
 from decks.jobs.orchestrator import Orchestrator
@@ -79,60 +63,15 @@ class Container:
         return client
 
     @cached_property
-    def openai_model(self) -> OpenAIResponsesModel | OpenAIChatCompletionsModel:
-        return self._model(self.azure.deployment)
-
-    def _model(self, deployment: str) -> OpenAIResponsesModel | OpenAIChatCompletionsModel:
-        if self.azure.api == "responses":
-            return OpenAIResponsesModel(model=deployment, openai_client=self.azure_client)
-        return OpenAIChatCompletionsModel(model=deployment, openai_client=self.azure_client)
-
-    @cached_property
-    def run_config(self) -> RunConfig:
-        azure = self.azure
-        model_settings = (
-            ModelSettings(reasoning=Reasoning(effort=azure.reasoning_effort))
-            if azure.reasoning_effort is not None
-            else None
-        )
-        # Before any run: it takes the place of the exporter of the SDK, which sends to OpenAI.
-        set_trace_processors([TraceLog()])
-        return RunConfig(
-            model=self.openai_model,
-            model_settings=model_settings,
-            trace_include_sensitive_data=False,
-            session_settings=SessionSettings(limit=self._settings.history_limit),
-            call_model_input_filter=HistoryTrimmer(),
-        )
-
-    def _taped(self, run_config: RunConfig) -> RunConfig:
-        """``run_config`` that records the answers of the deck agent, when a tape is asked for."""
-        path = self._settings.tape_file
-        if path is None:
-            return run_config
-        assert isinstance(run_config.model, Model)  # made by openai_model
-        return replace(run_config, model=RecordingModel(run_config.model, "deck", path))
-
-    @cached_property
     def engine(self) -> Engine:
         """The engine of the normal model, for the agents that give one answer."""
         return self._engine()
 
     @cached_property
-    def deck_engine(self) -> AgentEngine:
-        """The engine of the chat turns."""
-        match self._settings.agent_backend:
-            case AgentBackend.OPENAI:
-                return OpenAIEngine(self._taped(self.run_config))
-            case AgentBackend.CLAUDE:
-                # Before any run: it takes the place of the exporter that sends to OpenAI.
-                set_trace_processors([TraceLog()])
-                return ClaudeEngine(
-                    ClaudeModel(self.models.normal, self._settings.claude),
-                    history_limit=self._settings.history_limit,
-                )
-            case _:
-                assert_never(self._settings.agent_backend)
+    def chat_engine(self) -> Engine:
+        """The engine of the chat turns, which records its answers when a tape is asked for."""
+        path = self._settings.tape_file
+        return self.engine if path is None else RecordingEngine(self.engine, "deck", path)
 
     @property
     def models(self) -> Deployments:
@@ -238,13 +177,13 @@ class Container:
         )
 
     @cached_property
-    def interview_agent(self) -> Agent[ProjectContext]:
+    def interview_agent(self) -> AgentSpec[ProjectContext]:
         from decks.agents.interview.factories import build_interview_agent
 
         return build_interview_agent()
 
     @cached_property
-    def deck_agent(self) -> Agent[ProjectContext]:
+    def deck_agent(self) -> AgentSpec[ProjectContext]:
         from decks.agents.deck.factories import build_deck_agent
 
         return build_deck_agent()
@@ -319,6 +258,6 @@ class Container:
         return ProjectRunner(
             self.interview_agent,
             self.deck_agent,
-            engine=self.deck_engine,
+            engine=self.chat_engine,
             max_turns=self._settings.max_turns,
         )

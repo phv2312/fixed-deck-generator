@@ -1,28 +1,27 @@
 import json
 
 import pytest
-from agents import Agent, FunctionTool, RunConfig, RunContextWrapper, Runner
-from agents.testing import ScriptedModel, assistant_message, function_call
+from openai.lib._pydantic import to_strict_json_schema
 
 from decks.agents.context import ProjectContext
 from decks.agents.deck.tools import DECK_TOOLS
+from decks.agents.engine import AgentSpec, Tool
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.interview.services.interview import InterviewService
 from decks.agents.interview.tools import INTERVIEW_TOOLS
-from decks.agents.tool_errors import tool_error
 from decks.repos import Repos
 from tests.agents.conftest import make_context
+from tests.agents.scripted import ScriptedModel, assistant_message, function_call, run_turn
 from tests.conftest import phase_of
 
 
 @pytest.mark.parametrize("tool", [*INTERVIEW_TOOLS, *DECK_TOOLS], ids=lambda t: t.name)
-def test_tool_schema_is_strict_and_dict_free(tool: FunctionTool) -> None:
-    assert tool.strict_json_schema
-    assert '"additionalProperties": true' not in json.dumps(tool.params_json_schema)
-    assert "context" not in tool.params_json_schema.get("properties", {})
+def test_tool_schema_is_strict_and_dict_free(tool: Tool[ProjectContext]) -> None:
+    schema = json.dumps(to_strict_json_schema(tool.args))
+    assert '"additionalProperties": true' not in schema
 
 
-def _interviewer() -> Agent[ProjectContext]:
+def _interviewer() -> AgentSpec[ProjectContext]:
     return build_interview_agent()
 
 
@@ -34,14 +33,8 @@ async def test_interviewer_records_a_fact_and_replies(repos: Repos) -> None:
             [assistant_message("Noted. How many slides?")],
         ]
     )
-    result = await Runner.run(
-        _interviewer(),
-        "make a deck",
-        context=ctx,
-        run_config=RunConfig(model=script, tracing_disabled=True),
-        session=repos.chat,
-    )
-    assert "How many slides?" in str(result.final_output)
+    await run_turn(script, _interviewer(), "make a deck", ctx)
+    assert script.remaining_steps == 0
     assert (await InterviewService.from_context(ctx).read()).meta == {"audience": "board"}
     assert await phase_of(ctx.repos) == "interviewing"
     assert len(await repos.chat.get_items()) > 0
@@ -66,21 +59,11 @@ async def test_question_ends_the_turn_and_emits_event(repos: Repos) -> None:
             ],
         ]
     )
-    result = await Runner.run(
-        _interviewer(),
-        "hi",
-        context=ctx,
-        run_config=RunConfig(model=script, tracing_disabled=True),
-    )
-    assert "Who is the audience?" in str(result.final_output)
+    outputs = await run_turn(script, _interviewer(), "hi", ctx)
+    assert "Who is the audience?" in outputs[0]
     await ctx.sink.close()
     types = [e.type async for e in ctx.sink.events()]
     assert types == ["question", "done"]
-
-
-@pytest.mark.parametrize("tool", [*INTERVIEW_TOOLS, *DECK_TOOLS], ids=lambda t: t.name)
-def test_every_tool_reports_concrete_errors(tool: FunctionTool) -> None:
-    assert tool._failure_error_function is tool_error
 
 
 async def test_tool_failure_names_the_cause(repos: Repos) -> None:
@@ -91,13 +74,7 @@ async def test_tool_failure_names_the_cause(repos: Repos) -> None:
             [assistant_message("done")],
         ]
     )
-    result = await Runner.run(
-        _interviewer(),
-        "remove it",
-        context=ctx,
-        run_config=RunConfig(model=script, tracing_disabled=True),
-    )
-    outputs = [i.output for i in result.new_items if i.type == "tool_call_output_item"]
+    outputs = await run_turn(script, _interviewer(), "remove it", ctx)
     assert outputs == ["slide p9 does not exist"]
 
 
@@ -106,7 +83,7 @@ async def test_interview_prompt_holds_the_current_plan(repos: Repos) -> None:
     await InterviewService.from_context(ctx).set_metas(["audience"], ["board"])
     agent = _interviewer()
     assert callable(agent.instructions)
-    text = await agent.get_system_prompt(RunContextWrapper(ctx))
+    text = await agent.instructions(ctx)
     assert "audience=board" in str(text)
     assert "Current plan:" in str(text)
 
@@ -119,11 +96,5 @@ async def test_tool_output_is_json(repos: Repos) -> None:
             [assistant_message("done")],
         ]
     )
-    result = await Runner.run(
-        _interviewer(),
-        "for the board",
-        context=ctx,
-        run_config=RunConfig(model=script, tracing_disabled=True),
-    )
-    outputs = [i.output for i in result.new_items if i.type == "tool_call_output_item"]
+    outputs = await run_turn(script, _interviewer(), "for the board", ctx)
     assert isinstance(json.loads(outputs[0]), dict)

@@ -4,8 +4,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import cast
 
-from agents import RunConfig
-from agents.testing import ScriptedModel
+from openai.types.responses import ResponseFunctionToolCall
 from pydantic import BaseModel
 
 from decks import limits
@@ -23,7 +22,7 @@ from decks.models.plan import Plan
 from decks.repos import Repos
 from tests.agents.conftest import make_context, make_runner
 from tests.agents.deck.conftest import autospec_checker
-from tests.agents.scripted import ScriptedEngine
+from tests.agents.scripted import FunctionCall, ScriptedEngine, ScriptedModel, function_call
 from tests.conftest import make_repositories
 from tests.polling import until
 
@@ -83,7 +82,6 @@ class Replay:
         stores = self._stores()
         writer = self._writer(writer_model)
         locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
-        run_config = RunConfig(model=deck_model, tracing_disabled=True)
         jobs = CountingJobs(
             stores,
             repositories,
@@ -93,7 +91,7 @@ class Replay:
             wake=lambda project_id: orchestrator.schedule(project_id),
         )
         jobs.calls = []
-        runner = make_runner(run_config)
+        runner = make_runner(deck_model)
         orchestrator = Orchestrator(
             runner,
             jobs,
@@ -115,7 +113,16 @@ class Replay:
         return self._metrics(jobs, stores, deck_model)
 
     def _model(self, role: Role) -> ScriptedModel:
-        return ScriptedModel([list(e.output) for e in self._tape if e.role == role])
+        return ScriptedModel([self._reply(e) for e in self._tape if e.role == role])
+
+    @staticmethod
+    def _reply(entry: TapeEntry) -> list[FunctionCall | str]:
+        calls = [
+            function_call(o.name, o.arguments, call_id=o.call_id)
+            for o in entry.output
+            if isinstance(o, ResponseFunctionToolCall)
+        ]
+        return [entry.text, *calls] if entry.text else [*calls]
 
     def _writer_engine(self) -> ScriptedEngine:
         return ScriptedEngine([e.text for e in self._tape if e.role == "writer"])
@@ -161,10 +168,7 @@ class Replay:
         failed = sum(failed for _, _, failed in jobs.calls)
         asked = Counter(cast(CountingQuestions, stores.questions).asked)
         # A turn without a message of the user opens with the state note of the deck.
-        wakes = sum(
-            cast(dict[str, object], call.input[-1]).get("role") == "developer"
-            for call in deck.calls
-        )
+        wakes = sum(call.input[-1].get("role") == "developer" for call in deck.calls)
         return EvalMetrics(
             wasted_actions=failed + sum(n - 1 for n in done.values()),
             repeated_questions=sum(n - 1 for n in asked.values()),

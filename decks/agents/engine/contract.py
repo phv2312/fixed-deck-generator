@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from inspect import getdoc
+from typing import Any, Self
 
 from pydantic import BaseModel
 
@@ -23,6 +24,16 @@ class Tool[ContextT]:
     args: type[BaseModel]
     # Gets an instance of ``args``. An error that it raises becomes the output of the call.
     run: Callable[[ToolInvocation[ContextT], Any], Awaitable[str]]
+
+    @classmethod
+    def of(
+        cls,
+        args: type[BaseModel],
+        run: Callable[[ToolInvocation[ContextT], Any], Awaitable[str]],
+    ) -> Self:
+        """The tool with the name and the docstring of ``run``."""
+        name = run.__name__  # ty: ignore[missing-attribute]  # a Callable declares no name
+        return cls(name, getdoc(run) or "", args, run)
 
 
 @dataclass(frozen=True)
@@ -52,11 +63,20 @@ class ToolCall:
 
 
 @dataclass(frozen=True)
+class ModelReply:
+    """One whole answer of the model in a turn, before its tools run."""
+
+    text: str
+    calls: tuple[ToolCall, ...] = ()
+
+
+@dataclass(frozen=True)
 class TurnStep:
-    """One thing that happened in a turn: an event for the client, a finished call, or both."""
+    """One thing that happened in a turn."""
 
     event: StreamEvent | None = None
     finished: ToolCall | None = None
+    reply: ModelReply | None = None
 
 
 class TurnStream(ABC):

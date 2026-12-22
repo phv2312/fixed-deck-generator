@@ -2,18 +2,17 @@ from collections.abc import AsyncIterator
 from unittest.mock import create_autospec
 
 import pytest
-from agents import RunConfig
 
 from decks import limits
 from decks.agents.context import DeckRuns, ProjectContext
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.deck.services.writer import SlideWriter
-from decks.agents.engine.openai_engine import OpenAIEngine
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.models import StreamEvent
 from decks.agents.runner import ProjectRunner
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
 from decks.repos import Repos
+from tests.agents.scripted import ScriptedModel, scripted_engine
 
 
 @pytest.fixture
@@ -52,7 +51,7 @@ def make_context(
 
 
 def make_runner(
-    run_config: RunConfig,
+    model: ScriptedModel,
     *,
     runner_class: type[ProjectRunner] = ProjectRunner,
     max_turns: int = limits.TURN_MODEL_CALLS.value,
@@ -60,7 +59,7 @@ def make_runner(
     return runner_class(
         build_interview_agent(),
         build_deck_agent(),
-        engine=OpenAIEngine(run_config),
+        engine=scripted_engine(model),
         max_turns=max_turns,
     )
 

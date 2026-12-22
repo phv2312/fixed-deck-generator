@@ -1,22 +1,19 @@
 import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
-from agents import AgentOutputSchemaBase, Handoff, Model, ModelSettings, ModelTracing, Tool
-from agents.items import ModelResponse, TResponseInputItem, TResponseStreamEvent
-from agents.retry import ModelRetryAdvice, ModelRetryAdviceRequest
 from openai.types.responses import (
-    ResponseCompletedEvent,
+    ResponseFunctionToolCall,
     ResponseOutputItem,
     ResponseOutputMessage,
     ResponseOutputText,
 )
-from openai.types.responses.response_prompt_param import ResponsePromptParam
 from pydantic import BaseModel
 
-from decks.agents.engine import AgentSpec, Engine, ModelAnswer, TurnStream
+from decks.agents.engine import AgentSpec, Engine, ModelAnswer, ModelReply, TurnStep, TurnStream
 from decks.models.chat import Item, Session
+from decks.models.usage import TokenUsage
 
 type Role = Literal["deck", "writer"]
 
@@ -30,9 +27,9 @@ class TapeEntry(BaseModel):
 
     @classmethod
     def of(
-        cls, role: Role, sent: str | list[TResponseInputItem], output: list[ResponseOutputItem]
+        cls, role: Role, sent: str | list[Item], output: list[ResponseOutputItem]
     ) -> "TapeEntry":
-        last: Any = None if isinstance(sent, str) else sent[-1]
+        last: Any = None if isinstance(sent, str) or not sent else sent[-1]
         said = last.get("content") if last and last.get("role") == "user" else None
         return cls(role=role, user=said if isinstance(said, str) else None, output=output)
 
@@ -58,88 +55,8 @@ class TapeEntry(BaseModel):
             tape.write(line + "\n")
 
 
-class RecordingModel(Model):
-    """Answer with ``model``, and write each answer to the tape at ``path``."""
-
-    def __init__(self, model: Model, role: Role, path: Path) -> None:
-        self._model = model
-        self._role = role
-        self._path = path
-
-    async def get_response(
-        self,
-        system_instructions: str | None,
-        input: str | list[TResponseInputItem],
-        model_settings: ModelSettings,
-        tools: list[Tool],
-        output_schema: AgentOutputSchemaBase | None,
-        handoffs: list[Handoff],
-        tracing: ModelTracing,
-        *,
-        previous_response_id: str | None,
-        conversation_id: str | None,
-        prompt: ResponsePromptParam | None,
-    ) -> ModelResponse:
-        response = await self._model.get_response(
-            system_instructions,
-            input,
-            model_settings,
-            tools,
-            output_schema,
-            handoffs,
-            tracing,
-            previous_response_id=previous_response_id,
-            conversation_id=conversation_id,
-            prompt=prompt,
-        )
-        await self._record(input, response.output)
-        return response
-
-    async def stream_response(
-        self,
-        system_instructions: str | None,
-        input: str | list[TResponseInputItem],
-        model_settings: ModelSettings,
-        tools: list[Tool],
-        output_schema: AgentOutputSchemaBase | None,
-        handoffs: list[Handoff],
-        tracing: ModelTracing,
-        *,
-        previous_response_id: str | None,
-        conversation_id: str | None,
-        prompt: ResponsePromptParam | None,
-    ) -> AsyncIterator[TResponseStreamEvent]:
-        stream = self._model.stream_response(
-            system_instructions,
-            input,
-            model_settings,
-            tools,
-            output_schema,
-            handoffs,
-            tracing,
-            previous_response_id=previous_response_id,
-            conversation_id=conversation_id,
-            prompt=prompt,
-        )
-        async for event in stream:
-            if isinstance(event, ResponseCompletedEvent):
-                await self._record(input, event.response.output)
-            yield event
-
-    def get_retry_advice(self, request: ModelRetryAdviceRequest) -> ModelRetryAdvice | None:
-        return self._model.get_retry_advice(request)
-
-    async def close(self) -> None:
-        await self._model.close()
-
-    async def _record(
-        self, sent: str | list[TResponseInputItem], output: list[ResponseOutputItem]
-    ) -> None:
-        await TapeEntry.of(self._role, sent, output).append_to(self._path)
-
-
 class RecordingEngine(Engine):
-    """``engine``, which writes each answer of ``ask`` to the tape at ``path``."""
+    """``engine``, which writes each answer of the model to the tape at ``path``."""
 
     def __init__(self, engine: Engine, role: Role, path: Path) -> None:
         self._engine = engine
@@ -156,9 +73,8 @@ class RecordingEngine(Engine):
 
     async def ask(self, agent: AgentSpec[None], items: str | list[Item]) -> ModelAnswer:
         answer = await self._engine.ask(agent, items)
-        sent = cast(str | list[TResponseInputItem], items)
-        reply = self._message(str(answer.history[-1]["content"]))
-        await TapeEntry.of(self._role, sent, [reply]).append_to(self._path)
+        reply = self.message(str(answer.history[-1]["content"]))
+        await TapeEntry.of(self._role, items, [reply]).append_to(self._path)
         return answer
 
     def stream[ContextT](
@@ -170,13 +86,55 @@ class RecordingEngine(Engine):
         session: Session,
         max_turns: int,
     ) -> TurnStream:
-        return self._engine.stream(
+        stream = self._engine.stream(
             agent, turn, context=context, session=session, max_turns=max_turns
         )
+        return RecordingStream(stream, turn, self._role, self._path)
 
     @staticmethod
-    def _message(text: str) -> ResponseOutputMessage:
+    def message(text: str) -> ResponseOutputMessage:
         content = ResponseOutputText(type="output_text", text=text, annotations=[])
         return ResponseOutputMessage(
             id="msg", type="message", role="assistant", status="completed", content=[content]
         )
+
+
+class RecordingStream(TurnStream):
+    """``stream``, which writes each answer of its turn to the tape at ``path``."""
+
+    def __init__(self, stream: TurnStream, turn: list[Item], role: Role, path: Path) -> None:
+        self._stream = stream
+        self._sent = turn  # what the first answer of the turn answers
+        self._role = role
+        self._path = path
+
+    async def steps(self) -> AsyncIterator[TurnStep]:
+        async for step in self._stream.steps():
+            if step.reply is not None:
+                await self._record(step.reply)
+            yield step
+
+    @property
+    def usage(self) -> TokenUsage:
+        return self._stream.usage
+
+    @property
+    def reply(self) -> str:
+        return self._stream.reply
+
+    async def cancel(self) -> None:
+        await self._stream.cancel()
+
+    async def _record(self, reply: ModelReply) -> None:
+        output: list[ResponseOutputItem] = []
+        if reply.text:
+            output.append(RecordingEngine.message(reply.text))
+        output += [
+            ResponseFunctionToolCall(
+                type="function_call", call_id=c.call_id, name=c.name, arguments=c.arguments
+            )
+            for c in reply.calls
+        ]
+        # A later answer of the turn answers its tools, not a message.
+        sent, self._sent = self._sent, []
+        await TapeEntry.of(self._role, sent, output).append_to(self._path)

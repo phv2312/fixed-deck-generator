@@ -3,11 +3,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from decks.agents.engine.claude_engine import ClaudeEngine
 from decks.agents.engine.pydantic_engine import PydanticEngine
-from decks.agents.trace_log import TraceLog
 from decks.container import Container
-from decks.settings import AgentBackend, Settings
+from decks.settings import Settings
 from decks.slides.chrome import Chrome
 
 
@@ -23,20 +21,16 @@ def settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Settings:
     return Settings()
 
 
-async def test_reasoning_effort_default_is_unset(settings: Settings) -> None:
-    async with Container(settings) as container:
-        assert container.run_config.model_settings is None
-
-
-async def test_reasoning_effort_reaches_run_config(
+async def test_reasoning_effort_reaches_the_engine_only_when_set(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    async with Container(settings) as container:
+        assert isinstance(container.engine, PydanticEngine)
+        assert "openai_reasoning_effort" not in container.engine._settings
     monkeypatch.setenv("AZURE_OPENAI_REASONING_EFFORT", "none")
     async with Container(Settings()) as container:
-        model_settings = container.run_config.model_settings
-    assert model_settings is not None
-    assert model_settings.reasoning is not None
-    assert model_settings.reasoning.effort == "none"
+        assert isinstance(container.engine, PydanticEngine)
+        assert container.engine._settings == {"openai_reasoning_effort": "none"}
 
 
 async def test_close_closes_the_azure_client(settings: Settings) -> None:
@@ -111,17 +105,9 @@ async def test_claude_is_the_default_and_needs_no_azure(claude: pytest.MonkeyPat
     async with Container(Settings()) as container:
         engines = [container.engine, container.reviewer._engine]
         assert all(isinstance(e, PydanticEngine) for e in engines)
-        assert isinstance(container.deck_engine, ClaudeEngine)
         assert (container.models.normal, container.models.hard) == ("sonnet", "opus")
         assert container.slide_writer is not None and container.runner is not None
     assert "azure_client" not in vars(container)
-
-
-@pytest.mark.parametrize("backend", list(AgentBackend))
-async def test_each_backend_has_an_engine(settings: Settings, backend: AgentBackend) -> None:
-    chosen = settings.model_copy(update={"agent_backend": backend})
-    async with Container(chosen) as container:
-        assert container.deck_engine.KEY is backend
 
 
 def test_a_tape_needs_the_openai_backend(claude: pytest.MonkeyPatch) -> None:
@@ -151,17 +137,3 @@ async def test_a_recorded_session_is_written_as_the_replay_reads_it(  # FR-29
         writer = container.slide_writer
 
     assert (writer._reviewer is not None) is reviewed
-
-
-async def test_traces_are_logged_here_and_sent_nowhere(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    processors: list[object] = []
-    monkeypatch.setattr("decks.container.set_trace_processors", processors.extend)
-
-    async with Container(settings) as container:
-        run_config = container.run_config
-
-    assert [type(p) for p in processors] == [TraceLog]  # no exporter of the SDK is left
-    assert not run_config.tracing_disabled
-    assert not run_config.trace_include_sensitive_data

@@ -1,9 +1,6 @@
 from collections.abc import Iterable, Mapping, Sequence
-from typing import cast
 
-from agents.items import TResponseInputItem
-
-from decks.agents.history import HistoryTrimmer
+from decks.models.chat import ChatHistory, Item
 
 FULL_HEADER = "[deck state]"
 CHANGES_HEADER = "[deck state changes]"
@@ -18,13 +15,12 @@ class DeckState:
     that history (a new or a cut session), it is sent again.
     """
 
-    def __init__(self, history: Sequence[TResponseInputItem]) -> None:
+    def __init__(self, history: Sequence[Item]) -> None:
         self._full = False
         self._seen: dict[str, str] = {}
-        for item in HistoryTrimmer().trim(list(history)):
-            raw = cast(dict[str, object], item)
-            content = raw.get("content")
-            if raw.get("role") != "developer" or not isinstance(content, str):
+        for item in ChatHistory(history).trimmed():
+            content = item.get("content")
+            if item.get("role") != "developer" or not isinstance(content, str):
                 continue
             header, *lines = content.split(f"\n{REPORTS_HEADER}", 1)[0].splitlines()
             if header not in (FULL_HEADER, CHANGES_HEADER):  # reports only: it holds no state

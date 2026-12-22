@@ -1,9 +1,6 @@
 import json
 from unittest.mock import AsyncMock, create_autospec
 
-from agents import RunConfig, Runner
-from agents.testing import ScriptedModel, assistant_message, function_call
-
 from decks.agents.context import DeckRuns, ProjectContext
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.exceptions import PlanNotApprovedError
@@ -14,19 +11,14 @@ from decks.repos import Repos
 from decks.slides.models import Issue
 from tests.agents.conftest import make_context, make_writer
 from tests.agents.deck.conftest import SECTION
+from tests.agents.scripted import ScriptedModel, assistant_message, function_call, run_turn
 
 
 async def run_tool(ctx: ProjectContext, name: str, arguments: dict[str, object]) -> list[object]:
     script = ScriptedModel(
         [[function_call(name, arguments, call_id="c1")], [assistant_message("done")]]
     )
-    result = await Runner.run(
-        build_deck_agent(),
-        "go",
-        context=ctx,
-        run_config=RunConfig(model=script, tracing_disabled=True),
-    )
-    return [i.output for i in result.new_items if i.type == "tool_call_output_item"]
+    return list(await run_turn(script, build_deck_agent(), "go", ctx))
 
 
 def fake_runs() -> DeckRuns:

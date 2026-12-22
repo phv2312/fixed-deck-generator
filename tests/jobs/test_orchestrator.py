@@ -1,11 +1,6 @@
 import asyncio
 from collections import defaultdict
-from typing import cast
 from uuid import uuid4
-
-from agents import RunConfig
-from agents.items import TResponseInputItem
-from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks import limits
 from decks.agents.deck.models import SlideBrief, WrittenSlide
@@ -15,15 +10,17 @@ from decks.jobs.models import ORCHESTRATOR
 from decks.jobs.orchestrator import Orchestrator
 from decks.jobs.repos import JobStores
 from decks.jobs.services import DeckJobs
+from decks.models.chat import Item
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import Issue, SlideHtml
 from tests.agents.conftest import make_context, make_runner
+from tests.agents.scripted import ScriptedModel, assistant_message, function_call
 from tests.jobs.conftest import NEW, briefs, fake_writer, finished, make_jobs, until
 
 
 def developer_notes(model: ScriptedModel) -> list[str]:
     """The deck state messages that the last model call got, oldest first."""
-    items = cast(list[dict[str, str]], model.calls[-1].input)
+    items = model.calls[-1].input
     return [i["content"] for i in items if i.get("role") == "developer"]
 
 
@@ -32,7 +29,7 @@ def replies(count: int) -> ScriptedModel:
 
 
 async def chat(model: ScriptedModel, repos: Repos, jobs: DeckJobs, query: str) -> None:
-    runner = make_runner(RunConfig(model=model, tracing_disabled=True))
+    runner = make_runner(model)
     async for _ in await runner.start(query, make_context(repos, jobs=jobs)):
         pass
 
@@ -43,10 +40,9 @@ def make_orchestrator(
     repositories: ProjectRepositories,
     locks: defaultdict[str, asyncio.Lock],
 ) -> Orchestrator:
-    run_config = RunConfig(model=model, tracing_disabled=True)
     writer = fake_writer()
     return Orchestrator(
-        make_runner(run_config),
+        make_runner(model),
         make_jobs(stores, repositories, writer),
         stores.inbox,
         repositories,
@@ -82,7 +78,7 @@ async def test_the_next_turn_gets_only_what_changed_and_a_new_session_all(  # FR
 
 
 def test_a_reports_only_note_holds_no_state_and_removed_is_said_once() -> None:
-    history: list[TResponseInputItem] = []
+    history: list[Item] = []
 
     def send(state: dict[str, str], reports: list[str]) -> str | None:
         note = DeckState(history).note(state, reports)
@@ -120,7 +116,7 @@ async def test_a_report_wakes_a_turn_without_a_user_message(
         orchestrator.schedule("demo")
         for _ in range(100):  # let the turn reach the lock
             await asyncio.sleep(0)
-        assert model.calls == ()
+        assert model.calls == []
         assert orchestrator.busy("demo")
     await until(lambda: not orchestrator.busy("demo"))
 
@@ -173,8 +169,7 @@ async def test_the_orchestrator_reads_the_report_of_a_generation_and_fixes_it(
         return WrittenSlide(html=SlideHtml(text=NEW), issues=issues)
 
     writer = fake_writer(overflow_once)
-    run_config = RunConfig(model=model, tracing_disabled=True)
-    runner = make_runner(run_config)
+    runner = make_runner(model)
     locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
     jobs = make_jobs(stores, repositories, writer, wake=lambda pid: orchestrator.schedule(pid))
     orchestrator = Orchestrator(

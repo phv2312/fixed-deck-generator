@@ -1,11 +1,22 @@
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
-from agents import Agent, RunConfig, Runner, RunResultStreaming
+from agents import (
+    Agent,
+    RawResponsesStreamEvent,
+    RunConfig,
+    RunItemStreamEvent,
+    Runner,
+    RunResultStreaming,
+    ToolCallItem,
+    ToolCallOutputItem,
+)
+from agents import StreamEvent as SdkStreamEvent
 from agents.exceptions import AgentsException
 from agents.items import TResponseInputItem
 from agents.memory import Session
 from agents.usage import Usage
+from openai.types.responses import ResponseFunctionToolCall, ResponseTextDeltaEvent
 
 from decks import limits
 from decks.agents.engine.interface import (
@@ -15,13 +26,41 @@ from decks.agents.engine.interface import (
     TurnStep,
     TurnStream,
 )
-from decks.agents.events import SdkEventMapper
 from decks.agents.exceptions import ModelRunError
+from decks.agents.models import StreamEvent, Token, ToolFinished, ToolStarted
 from decks.models.usage import TokenUsage
 from decks.settings import AgentBackend
 
 if TYPE_CHECKING:
     from decks.agents.context import ProjectContext
+
+
+class SdkEventMapper:
+    def __init__(self) -> None:
+        self._calls: dict[str, ResponseFunctionToolCall] = {}
+
+    def map(self, event: SdkStreamEvent) -> StreamEvent | None:
+        if isinstance(event, RawResponsesStreamEvent):
+            data = event.data
+            return Token(text=data.delta) if isinstance(data, ResponseTextDeltaEvent) else None
+        if not isinstance(event, RunItemStreamEvent):
+            return None
+        item = event.item
+        if isinstance(item, ToolCallItem) and isinstance(item.raw_item, ResponseFunctionToolCall):
+            self._calls[item.raw_item.call_id] = item.raw_item
+            return ToolStarted(name=item.raw_item.name)
+        if call := self.finished_call(event):
+            return ToolFinished(name=call.name)
+        return None
+
+    def finished_call(self, event: SdkStreamEvent) -> ResponseFunctionToolCall | None:
+        """The tool call that ``event`` has the output of, or ``None``."""
+        if not isinstance(event, RunItemStreamEvent):
+            return None
+        item = event.item
+        if not isinstance(item, ToolCallOutputItem) or not isinstance(item.raw_item, dict):
+            return None
+        return self._calls.get(str(item.raw_item.get("call_id", "")))
 
 
 class OpenAIEngine(AgentEngine):

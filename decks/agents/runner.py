@@ -3,16 +3,15 @@ from collections.abc import AsyncIterator
 
 import anyio
 import structlog
-from agents import Agent
-from agents.items import TResponseInputItem
 
 from decks import limits
 from decks.agents.context import ProjectContext
 from decks.agents.deck.services.state import DeckState
-from decks.agents.engine import AgentEngine
+from decks.agents.engine import AgentSpec, Engine
 from decks.agents.exceptions import AgentsError, ModelRunError
 from decks.agents.models import ErrorEvent, RunStarted, StreamEvent, Token, UsageUpdated
 from decks.models.build import Phase
+from decks.models.chat import Item
 from decks.repos.exceptions import RepositoryError
 
 INTERVIEW_PHASES: frozenset[Phase] = frozenset({"draft", "interviewing", "review"})
@@ -23,10 +22,10 @@ logger = structlog.get_logger()
 class ProjectRunner:
     def __init__(
         self,
-        interviewer: Agent[ProjectContext],
-        deck_agent: Agent[ProjectContext],
+        interviewer: AgentSpec[ProjectContext],
+        deck_agent: AgentSpec[ProjectContext],
         *,
-        engine: AgentEngine,
+        engine: Engine,
         max_turns: int = limits.TURN_MODEL_CALLS.value,
     ) -> None:
         self._interviewer = interviewer
@@ -38,7 +37,7 @@ class ProjectRunner:
         # Ref: https://docs.python.org/3/library/asyncio-task.html#asyncio.create_task
         self._tasks: set[asyncio.Task[None]] = set()
 
-    def agent_for(self, phase: Phase) -> Agent[ProjectContext]:
+    def agent_for(self, phase: Phase) -> AgentSpec[ProjectContext]:
         return self._interviewer if phase in INTERVIEW_PHASES else self._deck_agent
 
     async def start(self, query: str | None, context: ProjectContext) -> AsyncIterator[StreamEvent]:
@@ -95,7 +94,7 @@ class ProjectRunner:
         agent = self.agent_for(phase)
         await context.sink.emit(RunStarted(agent=agent.name, phase=phase))
         reports: dict[int, str] = {}
-        turn: list[TResponseInputItem] = []
+        turn: list[Item] = []
         if agent is self._deck_agent and context.jobs is not None:
             reports = await context.jobs.reports(repos.project_id)
             state = DeckState(await repos.chat.get_items(self._engine.history_limit))
@@ -104,6 +103,8 @@ class ProjectRunner:
                 turn.append({"role": "developer", "content": note})
         if query is not None:
             turn.append({"role": "user", "content": query})
+        if not turn:  # a wake with nothing that the agent has not answered
+            return
         stream = self._engine.stream(
             agent, turn, context=context, session=repos.chat, max_turns=self._max_turns
         )

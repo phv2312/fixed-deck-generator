@@ -1,19 +1,18 @@
 from pathlib import Path
 
 import pytest
-from agents import RunConfig
-from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks.agents.models import StreamEvent
 from decks.agents.runner import ProjectRunner
 from decks.repos import Repos
 from decks.repos.exceptions import ProjectNotFoundError
 from tests.agents.conftest import make_runner, stream_turn
+from tests.agents.scripted import ScriptedModel, assistant_message, function_call
 from tests.conftest import make_repositories
 
 
 def _runner(model: ScriptedModel) -> ProjectRunner:
-    return make_runner(RunConfig(model=model, tracing_disabled=True))
+    return make_runner(model)
 
 
 async def _collect(runner: ProjectRunner, repos: Repos, query: str) -> list[StreamEvent]:

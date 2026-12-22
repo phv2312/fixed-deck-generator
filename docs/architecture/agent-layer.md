@@ -2,7 +2,7 @@
 
 # Agent layer
 
-The agent layer turns a chat into a plan, and then a plan into a deck. The agents and their tools are written with the OpenAI Agents SDK. An [engine](#engines) runs them on Claude or on Azure OpenAI. The code is in `decks/agents/`.
+The agent layer turns a chat into a plan, and then a plan into a deck. The agents and their tools are types of the app. An [engine](#engines) built on Pydantic AI runs them on Claude or on Azure OpenAI. The code is in `decks/agents/`.
 
 ## How it works
 
@@ -129,22 +129,28 @@ One folder holds one project.
 
 `DECKS_AGENT_BACKEND` selects the model service: `claude` (default), with a Claude subscription, or `openai`, with Azure OpenAI. The `Container` builds the engines. The services and the runner get an engine and do not know which one it is. The code is in `agents/engine/`.
 
-| Work | Engine |
+An agent is an `AgentSpec`, and a tool is a `Tool` with a pydantic model of its arguments. `PydanticEngine` runs both kinds of work, for both model services. Only `agents/engine/` imports Pydantic AI.
+
+| Work | Call |
 |---|---|
-| One answer of an agent without tools: a writer, the reviewer, the element editor, a description or the decision model. | `PydanticEngine` (Pydantic AI), for both model services. The agent is an `AgentSpec`. |
-| A chat turn with tools, which gives its events. | `ClaudeEngine` (Claude Agent SDK) or `OpenAIEngine` (the `Runner` of the OpenAI Agents SDK). |
+| One answer of an agent without tools: a writer, the reviewer, the element editor, a description or the decision model. | `Engine.ask` |
+| A chat turn with tools, which gives its events. | `Engine.stream` |
 
 `PydanticEngine` raises `ModelRunError` for a permanent failure and `ModelUnavailableError` for one that can pass. A missing Claude CLI is permanent.
 
 Pydantic AI keeps a Claude prompt cached for five minutes after its last use. When the cache of a writer model is cold, `SlideWriter` lets one slide run first, so that the others read the cache and do not each write it (`PromptCacheWarmup`). Azure decides what it caches, and no call waits.
 
-`ClaudeEngine` differs from `OpenAIEngine` in these points:
+In a chat turn:
 
-- It offers the `FunctionTool`s of the agent to the model through an MCP server inside the process. The tools get the same run context. The model has no other tool, and it reads no settings of the machine.
-- `chat.json` keeps the same items with both engines. Claude gets the older items as one text record in the message.
-- It builds the instructions of an agent once for each turn, not before each model call. The interview agent then sees the plan of the start of the turn there, and the changes in the results of its tools.
-- It turns off the session title that the Claude CLI asks another model for.
-- It counts tokens from the stream of each model call. Input read from the cache is in `cached_input`. A write to the cache is normal input.
+- A tool raises the errors of the app. The engine gives their text to the model, which can then correct the call. The model gets only a generic text for another error.
+- The tools of one answer run one after the other, so two edits of the plan do not lose one change.
+- A tool in `AgentSpec.stop_at` ends the turn, but only when it worked. The interview agent stops after `ask_user_question`.
+- `chat.json` gets the message first, then each answer and each tool call with its output. A cancelled turn leaves no call without its output.
+- A turn loads the newest `DECKS_HISTORY_LIMIT` items, and shortens the tool outputs of earlier turns. A chat that an older version wrote opens as it is.
+- On Claude, a tool output is cut at 45,000 characters.
+- A turn without a message and without a deck note does not call the model.
+
+With `DECKS_TAPE_FILE` (Azure only), each answer of the deck agent and of the writers goes to a tape, which the replay test reads.
 
 ## Token budget
 
@@ -158,7 +164,7 @@ Each project has a budget of tokens. It counts the output, and the input that th
 | An AI edit of an element, and a slide that AI adds | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
 | The description of an upload | `UploadService`, with a `UsageMeter`. | At the end of the upload. |
 
-The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the finished SDK runs of this turn, and the main SDK run so far. `spawn_writer` calls it, and the writer and the reviewer call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
+The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the finished runs of this turn, and the main run so far. `spawn_writer` calls it, and the writer and the reviewer call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
 
 The background runs of all projects are in one SQLite file, `runs.db`, next to the project folders. See [orchestration](orchestration.md#store).
 
@@ -166,9 +172,7 @@ A background run stores the tokens of each slide while a turn can run, so `Usage
 
 ## Traces
 
-`TraceLog` takes the place of the trace exporter of the SDK. It writes one `agent_step` log line for each agent run, model call and tool call: the time, the error, the name of an agent or tool, and the tokens of a model call. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
-
-`PydanticEngine` writes its own `agent_step` lines. With it and with `ClaudeEngine`, there is no line for an agent run. A chat turn of `ClaudeEngine`, and each answer of `PydanticEngine`, has one model line with the tokens of all its model calls. Each tool call has its own line.
+The engine writes one `agent_step` log line for each model call and each tool call: the time, the error, the name of the agent or tool, and the tokens of a model call. The lines of one run have the same `trace_id`. One answer of an agent without tools has one line for all its model calls. No content is logged, and no trace leaves the process.
 
 ## Uploaded pictures
 

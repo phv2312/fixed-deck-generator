@@ -1,8 +1,6 @@
 import json
 
 import pytest
-from agents import RunConfig, Runner
-from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks.agents.context import ProjectContext
 from decks.agents.exceptions import NoSlidesError
@@ -12,6 +10,7 @@ from decks.agents.interview.services.interview import InterviewService
 from decks.models.plan import ContentBlock, PlannedSlideInput
 from decks.repos import Repos
 from tests.agents.conftest import make_context
+from tests.agents.scripted import ScriptedModel, assistant_message, function_call, run_turn
 
 REQUIRED = ["audience", "slide_count", "theme"]
 VALUES = ["board", "3", "green"]
@@ -105,12 +104,7 @@ async def test_final_check_tool_counts_the_checks_of_the_turn(ctx: ProjectContex
     calls = [[function_call("final_check", {}, call_id=f"c{i}")] for i in range(3)]
     script = ScriptedModel([*calls, [assistant_message("done")]])
 
-    await Runner.run(
-        build_interview_agent(),
-        "check",
-        context=ctx,
-        run_config=RunConfig(model=script, tracing_disabled=True),
-    )
+    await run_turn(script, build_interview_agent(), "check", ctx)
 
     assert ctx.plan_checks == 3
     remaining = [

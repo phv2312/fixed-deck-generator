@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import tempfile
 import time
@@ -11,6 +12,7 @@ import httpx
 import httpx2
 import openai
 import structlog
+from openai.lib._pydantic import to_strict_json_schema
 from pydantic import BaseModel
 from pydantic_ai import Agent, NativeOutput, RunContext, UsageLimits
 from pydantic_ai import Tool as PydanticTool
@@ -23,6 +25,7 @@ from pydantic_ai.messages import (
     PartStartEvent,
     TextPart,
     TextPartDelta,
+    ToolCallPart,
     ToolReturnPart,
 )
 from pydantic_ai.models import Model
@@ -43,6 +46,7 @@ from decks.agents.engine.contract import (
     AgentSpec,
     Engine,
     ModelAnswer,
+    ModelReply,
     Tool,
     ToolCall,
     ToolInvocation,
@@ -154,6 +158,7 @@ class PydanticEngine(Engine):
         history_limit: int | None = None,
         prompt_cache_seconds: float = 0,
         max_tool_output_chars: int | None = None,
+        strict_tools: bool = False,
     ) -> None:
         # Else it prints a banner and asks a server for new versions.
         os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
@@ -163,6 +168,7 @@ class PydanticEngine(Engine):
         self._history_limit = history_limit
         self._prompt_cache_seconds = prompt_cache_seconds
         self._max_tool_output_chars = max_tool_output_chars
+        self._strict_tools = strict_tools
 
     @classmethod
     def claude(
@@ -202,6 +208,7 @@ class PydanticEngine(Engine):
             kind(deployment, provider=OpenAIProvider(openai_client=client)),
             settings=model_settings,
             history_limit=history_limit,
+            strict_tools=True,
         )
 
     @property
@@ -260,6 +267,7 @@ class PydanticEngine(Engine):
             max_turns=max_turns,
             history_limit=self._history_limit,
             max_tool_output_chars=self._max_tool_output_chars,
+            strict_tools=self._strict_tools,
         )
 
 
@@ -278,6 +286,7 @@ class PydanticTurnStream[ContextT](TurnStream):
         max_turns: int,
         history_limit: int | None,
         max_tool_output_chars: int | None,
+        strict_tools: bool,
     ) -> None:
         self._model = model
         self._agent = agent
@@ -288,6 +297,7 @@ class PydanticTurnStream[ContextT](TurnStream):
         self._max_turns = max_turns
         self._history_limit = history_limit
         self._max_tool_output_chars = max_tool_output_chars
+        self._strict_tools = strict_tools
         self._used = RunUsage()
         self._live: RequestUsage | None = None  # of the model call that streams now
         self._reply = ""
@@ -349,14 +359,21 @@ class PydanticTurnStream[ContextT](TurnStream):
                     if self._stop:
                         return
                     started = time.monotonic()
-                    async with node.stream(run.ctx) as stream:
-                        # The run counts this call when it ends, also when it is cancelled.
-                        try:
-                            async for event in stream:
-                                self._live = stream.response.usage
-                                await self._text(event)
-                        finally:
-                            self._live = None
+                    try:
+                        async with node.stream(run.ctx) as stream:
+                            # The run counts this call when it ends, also when it is cancelled.
+                            try:
+                                async for event in stream:
+                                    self._live = stream.response.usage
+                                    await self._text(event)
+                            finally:
+                                self._live = None
+                    except UsageLimitExceeded:  # the turns ran out, so no call was made
+                        raise
+                    except RUN_ERRORS as error:
+                        kind = type(error).__name__
+                        self._log.step("model", self._agent.name, started, error=kind)
+                        raise
                     self._log.step("model", self._agent.name, started, usage=stream.response.usage)
                 elif Agent.is_call_tools_node(node):
                     parts = node.model_response.parts
@@ -364,6 +381,8 @@ class PydanticTurnStream[ContextT](TurnStream):
                     if text:
                         self._reply = text
                         await self._session.add_items([{"role": "assistant", "content": text}])
+                    calls = tuple(self._call(p) for p in parts if isinstance(p, ToolCallPart))
+                    await self._steps.put(TurnStep(reply=ModelReply(text, calls)))
                     async with node.stream(run.ctx) as events:
                         await self._tools(events)
 
@@ -376,12 +395,15 @@ class PydanticTurnStream[ContextT](TurnStream):
         if text:
             await self._steps.put(TurnStep(Token(text=text)))
 
+    @staticmethod
+    def _call(part: ToolCallPart) -> ToolCall:
+        return ToolCall(part.tool_call_id, part.tool_name, part.args_as_json_str())
+
     async def _tools(self, events: AsyncIterable[object]) -> None:
         calls: dict[str, ToolCall] = {}
         async for event in events:
             if isinstance(event, FunctionToolCallEvent):
-                part = event.part
-                call = ToolCall(part.tool_call_id, part.tool_name, part.args_as_json_str())
+                call = self._call(event.part)
                 calls[call.call_id] = call
                 await self._steps.put(TurnStep(ToolStarted(name=call.name)))
             elif isinstance(event, FunctionToolResultEvent):
@@ -439,9 +461,16 @@ class PydanticTurnStream[ContextT](TurnStream):
             self._log.step("tool", tool.name, started, error=failure)
             return self._capped(output)
 
-        return PydanticTool.from_schema(
-            call, tool.name, tool.description, tool.args.model_json_schema(), takes_ctx=True
+        # Every field is required and no other is allowed, as strict mode of OpenAI wants it.
+        # The copy through JSON parts what the strict form shares, which Pydantic AI changes twice.
+        schema = json.loads(json.dumps(to_strict_json_schema(tool.args)))
+        # One at a time: two edits of the plan at once would lose one change.
+        bridged = PydanticTool.from_schema(
+            call, tool.name, tool.description, schema, takes_ctx=True, sequential=True
         )
+        if self._strict_tools:
+            bridged.strict = True
+        return bridged
 
     def _capped(self, output: str) -> str:
         cap = self._max_tool_output_chars

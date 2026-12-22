@@ -1,12 +1,10 @@
 import json
 
-from agents import RunConfig
-from agents.testing import ScriptedModel, assistant_message, function_call
-
 from decks.agents.context import DeckRuns
 from decks.jobs.repos import JobStores
 from decks.repos import ProjectRepositories, Repos
 from tests.agents.conftest import make_context, make_runner
+from tests.agents.scripted import ScriptedModel, assistant_message, function_call
 from tests.jobs.conftest import briefs, fake_writer, finished, make_jobs, spawn
 
 RULE = "At most 5 bullets on a slide."
@@ -18,7 +16,7 @@ def replies(count: int) -> ScriptedModel:
 
 
 async def chat(model: ScriptedModel, repos: Repos, jobs: DeckRuns, query: str) -> None:
-    runner = make_runner(RunConfig(model=model, tracing_disabled=True))
+    runner = make_runner(model)
     async for _ in await runner.start(query, make_context(repos, jobs=jobs)):
         pass
 

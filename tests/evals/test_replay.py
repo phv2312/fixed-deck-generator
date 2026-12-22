@@ -1,10 +1,17 @@
 from pathlib import Path
 
 import pytest
-from agents import Agent, RunConfig, Runner
-from agents.testing import ScriptedModel, assistant_message
 
-from decks.agents.tape import RecordingModel, TapeEntry
+from decks.agents.interview.factories import build_interview_agent
+from decks.agents.tape import RecordingEngine, TapeEntry
+from decks.repos import Repos
+from tests.agents.conftest import make_context
+from tests.agents.scripted import (
+    ScriptedModel,
+    assistant_message,
+    function_call,
+    scripted_engine,
+)
 from tests.evals.replay import Replay
 
 SESSIONS = Path(__file__).parent / "sessions"
@@ -43,20 +50,30 @@ async def test_more_wasted_work_is_a_regression(tmp_path: Path) -> None:  # FR-2
     assert metrics.worse_than(replay.baseline) == ["wasted_actions: 0 -> 1"]
 
 
-@pytest.mark.parametrize("streamed", [True, False])
-async def test_the_recorder_writes_what_a_replay_reads(tmp_path: Path, streamed: bool) -> None:
+async def test_the_recorder_writes_what_a_replay_reads(tmp_path: Path, repos: Repos) -> None:
     path = tmp_path / "tape.jsonl"
-    model = RecordingModel(ScriptedModel([[assistant_message("hi")]]), "deck", path)
-    agent = Agent[None](name="deck", instructions="x")
-    config = RunConfig(model=model, tracing_disabled=True)
+    model = ScriptedModel(
+        [
+            [function_call("set_meta", {"keys": [], "values": []}, call_id="c1")],
+            [assistant_message("hi")],
+        ]
+    )
+    engine = RecordingEngine(scripted_engine(model), "deck", path)
+    stream = engine.stream(
+        build_interview_agent(),
+        [{"role": "user", "content": "Make the deck"}],
+        context=make_context(repos),
+        session=repos.chat,
+        max_turns=2,
+    )
 
-    if streamed:
-        result = Runner.run_streamed(agent, "Make the deck", run_config=config)
-        async for _ in result.stream_events():
-            pass
-    else:
-        await Runner.run(agent, [{"role": "user", "content": "Make the deck"}], run_config=config)
+    async for _ in stream.steps():
+        pass
 
-    [entry] = TapeEntry.load(path)
-    assert (entry.role, entry.user) == ("deck", "Make the deck")
-    assert entry.output[0].type == "message"
+    first, second = TapeEntry.load(path)
+    assert (first.role, first.user, first.output[0].type) == (
+        "deck",
+        "Make the deck",
+        "function_call",
+    )
+    assert (second.user, second.text) == (None, "hi")
