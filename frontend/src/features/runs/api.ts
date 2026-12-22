@@ -22,5 +22,5 @@ export function getQuestions(projectId: string, signal?: AbortSignal): Promise<{
 }
 
 export function answerQuestion(projectId: string, questionId: string, answer: string): Promise<{ questions: RunQuestion[] }> {
-  return apiRequest<{ questions: RunQuestion[] }>(`${questionsPath(projectId)}/${questionId}/answer`, { method: "POST", body: JSON.stringify({ answer }) });
+  return apiRequest<{ questions: RunQuestion[] }>(`${questionsPath(projectId)}/${questionId}/answer`, { method: "POST", body: { answer } });
 }
