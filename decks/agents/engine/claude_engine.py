@@ -76,6 +76,7 @@ class ClaudeModel:
             max_turns=max_turns,
             tools=[],
             setting_sources=[],
+            verbatim_prompts=True,  # else `@/path` in a message makes the CLI attach that file
             strict_mcp_config=True,
             include_partial_messages=True,  # the only count of an interrupted call
             extra_args={"no-session-persistence": None},

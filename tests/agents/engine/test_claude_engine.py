@@ -164,6 +164,7 @@ async def test_the_token_pays_and_no_api_key_of_the_environment() -> None:
     assert options.env["CLAUDE_CODE_OAUTH_TOKEN"] == "t"
     assert options.env["ANTHROPIC_API_KEY"] == ""
     assert (options.tools, options.setting_sources) == ([], [])
+    assert options.verbatim_prompts
 
 
 @function_tool
