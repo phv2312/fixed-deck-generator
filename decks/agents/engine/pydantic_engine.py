@@ -8,7 +8,6 @@ from typing import Any, Self
 from uuid import uuid4
 
 import anthropic
-import httpx
 import httpx2
 import openai
 import structlog
@@ -71,7 +70,6 @@ RUN_ERRORS = (
     AgentRunError,
     anthropic.APIError,
     openai.APIError,
-    httpx.TransportError,
     httpx2.TransportError,
 )
 
@@ -105,11 +103,7 @@ class RunFailure:
         else:  # without a status: the connection was lost, or the service stopped a stream
             transient = isinstance(
                 error,
-                ModelAPIError
-                | anthropic.APIError
-                | openai.APIError
-                | httpx.TransportError
-                | httpx2.TransportError,
+                ModelAPIError | anthropic.APIError | openai.APIError | httpx2.TransportError,
             )
         if transient:
             return ModelUnavailableError(detail=str(error))
@@ -187,7 +181,7 @@ class PydanticEngine(Engine):
                 anthropic_effort=settings.effort, max_tokens=limits.CLAUDE_OUTPUT_TOKENS.value
             ),
             history_limit=history_limit,
-            prompt_cache_seconds=limits.CLAUDE_SHORT_CACHE_SECONDS.value,
+            prompt_cache_seconds=limits.CLAUDE_CACHE_SECONDS.value,
             max_tool_output_chars=limits.CLAUDE_TOOL_OUTPUT_CHARS.value,
         )
 

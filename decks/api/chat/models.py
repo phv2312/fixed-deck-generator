@@ -84,8 +84,9 @@ class _Turn:
 class ChatTranscript:
     """The chat of a project as the UI shows it, read from the items of chat.json.
 
-    chat.json holds SDK items. A user item starts a user message. The function calls, their
-    outputs and the text items that follow it make one assistant message. Reasoning is skipped.
+    chat.json holds the items of the model conversation. A user item starts a user message. The
+    function calls, their outputs and the text items that follow it make one assistant message.
+    Reasoning is skipped.
     """
 
     def __init__(self, items: Sequence[Item], *, running: bool = False) -> None:

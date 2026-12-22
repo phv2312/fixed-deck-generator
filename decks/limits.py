@@ -26,13 +26,12 @@ DECISION_TEXT_CHARS = Cap(4_000, "a decision needs the start of a text, not all 
 # Claude through Pydantic AI
 CLAUDE_TOOL_OUTPUT_CHARS = Cap(45_000, "Claude Code loses a tool output of 50,000 characters")
 CLAUDE_OUTPUT_TOKENS = Cap(32_000, "a slide or a turn must not be cut off; the default is 16,384")
-CLAUDE_SHORT_CACHE_SECONDS = Cap(300.0, "Pydantic AI asks Claude for a cache of five minutes")
+CLAUDE_CACHE_SECONDS = Cap(300.0, "Pydantic AI asks Claude for a cache of five minutes")
 
 # Pictures for the reviewer
 REVIEW_PICTURE_WIDTH = Cap(960, "a slide of 1280 px stays readable, and the picture costs less")
 
 # Writers and runs
-CLAUDE_CACHE_SECONDS = Cap(3600.0, "Claude keeps a cached prompt for one hour after its last use")
 WRITER_ATTEMPTS = Cap(3, "content errors that remain after three tries rarely go away")
 ESCALATIONS = Cap(2, "there are two stronger levels at most, inside the writer attempts")
 WRITER_CONCURRENCY = Cap(4, "more slides at once hit the rate limit of the model service")

@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from decks.agents.engine.pydantic_engine import PydanticEngine
 from decks.container import Container
@@ -108,12 +107,6 @@ async def test_claude_is_the_default_and_needs_no_azure(claude: pytest.MonkeyPat
         assert (container.models.normal, container.models.hard) == ("sonnet", "opus")
         assert container.slide_writer is not None and container.runner is not None
     assert "azure_client" not in vars(container)
-
-
-def test_a_tape_needs_the_openai_backend(claude: pytest.MonkeyPatch) -> None:
-    claude.setenv("DECKS_TAPE_FILE", "tape.jsonl")
-    with pytest.raises(ValidationError, match="DECKS_TAPE_FILE"):
-        Settings()
 
 
 async def test_the_old_name_of_the_reviewer_switch_still_turns_it_off(

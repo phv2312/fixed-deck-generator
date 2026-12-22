@@ -11,8 +11,8 @@ from decks import limits
 class AgentBackend(StrEnum):
     """What runs the agents."""
 
-    OPENAI = "openai"  # the OpenAI Agents SDK with Azure OpenAI
-    CLAUDE = "claude"  # the Claude Agent SDK with a Claude subscription
+    OPENAI = "openai"  # Azure OpenAI
+    CLAUDE = "claude"  # a Claude subscription, through Claude Code
 
 
 class AzureOpenAISettings(BaseSettings):
@@ -96,7 +96,4 @@ class Settings(BaseSettings):
     def _read_backend(self) -> Self:
         if self.agent_backend is AgentBackend.OPENAI:
             self.azure = self.azure or AzureOpenAISettings()
-        elif self.tape_file is not None:
-            message = "DECKS_TAPE_FILE records only with DECKS_AGENT_BACKEND=openai"
-            raise ValueError(message)
         return self

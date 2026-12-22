@@ -6,10 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "anyio>=4.16",
-    "claude-agent-sdk>=0.2.202",
     "fastapi>=0.165.0",
     "jinja2>=3.1.6",
-    "openai-agents>=0.25.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.3",
     "pydantic-ai-slim[claude-agent,openai]==2.83.0",
@@ -85,7 +83,7 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Models and errors do not import the agents SDK"
+name = "Models and errors do not import Pydantic AI"
 type = "forbidden"
 source_modules = [
     "decks.exceptions",
@@ -96,7 +94,7 @@ source_modules = [
     "decks.agents.exceptions",
     "decks.repos.exceptions",
 ]
-forbidden_modules = ["agents"]
+forbidden_modules = ["pydantic_ai"]
 
 [[tool.importlinter.contracts]]
 name = "Only the engine imports Pydantic AI"
@@ -127,7 +125,7 @@ forbidden_modules = ["decks.slides", "decks.agents"]
 name = "The slide engine does not import the web layer or the agents"
 type = "forbidden"
 source_modules = ["decks.slides"]
-forbidden_modules = ["decks.api", "decks.agents", "decks.repos", "agents"]
+forbidden_modules = ["decks.api", "decks.agents", "decks.repos", "pydantic_ai"]
 
 [[tool.importlinter.contracts]]
 name = "Core code does not import the web layer"
