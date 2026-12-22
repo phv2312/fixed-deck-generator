@@ -81,14 +81,17 @@ async def steer(
     context = ctx.context
     if not context.request:
         raise NoUserMessageError
-    slides = await _runs(context).steer(
+    passed, left = await _runs(context).steer(
         context.repos.project_id,
         context.request,
         slide_ids or [],
         restart=restart,
         key=ctx.tool_call_id,
     )
-    return f"passed on to {', '.join(slides)}"
+    said = f"passed on to {', '.join(passed) or 'no slide'}"
+    if left:
+        said += f"; not to those that the user edited by hand: {', '.join(left)}"
+    return said
 
 
 @function_tool(failure_error_function=tool_error)

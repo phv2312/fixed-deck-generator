@@ -104,7 +104,7 @@ A writer sends a heartbeat before and after each model call and render. One tick
 
 - A cancel stops the writers, and drops the reports, the words for writers and the questions that wait. After it, only a message of the user starts writers again.
 - A turn without a user message cannot draw every slide of an existing deck again.
-- A slide that the user edited by hand is written again only when the user asks, and the order names it and says what to change. An order that names every slide is a rebuild and leaves it too. An answer in the question panel is not such a request. `steer` without slide ids leaves a slide edited during the run.
+- A slide that the user edited by hand is written again only when the user asks, and the order names it and says what to change. An order that names every slide is a rebuild and leaves it too. An answer in the question panel is not such a request. `steer` that names no slide, or every slide of the run, leaves a slide that the user edited by hand, and says so.
 - A change that is asked after a hand edit starts from the edited slide.
 - While a full run goes on, a second full order is refused. `steer` passes the words on.
 - A command that fails is dropped, so that it cannot block the next one. The deck agent gets a report when the failure was not expected.

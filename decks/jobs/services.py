@@ -80,25 +80,23 @@ class DeckJobs:
 
     async def steer(
         self, project_id: str, text: str, slide_ids: list[str], *, restart: bool, key: str
-    ) -> list[str]:
-        """Pass the words of the user to writers of the running run, and return their slides."""
+    ) -> tuple[list[str], list[str]]:
+        """Pass the words of the user to writers of the running run.
+
+        Return their slides, and the slides that are left as the user edited them.
+        """
         repos = await self._repositories.for_project(project_id)
         async with self._pool.lock(project_id):
             run = await self._pool.current(project_id)
             if run is None or run.status != "running":
                 raise NoRunningWriterError
-            deck = await repos.deck.find()  # words that name no slide leave a hand edit
-            targets = slide_ids or [
-                t.slide_id
-                for t in run.slides
-                if t.hold is None and not run.edited(deck, t.slide_id)
-            ]
-            for slide_id in targets:
+            for slide_id in slide_ids:
                 if run.find(slide_id) is None:
                     raise SlideNotFoundError(slide_id)
+            targets, left = run.listeners(await repos.deck.find(), slide_ids)
             command = Command(kind="steer", slide_ids=targets, text=text, restart=restart)
             await self._commands.send(repos, command, key)
-            return targets
+            return targets, left
 
     async def close_tasks(self, project_id: str, slide_ids: list[str], *, key: str) -> None:
         """Accept held slides as they are. Without ``slide_ids``, stop the running run."""

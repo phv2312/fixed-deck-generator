@@ -462,8 +462,9 @@ async def test_naming_an_edited_slide_is_not_enough_to_write_over_it(
     assert (await project.deck.get()).slide("p2") == mine
 
 
-async def test_a_steer_that_names_no_slide_leaves_a_slide_edited_during_the_run(
-    stores: JobStores, repositories: ProjectRepositories, project: Repos
+@pytest.mark.parametrize("named", [[], ["p1", "p2"]])  # no slide, or every slide of the run
+async def test_a_steer_for_all_slides_leaves_a_slide_edited_during_the_run(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos, named: list[str]
 ) -> None:
     await project.deck.save(deck_of("p1", "p2", "p3"))
     gate = Gate()
@@ -478,8 +479,42 @@ async def test_a_steer_that_names_no_slide_leaves_a_slide_edited_during_the_run(
     await asyncio.sleep(0.05)  # p1 is written, not merged
     await edit(project, "p1")
 
-    assert await jobs.steer("demo", "Shorter", [], restart=False, key="s") == ["p2"]
+    said = await jobs.steer("demo", "Shorter", named, restart=False, key="s")
     gate.opened.set()
     await finished(jobs)
 
+    assert said == (["p2"], ["p1"])
     assert (await htmls(project))["p1"] == EDITED
+
+
+@pytest.mark.parametrize("named", [[], ["p1"]])
+async def test_a_steer_after_a_retry_does_not_lose_a_hand_edit(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos, named: list[str]
+) -> None:
+    async def fail_p3(brief: SlideBrief) -> WrittenSlide:
+        if brief.slide_id == "p3":
+            raise RuntimeError
+        return await written(brief)
+
+    jobs = make_jobs(stores, repositories, fake_writer(fail_p3))
+    await spawn(jobs)
+    await finished(jobs)
+    mine = await edit_by_hand(project, "p1")
+
+    gate = Gate()
+
+    async def p3_waits(brief: SlideBrief) -> WrittenSlide:
+        return await (gate.write(brief) if brief.slide_id == "p3" else written(brief))
+
+    writer = fake_writer(p3_waits)
+    again = make_jobs(stores, repositories, writer)
+    await again.retry("demo")
+    await until(lambda: asked(writer) == ["p3"])
+    await again.steer("demo", "Shorter", named, restart=False, key="s")
+    gate.opened.set()
+    await finished(again)
+
+    if named:  # the user named it: the change starts from their slide
+        assert briefs(writer, "p1")[-1].current_html == mine.html
+    else:
+        assert (await project.deck.get()).slide("p1") == mine

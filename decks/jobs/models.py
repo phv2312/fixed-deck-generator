@@ -169,6 +169,24 @@ class Run(BaseModel):
         slides |= {s.id: s for s in deck.slides if s.id in slide_ids}
         self.base = deck.with_slides(list(slides.values()))
 
+    def listeners(self, deck: Deck | None, slide_ids: list[str]) -> tuple[list[str], list[str]]:
+        """The slides that words for ``slide_ids`` go to, and those left as the user edited them.
+
+        Without ``slide_ids`` the words are for every slide that is not held. Such words, or words
+        that name every slide of the run, leave one that the user changed by hand.
+        """
+        targets = slide_ids or [t.slide_id for t in self.slides if t.hold is None]
+        run_ids = {t.slide_id for t in self.slides}
+        every = not slide_ids or (len(run_ids) > 1 and run_ids <= set(slide_ids))
+        edited = set(deck.edited_ids) if deck else set()
+        by_hand = {
+            t.slide_id
+            for t in self.slides
+            if self.edited(deck, t.slide_id) or (t.merged and t.slide_id in edited)
+        }
+        left = [i for i in targets if every and i in by_hand]
+        return [i for i in targets if i not in left], left
+
     def html_to_change(self, deck: Deck | None, old: SlideTask | None, slide_id: str) -> str:
         """The HTML that a rewrite changes: the newest of the run, or the hand edit."""
         if old and old.made and not old.merged and not old.hold and not self.edited(deck, slide_id):
