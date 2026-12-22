@@ -121,6 +121,7 @@ One folder holds one project.
 | `deck.json` | The theme, the revision (a number that grows with each change), and the id and HTML of each slide. |
 | `chat.json` | The full chat history. A turn loads only the newest part. |
 | `usage.json` | The tokens that the project used, and its budget. |
+| `memory.json` | The standing directives and the knowledge. |
 | `assets/` | Uploads of the user (`u<n>`). |
 
 ## Token budget
@@ -136,6 +137,8 @@ Each project has a budget of tokens, input plus output. The default is `DECKS_TO
 | The description of an upload | `UploadService`, with a `UsageMeter`. | At the end of the upload. |
 
 The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the finished SDK runs of this turn, and the main SDK run so far. `spawn_writer` calls it, and the writer and the reviewer call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
+
+The background runs of all projects are in one SQLite file, `runs.db`, next to the project folders. See [orchestration](orchestration.md#store).
 
 A background run stores the tokens of each slide while a turn can run, so `UsageRepository` has its own lock for each project. A turn that used tokens sends a `usage` event before `done`.
 

@@ -117,7 +117,7 @@ A writer sends a heartbeat before and after each model call and render. One tick
 
 ## The orchestrator turn
 
-The reports wake the deck agent for a turn without a user message: when the run ends, or at once for a silent writer and for an answer of the user. A report that comes while writers run waits until then. The turn takes the project lock, as a chat turn does. The deck agent wakes at most `MAX_WAKES` (3) times on its own. A message or an answer of the user resets the count. A failed turn keeps the reports.
+The reports wake the deck agent for a turn without a user message: when the run ends, or at once for a silent writer and for an answer of the user. A report that comes while writers run waits until then. The turn takes the project lock, as a chat turn does. The deck agent wakes at most `ORCHESTRATOR_WAKES` (3) times on its own. A message or an answer of the user resets the count. A failed turn keeps the reports.
 
 ## What the deck agent reads
 

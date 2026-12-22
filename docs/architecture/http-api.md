@@ -41,6 +41,7 @@ Each feature is one folder in `decks/api/`.
 | `projects/` | List, create, read and delete projects. |
 | `chat/` | Send a message, read the history, read a large tool value. |
 | `plan/` | Read and approve the plan. |
+| `memory/` | Read the standing directives and the knowledge of a project, and change them. |
 | `deck/` | Read the deck and the page of a slide. Show a slide that is not saved. Save, add, delete and move slides. Edit an element with AI. |
 | `runs/` | Read, cancel and retry the background run of the writers. List and answer the questions for the user. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
