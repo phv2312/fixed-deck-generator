@@ -367,7 +367,7 @@ async def test_a_rebuild_leaves_the_slides_that_the_user_edited(
     assert sorted(asked(writer)) == ["p1", "p3"]
     assert (await project.deck.get()).slide("p2") == mine
 
-    await spawn(jobs, SpawnOrder(slide_ids=["p2"], instruction="shorter"))
+    await spawn(jobs, SpawnOrder(slide_ids=["p2"], instruction="shorter", request=REQUEST))
     await finished(jobs)
 
     rewritten = (await project.deck.get()).slide("p2")
@@ -436,4 +436,26 @@ async def test_a_rebuild_forgets_the_hold_of_a_slide_that_the_user_fixed(
     run = await finished(jobs)
 
     assert run.held == []
+    assert (await project.deck.get()).slide("p2") == mine
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        SpawnOrder(slide_ids=["p1", "p2", "p3"], request=REQUEST),  # no word on what to change
+        SpawnOrder(slide_ids=["p2"], instruction="shorter"),  # a turn without the user
+    ],
+)
+async def test_naming_an_edited_slide_is_not_enough_to_write_over_it(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos, order: SpawnOrder
+) -> None:
+    await project.deck.save(deck_of("p1", "p2", "p3"))
+    mine = await edit_by_hand(project, "p2")
+    writer = fake_writer()
+    jobs = make_jobs(stores, repositories, writer)
+
+    await spawn(jobs, order)
+    await finished(jobs)
+
+    assert "p2" not in asked(writer)
     assert (await project.deck.get()).slide("p2") == mine

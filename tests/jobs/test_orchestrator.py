@@ -15,10 +15,14 @@ from decks.jobs.models import ORCHESTRATOR
 from decks.jobs.orchestrator import Orchestrator
 from decks.jobs.repos import JobStores
 from decks.jobs.services import DeckJobs
+from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import Issue, SlideHtml
 from tests.agents.conftest import make_context, make_runner
+from tests.agents.deck.conftest import SECTION
 from tests.jobs.conftest import NEW, briefs, fake_writer, finished, make_jobs, until
+
+ARGUMENTS = '{"slide_ids": null, "instruction": "", "new_slides": null, "after_id": null}'
 
 
 def developer_notes(model: ScriptedModel) -> list[str]:
@@ -207,3 +211,23 @@ async def test_a_failed_turn_keeps_the_report(
     await until(lambda: not orchestrator.busy("demo"))
 
     assert len(await stores.inbox.pending("demo", ORCHESTRATOR)) == 1
+
+
+async def test_an_answer_of_the_user_can_order_every_slide_again(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    slides = [Slide(id=f"p{i}", html=SECTION) for i in (1, 2, 3)]
+    await project.deck.save(Deck(theme="green", slides=slides))
+    spawn = function_call("spawn_writer", ARGUMENTS, call_id="c1")
+    model = ScriptedModel([[spawn], [assistant_message("started")]])
+    orchestrator = make_orchestrator(model, stores, repositories, defaultdict(asyncio.Lock))
+    jobs = make_jobs(stores, repositories, fake_writer())
+    await jobs.ask("demo", "Draw every slide again?", options=["Yes", "No"])
+    [question] = await jobs.questions("demo")
+    await jobs.answer("demo", question.id, "Yes")
+
+    orchestrator.schedule("demo")
+    await until(lambda: not orchestrator.busy("demo"))
+
+    run = await stores.runs.latest("demo")
+    assert run is not None and [t.slide_id for t in run.slides] == ["p1", "p2", "p3"]

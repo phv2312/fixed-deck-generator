@@ -191,6 +191,11 @@ class DeckJobs:
         pending = await self._stores.inbox.pending(project_id, ORCHESTRATOR)
         return {m.id: m.body for m in pending}
 
+    async def answers(self, project_id: str) -> str:
+        """The answers of the user that the deck agent has not handled yet."""
+        pending = await self._stores.inbox.pending(project_id, ORCHESTRATOR)
+        return "\n".join(m.body for m in pending if m.key.startswith("answer:"))
+
     async def ack(self, ids: list[int]) -> None:
         await self._stores.inbox.ack(ids)
 

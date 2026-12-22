@@ -151,7 +151,7 @@ A user uploads a picture and mentions it in a message, for example `@u1`. The in
 
 The interview agent can set the picture of a plan slide (`content.image`). The writer gets the list of the pictures of the project. A slide shows a picture as `<img src="assets/u1.png">`. `SlideBrief.picture_issues` reports an error when a slide must show a picture and does not.
 
-A rebuild writes the slides of the deck again, but it leaves each slide that the user edited by hand (`Slide.edited`). The code enforces this. The prompt also tells the agent to ask the user before a rebuild.
+A rebuild writes the slides of the deck again, but it leaves each slide that the user edited by hand (`Slide.edited`, see [orchestration](orchestration.md#what-the-writers-must-not-undo)). The code enforces this. The prompt also tells the agent to ask the user before a rebuild.
 
 The description of a picture comes from a model that read an untrusted file. Thus it is one short line, and the prompt says that it is data.
 

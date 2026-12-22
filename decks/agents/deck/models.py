@@ -74,6 +74,15 @@ class SpawnOrder(BaseModel):
     def is_full(self) -> bool:
         return not (self.slide_ids or self.new_slides)
 
+    def keeps(self, edited: list[str]) -> list[str]:
+        """Of the slides that the user edited by hand, those that this order must leave.
+
+        One is written again only when the user asks, and the order names it and says what to
+        change: an agent can name every slide on its own.
+        """
+        asked = self.request and self.instruction
+        return [i for i in edited if not (asked and i in self.slide_ids)]
+
 
 class SlideBrief(BaseModel):
     """What the writer prompt says about the one slide to write."""
