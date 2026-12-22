@@ -3,8 +3,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager, nullcontext
 
 import structlog
-from agents import Agent, RunConfig, Runner
-from agents.exceptions import AgentsException
+from agents import Agent
 from agents.items import TResponseInputItem
 from pydantic import ValidationError
 
@@ -15,7 +14,13 @@ from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.decision import DecisionModel
 from decks.agents.deck.services.reviewer import ReviewSession, SlideReviewer
 from decks.agents.deck.services.routing import Deployments, Route
-from decks.agents.exceptions import SlideNotWrittenError, SlideReportedError
+from decks.agents.deck.services.warmup import PromptCacheWarmup
+from decks.agents.engine import AgentEngine
+from decks.agents.exceptions import (
+    ModelRunError,
+    SlideNotWrittenError,
+    SlideReportedError,
+)
 from decks.agents.tool_errors import validation_text
 from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
 from decks.slides.exceptions import ChromeFailedError, SlideParseError
@@ -48,23 +53,24 @@ class SlideWriter:
         prompts: DeckPrompts,
         checker: SlideChecker,
         reviewer: SlideReviewer | None,
-        run_config: RunConfig,
+        engine: AgentEngine,
         *,
         max_attempts: int,
         concurrency: int,
         deployments: Deployments | None = None,
-        run_configs: Mapping[str, RunConfig] | None = None,
+        engines: Mapping[str, AgentEngine] | None = None,
         decisions: DecisionModel | None = None,
     ) -> None:
         self._agent = agent
         self._prompts = prompts
         self._checker = checker
         self._reviewer = reviewer
-        self._run_config = run_config
+        self._engine = engine
         self._max_attempts = max_attempts
         self._gate = asyncio.Semaphore(concurrency)
+        self._warmup = PromptCacheWarmup()
         self._deployments = deployments or Deployments(normal="default")
-        self._run_configs = run_configs or {}  # of the deployments that are not ``normal``
+        self._engines = engines or {}  # of the deployments that are not ``normal``
         self._decisions = decisions
 
     def route(self, brief: SlideBrief, *, escalations: int = 0) -> Route:
@@ -116,22 +122,19 @@ class SlideWriter:
             logger.info("writer_routed", slide_id=brief.slide_id, reason=route.reason)
             if isinstance(messages, list) and route.deployment != spoke:
                 messages = self._carried(prompt, reply, messages[-1])
-            beat()
+            engine = self._engines.get(route.deployment, self._engine)
             try:
-                result = await Runner.run(
-                    self._agent,
-                    messages,
-                    run_config=self._run_configs.get(route.deployment, self._run_config),
-                    max_turns=limits.SINGLE_ANSWER_TURNS.value,
-                )
-            except AgentsException as error:
+                async with self._warmup.call(route.deployment, engine.prompt_cache_seconds):
+                    beat()  # after the wait, so that a long wait is not taken for a silent call
+                    answer = await engine.ask(self._agent, messages)
+            except ModelRunError as error:
                 meter.add_failed(error)
-                detail = str(error).splitlines()[0][: limits.ERROR_DETAIL_CHARS.value]
-                cause = f"{type(error).__name__}: {detail}"
+                detail = error.detail.splitlines()[0][: limits.ERROR_DETAIL_CHARS.value]
+                cause = f"{error.kind}: {detail}"
                 continue
-            meter.add(result.context_wrapper.usage)
+            meter.add(answer.usage)
             beat()
-            spoke, reply = route.deployment, str(result.final_output or "")
+            spoke, reply = route.deployment, str(answer.output or "")
             try:
                 self._raise_report(brief.slide_id, reply)
                 slide = SlideHtml.parse(reply)
@@ -159,7 +162,7 @@ class SlideWriter:
             if not any(i.is_error for i in issues):
                 break
             retry: TResponseInputItem = {"role": "user", "content": self._prompts.retry(issues)}
-            messages = [*result.to_input_list(), retry]
+            messages = [*answer.history, retry]
         if best is None:
             raise SlideNotWrittenError(brief.slide_id, cause)
         return best.model_copy(update={"attempts": attempt})

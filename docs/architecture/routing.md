@@ -16,7 +16,7 @@ How the writers pick a model, what the user can tell the deck for ever, how a lo
 
 `SlideBrief.of` derives the type from the plan slide: first and last slide, then series, stages, rows, picture. Else it is `text`.
 
-- `AZURE_OPENAI_DEPLOYMENT` is the normal deployment. `AZURE_OPENAI_EASY_DEPLOYMENT` and `AZURE_OPENAI_HARD_DEPLOYMENT` are optional. A level without its own deployment uses the normal one. When none is set, the reason says that the only deployment serves every level.
+- A deployment is a model of the [engine](agent-layer.md#engines). With Claude, `DECKS_CLAUDE_MODEL` is the normal one, and `DECKS_CLAUDE_EASY_MODEL` and `DECKS_CLAUDE_HARD_MODEL` are optional. With Azure OpenAI, they are `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_EASY_DEPLOYMENT` and `AZURE_OPENAI_HARD_DEPLOYMENT`. A level without its own deployment uses the normal one. When none is set, the reason says that the only deployment serves every level.
 - A try with errors goes one level up, at most `ESCALATIONS` (2) times. The tries stay under `writer_max_attempts`. When the deployment changes, the new one gets the texts of the conversation, not the items of the first.
 - The reason is in `SlideTask.route`, in `GET …/run` (`route`) and in the log event `writer_routed`.
 - The reviewer has its own deployment. It is not routed.
@@ -63,7 +63,7 @@ A fact with a required source, in `memory.json`. `POST …/knowledge` needs `tex
 
 The test fails when a metric is above the baseline, or when the code makes more or fewer model calls than the tape has. It does not measure the effect of a prompt: the tape does not change when the prompt does. `pytest` runs it in CI.
 
-To add a session: record one project at a time, with `DECKS_TAPE_FILE` from the approval of the plan on. While it records, one slide is written at a time and the reviewer is off, as in the replay. Discard a session in which a writer was asked again. Then copy the file and the plan, and write the baseline from a first replay.
+To add a session: set `DECKS_AGENT_BACKEND=openai`, because only that engine records. Record one project at a time, with `DECKS_TAPE_FILE` from the approval of the plan on. While it records, one slide is written at a time and the reviewer is off, as in the replay. Discard a session in which a writer was asked again. Then copy the file and the plan, and write the baseline from a first replay.
 
 ## Limits and the audit
 

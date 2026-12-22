@@ -104,7 +104,7 @@ A chat turn holds the lock until its stream ends. A turn that the orchestrator s
 - `GET …/usage` gives the budget, the tokens used and left, and `exceeded`. `PUT …/usage/budget` changes the budget of one project. It takes the project lock.
 - A chat turn that used tokens ends with a `usage` event before `done`. A client can also read the usage again after an AI edit or an upload, which use tokens outside the chat.
 - A project that used its budget answers a chat message and an AI edit with 409 `TokenBudgetExceededError`. A change of the budget is also refused with 409 `TurnInProgressError` while a chat turn, an upload or an AI edit runs. A client branches on `code`. A new budget removes the block at once.
-- `cached_input` is a part of `input`. `total` is `input` plus `output`.
+- `cached_input` is a part of `input`. `total` is `input` minus `cached_input`, plus `output`.
 
 **Pictures**
 

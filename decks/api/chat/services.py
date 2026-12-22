@@ -1,7 +1,5 @@
 from collections.abc import AsyncIterator
 
-from agents import RunConfig
-
 from decks.agents import ProjectContext, ProjectRunner
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
@@ -27,13 +25,11 @@ class ChatTurnService:
         repositories: ProjectRepositories,
         runner: ProjectRunner,
         writer: SlideWriter,
-        run_config: RunConfig,
         jobs: DeckJobs,
     ) -> None:
         self._repositories = repositories
         self._runner = runner
         self._writer = writer
-        self._run_config = run_config
         self._jobs = jobs
 
     async def start(self, project_id: str, message: str) -> AsyncIterator[StreamEvent]:
@@ -49,7 +45,6 @@ class ChatTurnService:
             repos,
             sink=EventSink(),
             writer=self._writer,
-            run_config=self._run_config,
             jobs=self._jobs,
         )
         return await self._runner.start(message, context)

@@ -37,19 +37,19 @@ async def test_a_turn_stores_its_tokens_and_sends_the_usage_before_done(repos: R
     events = await _collect(_runner(model), repos)
     assert [e.type for e in events][-2:] == ["usage", "done"]
     event = next(e for e in events if isinstance(e, UsageUpdated))
-    assert (event.input, event.cached_input, event.output, event.total) == (200, 80, 40, 240)
+    assert (event.input, event.cached_input, event.output, event.total) == (200, 80, 40, 160)
     stored = await repos.usage.get()
-    assert stored.used.total == 240
+    assert stored.used.total == 160
     assert stored.used.requests == 2
     assert event.budget == stored.budget
-    assert event.remaining == stored.budget - 240
+    assert event.remaining == stored.budget - 160
 
 
 async def test_tokens_add_up_across_turns(repos: Repos) -> None:
     for _ in range(2):
         model = ScriptedModel([[assistant_message("Hi.")]], default_usage=PER_CALL)
         await _collect(_runner(model), repos)
-    assert (await repos.usage.get()).used.total == 240
+    assert (await repos.usage.get()).used.total == 160
 
 
 async def test_a_failed_turn_still_stores_the_tokens_it_used(repos: Repos) -> None:
@@ -62,4 +62,4 @@ async def test_a_failed_turn_still_stores_the_tokens_it_used(repos: Repos) -> No
     types = [e.type for e in events]
     assert "error" in types
     assert types[-2:] == ["usage", "done"]
-    assert (await repos.usage.get()).used.total == 120
+    assert (await repos.usage.get()).used.total == 80

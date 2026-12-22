@@ -6,7 +6,7 @@ from decks.models.usage import ProjectUsage, TokenUsage
 
 def test_total_is_input_plus_output_and_cached_is_not_added() -> None:
     usage = TokenUsage(input=100, cached_input=80, output=20, requests=1)
-    assert usage.total == 120
+    assert usage.total == 40  # 80 of the input came from the cache
 
 
 def test_plus_adds_every_field() -> None:

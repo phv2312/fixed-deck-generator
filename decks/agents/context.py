@@ -1,14 +1,13 @@
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol, Self
-
-from agents import RunConfig
-from agents.usage import Usage
 
 from decks.agents.deck.models import SpawnOrder
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
-from decks.agents.usage import UsageMeter, usage_of
+from decks.agents.usage import UsageMeter
+from decks.models.usage import TokenUsage
 from decks.repos import Repos
 
 
@@ -43,11 +42,10 @@ class ProjectContext:
     repos: Repos
     sink: EventSink
     writer: SlideWriter
-    run_config: RunConfig | None = None
     jobs: DeckRuns | None = None  # only a turn of an agent can direct writers
     request: str = ""  # the message of the user that this turn answers
     meter: UsageMeter = field(default_factory=UsageMeter)  # tokens of this turn, not stored yet
-    run_usage: Usage | None = None  # usage of the main agent run, while it runs
+    run_usage: Callable[[], TokenUsage] | None = None  # reads the main run, while it runs
     plan_checks: int = 0  # final_check calls of this turn
     failed_calls: set[str] = field(default_factory=set)  # ids of the tool calls that failed
     # Tool calls of one turn can run in parallel. An edit reads the deck, then commits it, so
@@ -69,7 +67,7 @@ class ProjectContext:
         """
         pending = self.meter.total
         if self.run_usage is not None:
-            pending = pending.plus(usage_of(self.run_usage))
+            pending = pending.plus(self.run_usage())
         await self.repos.usage.ensure_available(pending)
 
     @classmethod
@@ -79,7 +77,6 @@ class ProjectContext:
         *,
         writer: SlideWriter,
         sink: EventSink | None = None,
-        run_config: RunConfig | None = None,
         jobs: DeckRuns | None = None,
     ) -> Self:
         """Collect what the services of one project share. Call it once per turn."""
@@ -87,6 +84,5 @@ class ProjectContext:
             repos=repos,
             sink=sink if sink is not None else EventSink(),
             writer=writer,
-            run_config=run_config,
             jobs=jobs,
         )

@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from decks import limits
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.engine.openai_engine import OpenAIEngine
 from decks.agents.runner import ProjectRunner
 from decks.agents.tape import Role, TapeEntry
 from decks.jobs.attempt import RunLimits
@@ -104,7 +105,6 @@ class Replay:
             stores.inbox,
             repositories,
             writer=writer,
-            run_config=run_config,
             locks=locks,
         )
         try:
@@ -138,7 +138,7 @@ class Replay:
             DeckPrompts(),
             checker,
             None,
-            RunConfig(model=model, tracing_disabled=True),
+            OpenAIEngine(RunConfig(model=model, tracing_disabled=True)),
             max_attempts=limits.WRITER_ATTEMPTS.value,
             concurrency=1,  # the tape of the writers has one order
         )

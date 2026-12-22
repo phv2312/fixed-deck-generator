@@ -4,10 +4,11 @@ import asyncio
 from collections.abc import Sequence
 
 import structlog
-from agents import Agent, RunConfig, Runner
+from agents import Agent
 
 from decks import limits
 from decks.agents.deck.prompts import DeckPrompts
+from decks.agents.engine import AgentEngine
 from decks.agents.usage import UsageMeter
 
 UNKNOWN = "unknown"
@@ -19,13 +20,13 @@ class DecisionModel:
         self,
         agent: Agent[None],
         prompts: DeckPrompts,
-        run_config: RunConfig,
+        engine: AgentEngine,
         *,
         timeout: float = limits.DECISION_SECONDS.value,
     ) -> None:
         self._agent = agent
         self._prompts = prompts
-        self._run_config = run_config
+        self._engine = engine
         self._timeout = timeout
 
     async def decide(
@@ -41,16 +42,11 @@ class DecisionModel:
         )
         try:
             async with asyncio.timeout(self._timeout):
-                result = await Runner.run(
-                    self._agent,
-                    message,
-                    run_config=self._run_config,
-                    max_turns=limits.SINGLE_ANSWER_TURNS.value,
-                )
+                reply = await self._engine.ask(self._agent, message)
         except Exception as error:  # the caller goes on as it did without the model
             meter.add_failed(error)
             logger.warning("decision_failed", error_type=type(error).__name__)
             return UNKNOWN
-        meter.add(result.context_wrapper.usage)
-        answer = str(result.final_output or "").strip().strip("\"'.`").lower()
+        meter.add(reply.usage)
+        answer = str(reply.output or "").strip().strip("\"'.`").lower()
         return answer if answer in answers else UNKNOWN

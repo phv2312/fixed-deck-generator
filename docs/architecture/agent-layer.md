@@ -2,7 +2,7 @@
 
 # Agent layer
 
-The agent layer turns a chat into a plan, and then a plan into a deck. It uses the OpenAI Agents SDK with Azure OpenAI. The code is in `decks/agents/`.
+The agent layer turns a chat into a plan, and then a plan into a deck. The agents and their tools are written with the OpenAI Agents SDK. An [engine](#engines) runs them on Claude or on Azure OpenAI. The code is in `decks/agents/`.
 
 ## How it works
 
@@ -124,13 +124,33 @@ One folder holds one project.
 | `memory.json` | The standing directives and the knowledge. |
 | `assets/` | Uploads of the user (`u<n>`). |
 
+## Engines
+
+`AgentEngine` (`agents/engine/`) runs a model. `DECKS_AGENT_BACKEND` selects one of two, and the `Container` builds it. The services and the runner get an engine and do not know which one it is.
+
+| Engine | `DECKS_AGENT_BACKEND` | Runs on |
+|---|---|---|
+| `ClaudeEngine` | `claude` (default) | The Claude Agent SDK, with a Claude subscription. |
+| `OpenAIEngine` | `openai` | The `Runner` of the OpenAI Agents SDK, with Azure OpenAI. |
+
+An engine does two things. `ask` gets one answer from an agent without tools: a writer, the reviewer, the element editor or a description. `stream` runs a chat turn with tools and gives its events.
+
+`ClaudeEngine` differs in these points:
+
+- It offers the `FunctionTool`s of the agent to the model through an MCP server inside the process. The tools get the same run context. The model has no other tool, and it reads no settings of the machine.
+- `chat.json` keeps the same items with both engines. Claude gets the older items as one text record in the message.
+- It builds the instructions of an agent once for each turn, not before each model call. The interview agent then sees the plan of the start of the turn there, and the changes in the results of its tools.
+- Claude keeps a prompt cached for one hour. When the cache of a writer model is cold, `SlideWriter` lets one slide run first, so that the others read the cache and do not each write it (`PromptCacheWarmup`).
+- It turns off the session title that the Claude CLI asks another model for.
+- It counts tokens from the stream of each model call. Input read from the cache is in `cached_input`. A write to the cache is normal input.
+
 ## Token budget
 
-Each project has a budget of tokens, input plus output. The default is `DECKS_TOKEN_BUDGET` (512,000), and the API can change it for one project. `ProjectUsage` in `usage.json` holds the budget and the tokens used. `cached_input` is a part of the input that the model read from its cache. It is shown, and it is not subtracted from the budget.
+Each project has a budget of tokens. It counts the output, and the input that the model did not read from its cache. The default is `DECKS_TOKEN_BUDGET` (512,000), and the API can change it for one project. `ProjectUsage` in `usage.json` holds the budget and the tokens used. `cached_input` is a part of the input that the model read from its cache. It is shown, and it does not count against the budget, the run cap or the task cap.
 
 | Work | Where the tokens are counted | When they are stored |
 |---|---|---|
-| A chat turn | `ProjectRunner`, from the usage of the SDK run. | At the end of the turn, also when it failed or the client left. |
+| A chat turn | `ProjectRunner`, from the usage that the engine reports. | At the end of the turn, also when it failed or the client left. |
 | A turn that the orchestrator starts | As a chat turn. | At the end of the turn. |
 | A writer of a run | One `UsageMeter` for each slide. The writer and the reviewer add their usage to it. | After each slide. |
 | An AI edit of an element, and a slide that AI adds | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
@@ -172,7 +192,7 @@ This is not a chat turn. It has no chat history and no phase. The client sends t
 | Rule | Reason |
 |---|---|
 | Only the start of the app creates the `Container`. | One owner closes the clients. |
-| Set the model only in the run settings (`RunConfig`), not in an agent. | An agent that a tool starts then uses the same model. |
+| Set the model only in the `Container`, not in an agent. | An agent that a tool starts then uses the same model. |
 | Lock the project before you call `ProjectRunner`. The runner does not lock. Over HTTP, `lock_project` does it. | Two turns must not write at the same time. |
 | A stream always ends with `Done`. An error is an event. | The client has one way to finish. |
 | Change `deck.json` only with `DeckRepository.commit`. | Each change gets the next revision number. |

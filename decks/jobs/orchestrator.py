@@ -2,7 +2,6 @@ import asyncio
 from collections.abc import Mapping
 
 import structlog
-from agents import RunConfig
 
 from decks import limits
 from decks.agents.context import ProjectContext
@@ -28,7 +27,6 @@ class Orchestrator:
         repositories: ProjectRepositories,
         *,
         writer: SlideWriter,
-        run_config: RunConfig,
         locks: Mapping[str, asyncio.Lock],
     ) -> None:
         self._runner = runner
@@ -36,7 +34,6 @@ class Orchestrator:
         self._inbox = inbox
         self._repositories = repositories
         self._writer = writer
-        self._run_config = run_config
         self._locks = locks
         self._tasks: dict[str, asyncio.Task[None]] = {}  # by project
         self._again: set[str] = set()  # projects that got a report during their turn
@@ -82,8 +79,6 @@ class Orchestrator:
                 return
             await repos.usage.ensure_available()
             await self._inbox.set_wakes(project_id, wakes + 1)
-            context = ProjectContext.create(
-                repos, writer=self._writer, run_config=self._run_config, jobs=self._jobs
-            )
+            context = ProjectContext.create(repos, writer=self._writer, jobs=self._jobs)
             async for _ in await self._runner.start(None, context):
                 pass  # no client listens: the chat history has the reply

@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 from httpx import AsyncClient, Response
 from PIL import Image
 
+from decks.agents.engine.openai_engine import OpenAIEngine
 from decks.agents.upload.factories import build_describe_agent
 from decks.agents.upload.services import ImageDescriber
 from decks.api.uploads import router as uploads_router
@@ -30,7 +31,7 @@ def use_model(app: FastAPI, *replies: str) -> None:
     container: Container = app.state.container
     model = ScriptedModel([[assistant_message(reply)] for reply in replies])
     config = replace(container.run_config, model=model, tracing_disabled=True)
-    describer = ImageDescriber(build_describe_agent(), config)
+    describer = ImageDescriber(build_describe_agent(), OpenAIEngine(config))
     app.dependency_overrides[get_upload_service] = lambda: UploadService(
         container.repositories,
         describer,

@@ -29,7 +29,7 @@ async def create(client: AsyncClient) -> str:
 async def spend(app: FastAPI, project_id: str, tokens: int) -> None:
     container: Container = app.state.container
     repos = await container.repositories.for_project(project_id)
-    await repos.usage.add(TokenUsage(input=tokens, cached_input=tokens // 2, requests=1))
+    await repos.usage.add(TokenUsage(input=tokens * 2, cached_input=tokens, requests=1))
 
 
 async def test_a_new_project_has_the_default_budget(
@@ -47,8 +47,8 @@ async def test_read_shows_used_cached_and_remaining(client: AsyncClient, app: Fa
     project_id = await create(client)
     await spend(app, project_id, 128_000)
     body = (await client.get(f"/api/v1/projects/{project_id}/usage")).json()
-    assert body["input"] == 128_000
-    assert body["cached_input"] == 64_000
+    assert body["input"] == 256_000
+    assert body["cached_input"] == 128_000
     assert body["remaining"] == 384_000
     assert body["percent"] == 25.0
 

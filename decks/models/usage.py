@@ -15,7 +15,8 @@ class TokenUsage(BaseModel, frozen=True):
 
     @property
     def total(self) -> int:
-        return self.input + self.output
+        """The tokens that count against a budget: what the model did not read from its cache."""
+        return self.input - self.cached_input + self.output
 
     def plus(self, other: "TokenUsage") -> "TokenUsage":
         return TokenUsage(

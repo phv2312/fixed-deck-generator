@@ -2,10 +2,11 @@ import asyncio
 import base64
 
 import structlog
-from agents import Agent, RunConfig, Runner
+from agents import Agent
 from agents.items import TResponseInputItem
 
 from decks import limits
+from decks.agents.engine import AgentEngine
 from decks.agents.usage import UsageMeter
 
 logger = structlog.get_logger()
@@ -15,12 +16,12 @@ class ImageDescriber:
     def __init__(
         self,
         agent: Agent[None],
-        run_config: RunConfig,
+        engine: AgentEngine,
         *,
         timeout: float = limits.DESCRIBE_SECONDS.value,
     ) -> None:
         self._agent = agent
-        self._run_config = run_config
+        self._engine = engine
         self._timeout = timeout
 
     async def describe(self, data: bytes, mime: str, meter: UsageMeter) -> str | None:
@@ -34,15 +35,10 @@ class ImageDescriber:
         ]
         try:
             async with asyncio.timeout(self._timeout):
-                result = await Runner.run(
-                    self._agent,
-                    message,
-                    run_config=self._run_config,
-                    max_turns=limits.SINGLE_ANSWER_TURNS.value,
-                )
+                answer = await self._engine.ask(self._agent, message)
         except Exception as error:  # the upload must not fail because the model did
             meter.add_failed(error)
             logger.warning("picture_description_failed", error_type=type(error).__name__)
             return None
-        meter.add(result.context_wrapper.usage)
-        return str(result.final_output or "").strip() or None
+        meter.add(answer.usage)
+        return str(answer.output or "").strip() or None

@@ -21,7 +21,7 @@ You need a deck with the state **Sẵn sàng**.
 | **Gần hết** | 80% to 100% |
 | **Hết ngân sách** | 100% |
 
-Cached tokens are a part of the input. They do not add to the total.
+Cached tokens are a part of the input. The total does not count them.
 
 ## Reach the budget
 

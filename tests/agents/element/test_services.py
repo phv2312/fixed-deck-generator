@@ -5,7 +5,7 @@ from agents.testing import ScriptedModel, assistant_message
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import ElementEditFailedError
 from decks.agents.usage import UsageMeter
-from tests.agents.deck.conftest import SECTION, run_config
+from tests.agents.deck.conftest import SECTION, engine
 
 OLD = '<div class="h">Old</div>'
 NEW = '<div class="h">New</div>'
@@ -13,7 +13,7 @@ NEW = '<div class="h">New</div>'
 
 def make_editor(model: ScriptedModel) -> ElementAiEditor:
     agent = Agent[None](name="edit-element", instructions="edit")
-    return ElementAiEditor(agent, run_config(model))
+    return ElementAiEditor(agent, engine(model))
 
 
 async def test_the_new_fragment_replaces_the_element() -> None:

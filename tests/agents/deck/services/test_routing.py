@@ -9,7 +9,7 @@ from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.usage import UsageMeter
 from decks.models.plan import ContentBlock, ContentSeries, Plan, PlannedSlide
 from decks.slides.models import Issue
-from tests.agents.deck.conftest import SECTION, autospec_checker, run_config
+from tests.agents.deck.conftest import SECTION, autospec_checker, engine
 
 ALL = Deployments(normal="mid", easy="small", hard="big")
 ERROR = Issue(code="no-takeaway", message="add a takeaway")
@@ -81,11 +81,11 @@ async def test_failed_tries_move_up_and_stay_within_the_attempts(brief: SlideBri
         DeckPrompts(),
         checker,
         None,
-        run_config(models["mid"]),
+        engine(models["mid"]),
         max_attempts=4,
         concurrency=1,
         deployments=ALL,
-        run_configs={n: run_config(models[n]) for n in ("small", "big")},
+        engines={n: engine(models[n]) for n in ("small", "big")},
     )
 
     written = await writer.write(brief, meter=UsageMeter())  # the brief is of a cover

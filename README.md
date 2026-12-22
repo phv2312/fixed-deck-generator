@@ -12,8 +12,11 @@ Slide Decks makes a slide deck from a chat. An LLM interview agent asks question
 
 ```bash
 uv sync
-cp .env.example .env   # fill in the Azure OpenAI values
+cp .env.example .env   # fill in CLAUDE_CODE_OAUTH_TOKEN, or the Azure OpenAI values
 ```
+
+The agents run on a Claude subscription by default (`claude setup-token` gives the token). To use
+Azure OpenAI, set `DECKS_AGENT_BACKEND=openai`.
 
 ## Run the app
 

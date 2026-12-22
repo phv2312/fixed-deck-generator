@@ -3,7 +3,6 @@ import asyncio
 import httpx
 import pytest
 from agents.testing import ScriptedModel, assistant_message
-from agents.usage import Usage
 from openai import APIConnectionError
 
 from decks.agents.deck.models import SlideBrief, WrittenSlide
@@ -240,7 +239,7 @@ async def test_a_cancel_does_not_lose_the_tokens(
         await record(self, usage)
 
     async def use_tokens(brief: SlideBrief, *, meter: UsageMeter, **_: object) -> WrittenSlide:
-        meter.add(Usage(requests=1, input_tokens=10, output_tokens=5, total_tokens=15))
+        meter.add(TokenUsage(requests=1, input=10, output=5))
         return await written(brief)
 
     monkeypatch.setattr(UsageRepository, "record", slow_record)

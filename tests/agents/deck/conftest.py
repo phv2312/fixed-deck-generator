@@ -10,6 +10,7 @@ from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.decision import DecisionModel
 from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.engine.openai_engine import OpenAIEngine
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
 
 SECTION = '<section class="slide"><div class="t">T</div><div class="take">K</div></section>'
@@ -40,8 +41,8 @@ def brief(plan: Plan) -> SlideBrief:
     return SlideBrief.of(plan, plan.slides[0], [])
 
 
-def run_config(model: ScriptedModel) -> RunConfig:
-    return RunConfig(model=model, tracing_disabled=True)
+def engine(model: ScriptedModel) -> OpenAIEngine:
+    return OpenAIEngine(RunConfig(model=model, tracing_disabled=True))
 
 
 def make_writer(
@@ -58,7 +59,7 @@ def make_writer(
         DeckPrompts(),
         checker,
         reviewer,
-        run_config(model),
+        engine(model),
         max_attempts=max_attempts,
         concurrency=concurrency,
         decisions=decisions,

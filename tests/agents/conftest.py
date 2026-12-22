@@ -2,12 +2,13 @@ from collections.abc import AsyncIterator
 from unittest.mock import create_autospec
 
 import pytest
-from agents import Model, RunConfig
+from agents import RunConfig
 
 from decks import limits
 from decks.agents.context import DeckRuns, ProjectContext
 from decks.agents.deck.factories import build_deck_agent
 from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.engine.openai_engine import OpenAIEngine
 from decks.agents.interview.factories import build_interview_agent
 from decks.agents.models import StreamEvent
 from decks.agents.runner import ProjectRunner
@@ -40,14 +41,12 @@ def make_writer() -> SlideWriter:
 
 def make_context(
     repos: Repos,
-    model: Model | None = None,
     writer: SlideWriter | None = None,
     jobs: DeckRuns | None = None,
 ) -> ProjectContext:
     return ProjectContext.create(
         repos,
         writer=writer if writer is not None else make_writer(),
-        run_config=RunConfig(model=model, tracing_disabled=True),
         jobs=jobs,
     )
 
@@ -61,7 +60,7 @@ def make_runner(
     return runner_class(
         build_interview_agent(),
         build_deck_agent(),
-        run_config=run_config,
+        engine=OpenAIEngine(run_config),
         max_turns=max_turns,
     )
 

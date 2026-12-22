@@ -3,7 +3,6 @@ import json
 
 import pytest
 from agents.testing import ScriptedModel, assistant_message
-from agents.usage import Usage
 from pydantic import ValidationError
 
 from decks.agents.deck.models import Report, SlideBrief, SpawnOrder, WrittenSlide
@@ -21,6 +20,7 @@ from decks.jobs.repos import InboxRepository, JobStores
 from decks.jobs.services import DeckJobs
 from decks.models.plan import ContentBlock, PlannedSlideInput
 from decks.models.slides import Deck, Slide
+from decks.models.usage import TokenUsage
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import Issue, SlideHtml
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
@@ -406,7 +406,7 @@ async def test_a_slide_over_a_token_cap_is_held_with_a_question(  # FR-8
     ) -> WrittenSlide:
         for _attempt in range(2):
             await budget_check()  # type: ignore[operator]
-            meter.add(Usage(requests=1, input_tokens=100, total_tokens=100))
+            meter.add(TokenUsage(requests=1, input=100))
         return await written(brief)
 
     writer = fake_writer()

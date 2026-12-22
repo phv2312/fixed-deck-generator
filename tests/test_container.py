@@ -2,10 +2,13 @@ from pathlib import Path
 
 import pytest
 from agents import OpenAIResponsesModel
+from pydantic import ValidationError
 
+from decks.agents.engine.claude_engine import ClaudeEngine
+from decks.agents.engine.openai_engine import OpenAIEngine
 from decks.agents.trace_log import TraceLog
 from decks.container import Container
-from decks.settings import Settings
+from decks.settings import AgentBackend, Settings
 from decks.slides.chrome import Chrome
 
 
@@ -83,13 +86,49 @@ async def test_the_writer_settings_have_defaults_and_read_the_environment(
 async def test_the_reviewer_uses_its_own_deployment_or_the_one_of_the_writer(  # FR-19
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(Chrome, "find", staticmethod(lambda: "/bin/chrome"))
     async with Container(settings) as container:
-        assert container.reviewer_run_config is container.run_config
+        assert container.reviewer._engine is container.engine
     monkeypatch.setenv("AZURE_OPENAI_REVIEWER_DEPLOYMENT", "judge")
     async with Container(Settings()) as container:
-        model = container.reviewer_run_config.model
+        engine = container.reviewer._engine
+        assert isinstance(engine, OpenAIEngine)
+        model = engine._run_config.model
         assert isinstance(model, OpenAIResponsesModel)
         assert (model.model, container.openai_model.model) == ("judge", "gpt")
+
+
+@pytest.fixture
+def claude(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+    """The default backend, on a machine with no Azure settings."""
+    monkeypatch.delenv("DECKS_AGENT_BACKEND")
+    for name in ("ENDPOINT", "API_KEY", "API_VERSION", "DEPLOYMENT"):
+        monkeypatch.delenv(f"AZURE_OPENAI_{name}")
+    monkeypatch.setattr(Chrome, "find", staticmethod(lambda: "/bin/chrome"))
+    return monkeypatch
+
+
+async def test_claude_is_the_default_and_needs_no_azure(claude: pytest.MonkeyPatch) -> None:
+    claude.setenv("DECKS_CLAUDE_HARD_MODEL", "opus")
+    async with Container(Settings()) as container:
+        engines = [container.engine, container.deck_engine, container.reviewer._engine]
+        assert all(isinstance(e, ClaudeEngine) for e in engines)
+        assert (container.models.normal, container.models.hard) == ("sonnet", "opus")
+        assert container.slide_writer is not None and container.runner is not None
+    assert "azure_client" not in vars(container)
+
+
+@pytest.mark.parametrize("backend", list(AgentBackend))
+async def test_each_backend_has_an_engine(settings: Settings, backend: AgentBackend) -> None:
+    chosen = settings.model_copy(update={"agent_backend": backend})
+    async with Container(chosen) as container:
+        assert container.engine.KEY is backend
+
+
+def test_a_tape_needs_the_openai_backend(claude: pytest.MonkeyPatch) -> None:
+    claude.setenv("DECKS_TAPE_FILE", "tape.jsonl")
+    with pytest.raises(ValidationError, match="DECKS_TAPE_FILE"):
+        Settings()
 
 
 async def test_the_old_name_of_the_reviewer_switch_still_turns_it_off(

@@ -6,7 +6,7 @@ A **reviewer** judges each slide that a writer makes.
 
 ## The reviewer
 
-`SlideReviewer` (`decks/agents/deck/services/reviewer.py`) gets the picture of the slide, its HTML, its brief and the words of the user about it. It has no tools, so it cannot change anything. It has its own conversation, apart from that of the writer. It can use its own deployment (`AZURE_OPENAI_REVIEWER_DEPLOYMENT`).
+`SlideReviewer` (`decks/agents/deck/services/reviewer.py`) gets the picture of the slide, its brief and the words of the user about it. It has no tools, so it cannot change anything. It does not see the conversation of the writer. It can use its own deployment (`AZURE_OPENAI_REVIEWER_DEPLOYMENT`).
 
 It answers with a `Review`: `passed` and a list of findings. A `passed` answer with a `fix` or `ask` finding is refused.
 
@@ -16,7 +16,7 @@ It answers with a `Review`: `passed` and a list of findings. A `passed` answer w
 | `ask` | The user gets a question, after a run or an added slide. The writer does not try again for it. |
 | `note` | Nothing happens. No screen shows it. |
 
-The first message of a conversation has the brief and the whole HTML. A later one has only the changed lines of the HTML, the open findings and the new picture. A conversation lasts for one write of one slide.
+Each look is one new request: the brief and a picture 960 px wide, without the HTML. After a `fix`, the request also has the changed lines of the HTML and the open findings. It does not have the earlier looks, so a third look costs no more than a second one. The reviewer keeps these two things for one write of one slide.
 
 ## When there is no review
 

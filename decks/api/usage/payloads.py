@@ -14,18 +14,22 @@ class BudgetUpdate(BaseModel):
     budget: int = Field(
         gt=0,
         le=MAX_TOKEN_BUDGET.value,
-        description="Tokens that the project may use, input plus output.",
+        description="Tokens that the project may use. Input read from the cache does not count.",
     )
 
 
 class UsageResponse(BaseModel):
     """The tokens that a project used, and its budget."""
 
-    budget: int = Field(description="Tokens that the project may use, input plus output.")
+    budget: int = Field(
+        description="Tokens that the project may use. Input read from the cache does not count."
+    )
     input: int = Field(description="Input tokens used.")
     cached_input: int = Field(description="A part of `input` that the model read from its cache.")
     output: int = Field(description="Output tokens used.")
-    total: int = Field(description="Tokens used: `input` plus `output`.")
+    total: int = Field(
+        description="Tokens that count: `input` minus `cached_input`, plus `output`."
+    )
     remaining: int = Field(description="Tokens left. 0 when the budget is used up.")
     percent: float = Field(description="Share of the budget that is used, from 0 to 100.")
     exceeded: bool = Field(description="True when the project cannot start new AI work.")

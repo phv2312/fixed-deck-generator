@@ -56,7 +56,7 @@ flowchart LR
 | `decks/repos/` | The project repositories. |
 | `decks/jobs/` | The background run that generates a deck, and its SQLite store. |
 | `decks/prompting/` | The Jinja2 wrapper for prompts. |
-| `decks/settings.py` | Azure OpenAI, writer, reviewer and HTTP settings. |
+| `decks/settings.py` | Agent backend, writer, reviewer and HTTP settings. |
 | `decks/api/` | The HTTP API. See [http-api.md](http-api.md). |
 | `decks/exceptions.py` | `AppError`, the base class of all errors. |
 

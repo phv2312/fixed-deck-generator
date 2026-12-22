@@ -1,10 +1,18 @@
+from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from decks import limits
+
+
+class AgentBackend(StrEnum):
+    """What runs the agents."""
+
+    OPENAI = "openai"  # the OpenAI Agents SDK with Azure OpenAI
+    CLAUDE = "claude"  # the Claude Agent SDK with a Claude subscription
 
 
 class AzureOpenAISettings(BaseSettings):
@@ -24,6 +32,23 @@ class AzureOpenAISettings(BaseSettings):
     hard_deployment: str | None = None
     api: Literal["chat_completions", "responses"] = "responses"
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
+
+
+class ClaudeSettings(BaseSettings):
+    """Claude models. Read from ``DECKS_CLAUDE_*`` variables or from ``.env``."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="DECKS_CLAUDE_", env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    # The token of `claude setup-token`. None: the login of the Claude CLI on this machine.
+    oauth_token: SecretStr | None = Field(default=None, validation_alias="CLAUDE_CODE_OAUTH_TOKEN")
+    model: str = "sonnet"
+    reviewer_model: str | None = None  # None: the reviewer uses `model` too
+    # Writers of easy and of hard slides. None: those slides use `model` too.
+    easy_model: str | None = None
+    hard_model: str | None = None
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
 
 
 class Settings(BaseSettings):
@@ -60,7 +85,18 @@ class Settings(BaseSettings):
         default=True,
         validation_alias=AliasChoices("DECKS_REVIEWER_ENABLED", "DECKS_CRITIC_ENABLED"),
     )
-    azure: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
+    agent_backend: AgentBackend = AgentBackend.CLAUDE
+    claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
+    azure: AzureOpenAISettings | None = None  # read only for the openai backend
     title: str = "Slide Deck Generator"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
     json_logs: bool = False
+
+    @model_validator(mode="after")
+    def _read_backend(self) -> Self:
+        if self.agent_backend is AgentBackend.OPENAI:
+            self.azure = self.azure or AzureOpenAISettings()
+        elif self.tape_file is not None:
+            message = "DECKS_TAPE_FILE records only with DECKS_AGENT_BACKEND=openai"
+            raise ValueError(message)
+        return self

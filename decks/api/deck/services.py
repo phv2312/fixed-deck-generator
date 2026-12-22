@@ -1,7 +1,5 @@
 from collections.abc import Mapping
 
-from agents import RunConfig
-
 from decks import limits
 from decks.agents.context import ProjectContext
 from decks.agents.deck.services.generator import DeckGenerator
@@ -32,14 +30,12 @@ class DeckService:
         element_ai: ElementAiEditor,
         pages: DeckPages,
         writer: SlideWriter,
-        run_config: RunConfig,
         jobs: DeckJobs,
     ) -> None:
         self._repositories = repositories
         self._element_ai = element_ai
         self._pages = pages
         self._writer = writer
-        self._run_config = run_config
         self._jobs = jobs
 
     async def get(self, project_id: str) -> Deck:
@@ -159,7 +155,7 @@ class DeckService:
         self, repos: Repos, ops: SlideOps, after_id: str | None, instruction: str
     ) -> OpsResult:
         deck, plan = await repos.deck.get(), await repos.plan.get()
-        context = ProjectContext.create(repos, writer=self._writer, run_config=self._run_config)
+        context = ProjectContext.create(repos, writer=self._writer)
         try:
             result = await ops.insert(
                 SlidePlaceholder.html(BLANK_TITLE),

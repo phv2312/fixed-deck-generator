@@ -17,6 +17,12 @@ async def phase_of(repos: Repos) -> Phase:
     return (await repos.plan.get()).phase(await repos.project.phase())
 
 
+@pytest.fixture(autouse=True)
+def openai_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may reach a real model: the default backend would use the login of the machine."""
+    monkeypatch.setenv("DECKS_AGENT_BACKEND", "openai")
+
+
 @pytest.fixture
 async def repos(tmp_path: Path) -> Repos:
     return await make_repositories(tmp_path).create("demo", "Demo")

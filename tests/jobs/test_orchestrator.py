@@ -51,7 +51,6 @@ def make_orchestrator(
         stores.inbox,
         repositories,
         writer=writer,
-        run_config=run_config,
         locks=locks,
     )
 
@@ -183,7 +182,6 @@ async def test_the_orchestrator_reads_the_report_of_a_generation_and_fixes_it(
         stores.inbox,
         repositories,
         writer=writer,
-        run_config=run_config,
         locks=locks,
     )
 

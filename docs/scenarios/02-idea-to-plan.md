@@ -40,7 +40,7 @@ Start on the deck of [scenario 1](./01-create-a-deck.md). If you want rules for 
 ## If it fails
 
 - A red message shows in the chat: send your message again.
-- Nothing happens for some minutes: read the terminal of the API. Check the Azure values in `.env`.
+- Nothing happens for some minutes: read the terminal of the API. Check the token or the Azure values in `.env`.
 
 ## Known limits
 

@@ -1,12 +1,12 @@
 import re
 
-from agents import Agent, RunConfig, Runner
-from agents.exceptions import AgentsException
+from agents import Agent
 from agents.items import TResponseInputItem
 
 from decks import limits
 from decks.agents.element.prompts import ElementPrompts
-from decks.agents.exceptions import ElementEditFailedError
+from decks.agents.engine import AgentEngine
+from decks.agents.exceptions import ElementEditFailedError, ModelRunError
 from decks.agents.usage import BudgetCheck, UsageMeter
 from decks.slides.models import Issue
 
@@ -25,12 +25,12 @@ class ElementAiEditor:
     def __init__(
         self,
         agent: Agent[None],
-        run_config: RunConfig,
+        engine: AgentEngine,
         *,
         prompts: ElementPrompts | None = None,
     ) -> None:
         self._agent = agent
-        self._run_config = run_config
+        self._engine = engine
         self._prompts = prompts or ElementPrompts()
 
     async def edit(
@@ -52,23 +52,18 @@ class ElementAiEditor:
             if budget_check is not None:
                 await budget_check()
             try:
-                result = await Runner.run(
-                    self._agent,
-                    messages,
-                    run_config=self._run_config,
-                    max_turns=limits.SINGLE_ANSWER_TURNS.value,
-                )
-            except AgentsException as error:
+                answer = await self._engine.ask(self._agent, messages)
+            except ModelRunError as error:
                 meter.add_failed(error)
-                raise ElementEditFailedError(type(error).__name__) from error
-            meter.add(result.context_wrapper.usage)
-            fragment = _FENCE.sub("", str(result.final_output or "").strip()).strip()
+                raise ElementEditFailedError(error.kind) from error
+            meter.add(answer.usage)
+            fragment = _FENCE.sub("", str(answer.output or "").strip()).strip()
             issues = self._issues(fragment, whole=whole)
             if not issues:
                 return fragment
             cause = "; ".join(i.message for i in issues)[: limits.ERROR_DETAIL_CHARS.value]
             retry: TResponseInputItem = {"role": "user", "content": self._prompts.retry(issues)}
-            messages = [*result.to_input_list(), retry]
+            messages = [*answer.history, retry]
         raise ElementEditFailedError(cause)
 
     def _issues(self, fragment: str, *, whole: bool = False) -> list[Issue]:

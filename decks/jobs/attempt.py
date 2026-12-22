@@ -13,7 +13,7 @@ from decks import limits
 from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
-from decks.agents.exceptions import SlideReportedError
+from decks.agents.exceptions import ModelUnavailableError, SlideReportedError
 from decks.agents.usage import UsageMeter
 from decks.jobs.exceptions import TaskCycleError
 from decks.jobs.models import HoldCode, Question, Run, SlideTask
@@ -27,7 +27,12 @@ from decks.slides.models import SlideHtml
 
 logger = structlog.get_logger()
 
-TRANSIENT_ERRORS = (APIConnectionError, InternalServerError, RateLimitError)
+TRANSIENT_ERRORS = (
+    APIConnectionError,
+    InternalServerError,
+    RateLimitError,
+    ModelUnavailableError,
+)
 
 BUDGET_QUESTION = "Slide {slide_id} đã hết ngân sách token. Bạn muốn làm gì?"
 REPEATED_QUESTION = "Slide {slide_id} vẫn lỗi như cũ sau nhiều lần viết: {errors}. Làm gì tiếp?"

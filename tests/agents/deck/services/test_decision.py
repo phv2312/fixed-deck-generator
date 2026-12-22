@@ -13,8 +13,8 @@ from decks.agents.usage import UsageMeter
 from tests.agents.deck.conftest import (
     SECTION,
     autospec_checker,
+    engine,
     make_writer,
-    run_config,
 )
 
 REFUSAL = "I cannot make this slide without the figures."
@@ -22,7 +22,7 @@ REFUSAL = "I cannot make this slide without the figures."
 
 def decisions(model: ScriptedModel, *, timeout: float = 5) -> DecisionModel:
     agent = Agent[None](name="decision", instructions="one word")
-    return DecisionModel(agent, DeckPrompts(), run_config(model), timeout=timeout)
+    return DecisionModel(agent, DeckPrompts(), engine(model), timeout=timeout)
 
 
 async def decide(model: ScriptedModel, *, timeout: float = 5) -> str:

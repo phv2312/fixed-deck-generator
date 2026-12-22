@@ -35,8 +35,10 @@ class DeckPrompts:
     def reviewer(self) -> str:
         return self._templates.render("slide_reviewer.j2")
 
-    def review(self, brief: str, html: str) -> str:
-        return self._templates.render("slide_review.j2", brief=brief, html=html)
+    def review(self, brief: str) -> str:
+        return self._templates.render("slide_review.j2", brief=brief)
 
-    def review_again(self, changes: str, findings: list[Finding]) -> str:
-        return self._templates.render("slide_review_again.j2", changes=changes, findings=findings)
+    def review_again(self, brief: str, changes: str, findings: list[Finding]) -> str:
+        return self._templates.render(
+            "slide_review_again.j2", brief=brief, changes=changes, findings=findings
+        )

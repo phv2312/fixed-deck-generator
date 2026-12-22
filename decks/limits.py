@@ -22,13 +22,18 @@ PLAN_CHECKS = Cap(3, "the first final_check and two revisions; more does not end
 
 # One answer of a model
 SINGLE_ANSWER_TURNS = Cap(1, "a writer, reviewer, element or picture call is one answer")
+SCHEMA_ANSWER_TURNS = Cap(4, "Claude fills a schema with a tool call, and may correct it")
 ELEMENT_ATTEMPTS = Cap(2, "the first try and one retry; the user waits for this edit")
 ERROR_DETAIL_CHARS = Cap(120, "enough of an error to know it, without a model reply in it")
 DESCRIBE_SECONDS = Cap(20.0, "an upload must not wait longer for its description")
 DECISION_SECONDS = Cap(15.0, "a decision that is slower than this is not worth its wait")
 DECISION_TEXT_CHARS = Cap(4_000, "a decision needs the start of a text, not all of it")
 
+# Pictures for the reviewer
+REVIEW_PICTURE_WIDTH = Cap(960, "a slide of 1280 px stays readable, and the picture costs less")
+
 # Writers and runs
+CLAUDE_CACHE_SECONDS = Cap(3600.0, "Claude keeps a cached prompt for one hour after its last use")
 WRITER_ATTEMPTS = Cap(3, "content errors that remain after three tries rarely go away")
 ESCALATIONS = Cap(2, "there are two stronger levels at most, inside the writer attempts")
 WRITER_CONCURRENCY = Cap(4, "more slides at once hit the rate limit of the model service")
