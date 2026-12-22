@@ -15,6 +15,9 @@ from typing import Protocol
 from decks import limits
 
 SANDBOX_EXEC = Path("/usr/bin/sandbox-exec")
+# The system calls of System V shared memory, semaphores and message queues (251 to 265). Their
+# objects outlive the process, and `(deny ipc-sysv*)` does not stop them.
+SYSV_IPC = " ".join(f"(syscall-number {number})" for number in range(251, 266))
 CHILD = Path(__file__).with_name("child.py")
 
 
@@ -64,6 +67,7 @@ class SandboxExecRunner(ProcessRunner):
         # though the profile denies by default. The dynamic loader reads the entry `/`.
         return (
             "(version 1)(deny default)(deny process-info*)"
+            f"(deny syscall-unix {SYSV_IPC})"
             f"(allow process-exec (literal {python}))"
             f'(allow file-read* (literal "/") (literal {python}) (literal {shared})'
             f' (subpath {standard}) (subpath "/usr/lib"))'

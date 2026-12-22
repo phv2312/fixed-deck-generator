@@ -2,7 +2,8 @@
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from functools import partial
 from uuid import uuid4
 
@@ -103,8 +104,8 @@ class Programs:
         """Write a program for ``goal`` and run it in the background."""
         if self._runner is None:
             raise ProgramsUnavailableError
-        repos = await self._repositories.for_project(project_id)
         async with self._locks[project_id]:
+            repos = await self._repositories.for_project(project_id)
             latest = await self._store.latest(project_id)
             if latest is not None and latest.active:
                 raise ProgramRunningError(project_id)
@@ -131,20 +132,30 @@ class Programs:
             return program
 
     async def cancel(self, project_id: str) -> Program | None:
-        await self._repositories.for_project(project_id)
         async with self._locks[project_id]:
-            await self._stop(project_id)
-            program = await self._store.latest(project_id)
-            if program is not None and program.active:
-                await self._questions.close_program(project_id, program.id)
-                program.status, program.question_id = "cancelled", None
-                await self._store.save(program)
-            return program
+            await self._repositories.for_project(project_id)
+            return await self._cancel(project_id)
+
+    @asynccontextmanager
+    async def stopped(self, project_id: str) -> AsyncGenerator[None]:
+        """Cancel the program of the project, and start none inside the block."""
+        async with self._locks[project_id]:
+            await self._cancel(project_id)
+            yield
+
+    async def _cancel(self, project_id: str) -> Program | None:
+        await self._stop(project_id)
+        program = await self._store.latest(project_id)
+        if program is not None and program.active:
+            await self._questions.close_program(project_id, program.id)
+            program.status, program.question_id = "cancelled", None
+            await self._store.save(program)
+        return program
 
     async def answered(self, project_id: str) -> None:
         """Go on with, or stop, a waiting program whose question was answered."""
-        repos = await self._repositories.for_project(project_id)
         async with self._locks[project_id]:
+            repos = await self._repositories.for_project(project_id)
             program = await self._store.latest(project_id)
             if program is None or program.status != "waiting" or program.question_id is None:
                 return

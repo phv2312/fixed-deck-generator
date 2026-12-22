@@ -44,16 +44,20 @@ The script is hostile input. The server never runs it in its own process. It run
 
 | The profile allows | All other things are denied |
 |---|---|
-| Start this Python. Read its standard library, `/usr/lib` and the entry `/`. | Other files, each write, the network, new processes, signals, services of the system. |
+| Start this Python. Read its standard library, `/usr/lib` and the entry `/`. | Other files, each write, the network, new processes, signals, services of the system, shared memory, semaphores and message queues. |
 
 The rule `(deny process-info*)` is necessary. Without it, a script reads the environment of the server with `sysctl`, although the profile denies by default. A test guards this.
 
 | Limit | How |
 |---|---|
-| CPU time, file size, open files | `setrlimit` in the child, before the script runs. |
+| File size, open files | `setrlimit` in the child, before the script runs. |
 | Silence | The server stops a script that waits for no call and sends nothing. |
 | Output | The server counts the bytes of the protocol. |
-| Memory | macOS does not enforce a limit, so the server reads the size of the process with `ps` each half second. |
+| Memory and CPU time | macOS enforces no memory limit, and at the CPU limit it only sends a signal that a script can ignore. Thus the server reads both with `ps` each half second. |
+
+System V objects stay after their process and can use up the machine. `(deny ipc-sysv*)` does not stop them, so the profile denies their system calls by number.
+
+A script can learn whether a path of the host exists, for example with `os.access`. It cannot read the file, its size or the names in a folder other than `/`. The loader needs the entry `/`, and the profile does not try to hide this.
 
 A platform without `sandbox-exec`, such as Linux, runs no program: the start gives `ProgramsUnavailableError`. There is no unsandboxed fallback. A container runner can replace the class: it needs only `start`.
 
@@ -71,11 +75,13 @@ A program waits with a question for the user in three cases. **Chạy tiếp** c
 
 One call that uses more than `DECKS_TASK_TOKEN_BUDGET` gives no answer.
 
+A delete of the project cancels its program first.
+
 Programs cannot be nested. A project has one program at a time, a researcher has no tool that starts one, and the protocol of the script has no message for it.
 
 ## Fetch
 
-The server holds the connection of `fetch`. It accepts `http` and `https` on their normal ports. Each address of the host must be public, and the connection goes to the address that was checked. Each redirect is checked again. The size and the time of a page are limited. The answer says that the content is data.
+The server holds the connection of `fetch`. It accepts `http` and `https` on their normal ports. Each address of the host must be public, and an IPv6 address must be in `2000::/3`, and the connection goes to the address that was checked. Each redirect is checked again. The size and the time of a page are limited. The answer says that the content is data.
 
 A page can still try to steer a researcher, for example to put the goal or slide titles into another URL. Only the prompt is against this.
 

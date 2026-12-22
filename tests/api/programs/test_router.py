@@ -9,6 +9,7 @@ from httpx import AsyncClient
 
 from decks.api.programs import router as programs
 from decks.container import Container
+from decks.jobs.repos import ProgramRepository
 from tests.programs.conftest import TRUSTED
 
 
@@ -71,6 +72,24 @@ async def test_a_server_without_a_sandbox_refuses_a_program(
     response = await client.post(f"/api/v1/projects/{project_id}/program", json={"goal": "x"})
 
     assert (response.status_code, response.json()["code"]) == (409, "ProgramsUnavailableError")
+
+
+async def test_a_delete_of_the_project_cancels_its_program(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    fake(app, "import time\ntime.sleep(20)")
+    container: Container = app.state.container
+    project_id = await create(client)
+    await client.post(f"/api/v1/projects/{project_id}/program", json={"goal": "Wait"})
+
+    deleted = await client.delete(f"/api/v1/projects/{project_id}")
+
+    assert deleted.status_code == 204
+    store = ProgramRepository(container.settings.projects_root / "runs.db")
+    program = await store.latest(project_id)
+    assert program is not None and program.status == "cancelled"
+    assert await store.active() == []  # nothing for a restart to go on with
+    assert all(task.done() for task in container.programs._tasks.values())
 
 
 def test_every_route_is_documented() -> None:

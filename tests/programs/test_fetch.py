@@ -1,8 +1,13 @@
 import json
 import socket
+import ssl
+import subprocess
 import threading
+import time
 from collections.abc import Iterator
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -85,6 +90,9 @@ class Internet:
         "http://[::ffff:127.0.0.1]/",
         "http://[64:ff9b::7f00:1]/",
         "http://[2002:7f00:1::]/",
+        "http://[::127.0.0.1]/",
+        "http://[fec0::1]/",
+        "http://[5f00::1]/",
     ],
 )
 def test_localhost_and_internal_addresses_are_refused(url: str) -> None:  # FR-34
@@ -158,3 +166,47 @@ def test_a_server_that_does_not_end_is_cut(monkeypatch: pytest.MonkeyPatch) -> N
 
         with pytest.raises(FetchError):
             internet.fetcher().fetch("http://news.test/")
+
+
+def drip(listener: socket.socket, context: ssl.SSLContext, stop: threading.Event) -> None:
+    """Answer one TLS request with a header that does not end, one byte at a time."""
+    client, _ = listener.accept()
+    with suppress(OSError), context.wrap_socket(client, server_side=True) as secured:
+        secured.recv(1024)
+        secured.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
+        for _ in range(100):  # five seconds, if nobody cuts the connection
+            if stop.wait(0.05):
+                return
+            secured.sendall(b"a")
+
+
+def test_a_tls_server_that_drips_bytes_is_cut(  # FR-34
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    certificate, key = tmp_path / "cert.pem", tmp_path / "key.pem"
+    subprocess.run(
+        [
+            *("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1"),
+            *("-subj", "/CN=news.test", "-addext", "subjectAltName=DNS:news.test"),
+            *("-keyout", str(key), "-out", str(certificate)),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.load_cert_chain(certificate, key)
+    client = ssl.create_default_context(cafile=str(certificate))
+    monkeypatch.setattr(ssl, "create_default_context", lambda: client)
+    monkeypatch.setattr(limits, "FETCH_SECONDS", limits.Cap(0.5, "test"))
+    stop = threading.Event()
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        thread = threading.Thread(target=drip, args=(listener, server, stop))
+        thread.start()
+        started = time.monotonic()
+        try:
+            with suppress(FetchError):  # a cut header can also read as an empty page
+                Internet(listener.getsockname()[1]).fetcher().fetch("https://news.test/")
+            assert time.monotonic() - started < 3
+        finally:
+            stop.set()
+            thread.join()

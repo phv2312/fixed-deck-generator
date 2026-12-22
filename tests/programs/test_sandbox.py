@@ -1,24 +1,30 @@
+import _posixshmem
 import asyncio
+import ctypes
 import json
+import random
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
 from pytest_mock import MockerFixture
 
+from decks import limits
 from decks.programs.exceptions import ProgramFailedError
 from decks.programs.models import Program
 from decks.programs.runner import SandboxExecRunner, sandbox_runner
-from decks.programs.session import ProgramSession
+from decks.programs.session import Answer, ProgramSession
 
 sandboxed = pytest.mark.skipif(sandbox_runner() is None, reason="needs macOS sandbox-exec")
 
 
-async def run(script: str, *, silent_seconds: float = 20) -> object:
-    program = Program(id="p", project_id="demo", goal="g", script=script, token_bound=1)
+async def ok(*_: object) -> str:
+    return "ok"
 
-    async def answer(*_: object) -> str:
-        return "ok"
+
+async def run(script: str, *, silent_seconds: float = 20, answer: Answer = ok) -> object:
+    program = Program(id="p", project_id="demo", goal="g", script=script, token_bound=1)
 
     async def save(_: Program) -> None:
         pass
@@ -164,3 +170,83 @@ def test_a_platform_without_a_sandbox_has_no_runner(
 @sandboxed
 async def test_the_output_of_a_script_is_data() -> None:
     assert json.dumps(await run("result = {'a': [1]}")) == '{"a": [1]}'
+
+
+@sandboxed
+async def test_a_script_cannot_switch_off_the_cpu_cap(  # FR-31
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(limits, "PROGRAM_CPU_SECONDS", limits.Cap(1, "test"))
+    script = "import signal\nsignal.signal(signal.SIGXCPU, signal.SIG_IGN)\nwhile True: pass"
+
+    with pytest.raises(ProgramFailedError, match="too much CPU"):
+        await run(script, silent_seconds=15)
+
+
+IPC_CREAT, IPC_RMID = 0o1000, 0
+
+
+@sandboxed
+async def test_a_script_cannot_create_system_v_objects() -> None:  # FR-31
+    libc = ctypes.CDLL(None, use_errno=True)
+    key = random.randrange(1 << 20, 1 << 30)  # a key that only this test uses
+    script = f"""
+import os
+class Release:
+    release = "27.0.0"
+os.uname = lambda: Release  # ctypes asks for it at import
+import ctypes
+libc = ctypes.CDLL(None, use_errno=True)
+libc.syscall.argtypes = [ctypes.c_int]
+result = [
+    libc.shmget({key}, 4096, {IPC_CREAT | 0o600}),
+    libc.semget({key}, 1, {IPC_CREAT | 0o600}),
+    libc.msgget({key}, {IPC_CREAT | 0o600}),
+    libc.syscall(265, *map(ctypes.c_int, ({key}, 4096, {IPC_CREAT | 0o600}))),
+]
+"""
+    try:
+        result = await run(script)
+
+        assert result == [-1, -1, -1, -1]
+        left = [libc.shmget(key, 0, 0), libc.semget(key, 0, 0), libc.msgget(key, 0)]
+        assert left == [-1, -1, -1]
+    finally:  # remove what a failed test left
+        if (found := libc.shmget(key, 0, 0)) != -1:
+            libc.shmctl(found, IPC_RMID, None)
+        if (found := libc.semget(key, 0, 0)) != -1:
+            libc.semctl(found, 0, IPC_RMID)
+        if (found := libc.msgget(key, 0)) != -1:
+            libc.msgctl(found, IPC_RMID, None)
+
+
+@sandboxed
+async def test_a_script_cannot_create_posix_shared_objects() -> None:  # FR-31
+    name = f"/deck-test-{random.randrange(1 << 30)}"
+    script = attempt(
+        "import _posixshmem, os\n"
+        f"_posixshmem.shm_open({name!r}, os.O_CREAT | os.O_RDWR, mode=0o600)"
+    )
+    try:
+        assert await run(script) == "PermissionError"
+    finally:
+        with suppress(FileNotFoundError):
+            _posixshmem.shm_unlink(name)
+
+
+@sandboxed
+@pytest.mark.parametrize("answer_chars", [10, 40_000], ids=["repeated", "large"])
+async def test_the_results_of_earlier_tasks_are_bounded(answer_chars: int) -> None:  # FR-31
+    prompts: list[str] = []
+    script = """
+first, other = task("first"), task("other")
+result = task("second", after=[first, other] * 50_000).result()
+"""
+
+    async def answer(kind: str, prompt: str, schema: object) -> str:
+        prompts.append(prompt)
+        return "x" * answer_chars
+
+    await run(script, answer=answer)
+
+    assert len(prompts[2]) <= min(limits.PROGRAM_PROMPT_CHARS.value, 2 * answer_chars) + 200
