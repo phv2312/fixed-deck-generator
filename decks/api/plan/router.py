@@ -1,11 +1,11 @@
 from fastapi import APIRouter
 
 from decks.api.deps import ProjectLock
+from decks.api.payloads import ProjectId
 from decks.api.plan.deps import PlanServiceDep
 from decks.api.plan.openapi.descriptions import PlanDocs
 from decks.api.plan.openapi.responses import PlanResponses
 from decks.api.plan.payloads import PlanResponse
-from decks.api.projects.payloads import ProjectId
 
 router = APIRouter()
 

@@ -62,7 +62,7 @@ The examples are in `decks/agents/deck/fewshot/`. Each has a `.json` input and a
 
 ## Without a run
 
-`DeckGenerator.rewrite(plan, slide_id, instruction, directives=...)` writes one slide in the request. Only the "add a slide with AI" action of the editor uses it. `DeckGenerator.set_theme` changes the theme of the plan and the deck and checks every slide. No model writes: slides name colors only by CSS variables.
+`DeckGenerator.rewrite(plan, slide_id, instruction, directives=...)` writes one slide in the request. Only the "add a slide with AI" action of the editor uses it. `DeckChecks.set_theme` changes the theme of the plan and the deck and checks every slide. No model writes: slides name colors only by CSS variables.
 
 ## Token budget
 

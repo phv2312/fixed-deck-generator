@@ -155,7 +155,7 @@ class DeckService:
         self, repos: Repos, ops: SlideOps, after_id: str | None, instruction: str
     ) -> OpsResult:
         deck, plan = await repos.deck.get(), await repos.plan.get()
-        context = ProjectContext.create(repos, writer=self._writer)
+        context = ProjectContext.create(repos, checker=self._writer.checker)
         try:
             result = await ops.insert(
                 SlidePlaceholder.html(BLANK_TITLE),
@@ -165,7 +165,7 @@ class DeckService:
             )
             # The writer must see the slide at its place, so move it before it draws.
             await self._place_first(ops, result.slide_id, after_id, deck)
-            written = await DeckGenerator.from_context(context).rewrite(
+            written = await DeckGenerator.from_context(context, self._writer).rewrite(
                 await repos.plan.get(),
                 result.slide_id,
                 instruction,

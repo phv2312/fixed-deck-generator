@@ -5,11 +5,12 @@ from agents.tool_context import ToolContext
 from pydantic import BaseModel, Field
 
 from decks.agents.context import DeckRuns, ProjectContext
-from decks.agents.deck.models import CheckReport, SpawnOrder
-from decks.agents.deck.services.generator import DeckGenerator
+from decks.agents.deck.models import CheckReport
+from decks.agents.deck.services.deck_checks import DeckChecks
 from decks.agents.exceptions import DeckJobsMissingError, NoUserMessageError
 from decks.agents.tool_errors import tool_error
 from decks.models.memory import KnowledgeEntry
+from decks.models.orders import SpawnOrder
 from decks.models.plan import PlannedSlideInput
 from decks.models.theme import ThemeName
 from decks.repos.exceptions import SlideNotFoundError
@@ -99,7 +100,7 @@ async def set_theme(ctx: ToolContext[ProjectContext], theme: ThemeName) -> str:
     """Change the theme of the deck and check every slide in it."""
     context = ctx.context
     async with context.edit_lock:
-        report = await DeckGenerator.from_context(context).set_theme(theme)
+        report = await DeckChecks.from_context(context).set_theme(theme)
     return report.model_dump_json()
 
 
@@ -128,7 +129,7 @@ async def status(
         if slide is None:
             raise SlideNotFoundError(slide_id)
         slides, html = [slide], slide.html
-    check = await DeckGenerator.from_context(context).check(slides, deck.theme)
+    check = await DeckChecks.from_context(context).check(slides, deck.theme)
     return StatusReport(tasks=tasks, check=check, html=html).model_dump_json()
 
 

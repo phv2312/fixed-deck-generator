@@ -3,23 +3,20 @@ from contextlib import nullcontext
 from typing import Self
 
 from decks.agents.context import ProjectContext
-from decks.agents.deck.models import CheckReport, SlideBrief, WrittenSlide
+from decks.agents.deck.models import SlideBrief, WrittenSlide
 from decks.agents.deck.services.images import SlideImages
 from decks.agents.deck.services.placeholder import SlidePlaceholder
 from decks.agents.deck.services.writer import ReviewStage, SlideWriter
 from decks.agents.exceptions import PlanIncompleteError, PlanNotApprovedError
-from decks.agents.models import SlideIssue
 from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
 from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Slide
-from decks.models.theme import ThemeName
 from decks.repos import Repos
 from decks.repos.exceptions import SlideNotFoundError
-from decks.slides.models import SlideHtml
 
 
 class DeckGenerator:
-    """Write the slides of the deck of an approved plan, and check them."""
+    """Write the slides of the deck of an approved plan."""
 
     def __init__(
         self,
@@ -38,8 +35,8 @@ class DeckGenerator:
         self._budget_check = budget_check
 
     @classmethod
-    def from_context(cls, ctx: ProjectContext) -> Self:
-        return cls(ctx.repos, ctx.writer, meter=ctx.meter, budget_check=ctx.ensure_budget)
+    def from_context(cls, ctx: ProjectContext, writer: SlideWriter) -> Self:
+        return cls(ctx.repos, writer, meter=ctx.meter, budget_check=ctx.ensure_budget)
 
     async def rewrite(
         self, plan: Plan, slide_id: str, instruction: str, *, directives: list[str] | None = None
@@ -63,23 +60,6 @@ class DeckGenerator:
         slide = Slide(id=slide_id, html=written.html.text)
         await self._deck.commit(deck.with_slide(index, slide))
         return written
-
-    async def set_theme(self, theme: ThemeName) -> CheckReport:
-        """Set the theme of the plan and the deck, and check every slide in it."""
-        plan = await self._plan.commit((await self._plan.get()).add_meta("theme", theme))
-        deck = await self._deck.find()
-        if deck is None:
-            return CheckReport.of([])
-        await self._deck.commit(deck.model_copy(update={"theme": plan.effective_theme}))
-        return await self.check(deck.slides, plan.effective_theme)
-
-    async def check(self, slides: list[Slide], theme: ThemeName) -> CheckReport:
-        """The layout problems of ``slides``."""
-        sections = [SlideHtml(text=s.html) for s in slides]
-        checks = await self._writer.checker.check_all(sections, theme)
-        return CheckReport.of(
-            [SlideIssue.of(s.id, i) for s, found in zip(slides, checks, strict=True) for i in found]
-        )
 
     @staticmethod
     def require_ready(plan: Plan) -> None:

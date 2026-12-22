@@ -1,6 +1,6 @@
-from decks.agents.deck.models import SpawnOrder
 from decks.agents.exceptions import DeckBeingWrittenError, RunCancelledError, UnaskedRedrawError
 from decks.jobs.models import Run
+from decks.models.orders import SpawnOrder
 from decks.models.plan import Plan
 from decks.repos import Repos
 from decks.repos.exceptions import DeckMissingError, SlideNotFoundError

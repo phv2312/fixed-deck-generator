@@ -6,8 +6,8 @@ from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks.agents.context import DeckRuns, ProjectContext
 from decks.agents.deck.factories import build_deck_agent
-from decks.agents.deck.models import SpawnOrder
 from decks.agents.exceptions import PlanNotApprovedError
+from decks.models.orders import SpawnOrder
 from decks.models.plan import Plan
 from decks.models.slides import Deck, Slide
 from decks.repos import Repos

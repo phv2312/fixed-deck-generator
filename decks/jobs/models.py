@@ -9,8 +9,9 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from decks import limits
-from decks.agents.deck.models import Report, Review, SpawnOrder
+from decks.agents.deck.models import Report, Review
 from decks.jobs.exceptions import TaskCycleError
+from decks.models.orders import SpawnOrder
 from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Deck, Slide
 from decks.models.theme import ThemeName

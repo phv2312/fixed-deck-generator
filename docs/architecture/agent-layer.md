@@ -101,6 +101,7 @@ After the approval, the deck agent has no plan tool. It directs the writers: it 
 | Deck agent | Directs the writers. Tools: `spawn_writer`, `steer`, `set_theme`, `status`, `ask_user`, `close`. | `agents/deck/` |
 | `DeckJobs`, `Orchestrator` | Run the writers in the background, and wake the deck agent for their reports. | `jobs/` |
 | `DeckGenerator`, `SlideWriter`, `SlideReviewer` | Write and review the slides. | `agents/deck/services/` |
+| `DeckChecks` | Checks the slides of a deck and changes its theme. | `agents/deck/services/deck_checks.py` |
 | `SlideOps` | Adds, copies, removes and moves slides. | `agents/deck/services/slide_ops.py` |
 | `ElementAiEditor` | Changes one element with an instruction. | `agents/element/` |
 | Picture description | Writes the `alt` of an upload. | `agents/upload/` |

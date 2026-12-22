@@ -7,12 +7,13 @@ import pytest
 from openai import APIConnectionError
 
 from decks import limits
-from decks.agents.deck.models import SlideBrief, SpawnOrder, WrittenSlide
+from decks.agents.deck.models import SlideBrief, WrittenSlide
 from decks.agents.exceptions import RunCancelledError, UnaskedRedrawError
 from decks.jobs.attempt import RunLimits, SlideAttempt
 from decks.jobs.models import JOBS, ORCHESTRATOR
 from decks.jobs.repos import InboxRepository, JobStores
 from decks.jobs.services import DeckJobs
+from decks.models.orders import SpawnOrder
 from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.exceptions import ChromeFailedError

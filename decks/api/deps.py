@@ -5,7 +5,7 @@ from fastapi import Depends, Request
 
 from decks.agents.exceptions import TurnInProgressError
 from decks.api.exceptions import ContainerNotStartedError
-from decks.api.projects.payloads import ProjectId
+from decks.api.payloads import ProjectId
 from decks.container import Container
 
 

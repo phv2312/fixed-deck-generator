@@ -3,12 +3,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol, Self
 
-from decks.agents.deck.models import SpawnOrder
-from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.events import EventSink
 from decks.agents.usage import UsageMeter
+from decks.models.orders import SpawnOrder
+from decks.models.theme import ThemeName
 from decks.models.usage import TokenUsage
 from decks.repos import Repos
+from decks.slides.models import Issue, SlideHtml
 
 
 class DeckRuns(Protocol):
@@ -37,11 +38,17 @@ class DeckRuns(Protocol):
     async def ack(self, ids: list[int]) -> None: ...
 
 
+class LayoutChecks(Protocol):
+    """The checks of slides that need no model."""
+
+    async def check_all(self, slides: list[SlideHtml], theme: ThemeName) -> list[list[Issue]]: ...
+
+
 @dataclass
 class ProjectContext:
     repos: Repos
     sink: EventSink
-    writer: SlideWriter
+    checker: LayoutChecks
     jobs: DeckRuns | None = None  # only a turn of an agent can direct writers
     request: str = ""  # the message of the user that this turn answers
     meter: UsageMeter = field(default_factory=UsageMeter)  # tokens of this turn, not stored yet
@@ -75,7 +82,7 @@ class ProjectContext:
         cls,
         repos: Repos,
         *,
-        writer: SlideWriter,
+        checker: LayoutChecks,
         sink: EventSink | None = None,
         jobs: DeckRuns | None = None,
     ) -> Self:
@@ -83,6 +90,6 @@ class ProjectContext:
         return cls(
             repos=repos,
             sink=sink if sink is not None else EventSink(),
-            writer=writer,
+            checker=checker,
             jobs=jobs,
         )

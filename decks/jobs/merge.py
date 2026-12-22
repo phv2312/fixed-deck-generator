@@ -1,4 +1,4 @@
-from decks.agents.deck.services.generator import DeckGenerator
+from decks.agents.deck.services.deck_checks import DeckChecks
 from decks.agents.deck.services.writer import SlideWriter
 from decks.jobs.models import ORCHESTRATOR, Question, Run
 from decks.jobs.repos import JobStores
@@ -42,7 +42,9 @@ class DeckMerge:
     async def _recheck(self, deck: Deck) -> None:
         """Check every slide in the new theme, and report what is wrong."""
         try:
-            report = await DeckGenerator(self._repos, self._writer).check(deck.slides, deck.theme)
+            report = await DeckChecks(self._repos, self._writer.checker).check(
+                deck.slides, deck.theme
+            )
         except ChromeFailedError as error:  # the deck is saved: the run did not fail
             found = [("deck", "unchecked", f"not checked in the new theme: {error}")]
         else:

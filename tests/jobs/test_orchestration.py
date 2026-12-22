@@ -5,8 +5,8 @@ import pytest
 from agents.testing import ScriptedModel, assistant_message
 from pydantic import ValidationError
 
-from decks.agents.deck.models import Report, SlideBrief, SpawnOrder, WrittenSlide
-from decks.agents.deck.services.generator import DeckGenerator
+from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
+from decks.agents.deck.services.deck_checks import DeckChecks
 from decks.agents.usage import UsageMeter
 from decks.jobs.exceptions import TaskCycleError
 from decks.jobs.models import (
@@ -18,6 +18,7 @@ from decks.jobs.models import (
 )
 from decks.jobs.repos import InboxRepository, JobStores
 from decks.jobs.services import DeckJobs
+from decks.models.orders import SpawnOrder
 from decks.models.plan import ContentBlock, PlannedSlideInput
 from decks.models.slides import Deck, Slide
 from decks.models.usage import TokenUsage
@@ -219,8 +220,7 @@ async def test_a_theme_change_during_a_run_recolors_and_rechecks_the_deck(  # FR
     writer = fake_writer(wait)
     jobs = make_jobs(stores, repositories, writer)
     await spawn(jobs)
-    generator = DeckGenerator(project, writer)
-    await generator.set_theme("orange")
+    await DeckChecks(project, writer.checker).set_theme("orange")
     release.set()
     await finished(jobs)
 

@@ -3,13 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from decks.api.deps import ProjectLock
-from decks.api.payloads import PageQuery, PageResponse
+from decks.api.payloads import PageQuery, PageResponse, ProjectId
 from decks.api.projects.deps import ProjectServiceDep
 from decks.api.projects.openapi.descriptions import ProjectDocs
 from decks.api.projects.openapi.responses import ProjectResponses
 from decks.api.projects.payloads import (
     ProjectCreate,
-    ProjectId,
     ProjectResponse,
 )
 

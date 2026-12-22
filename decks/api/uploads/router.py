@@ -3,8 +3,7 @@ from http import HTTPStatus
 from fastapi import APIRouter, Response, UploadFile
 
 from decks.api.deps import ProjectLock
-from decks.api.payloads import PageResponse
-from decks.api.projects.payloads import ProjectId
+from decks.api.payloads import PageResponse, ProjectId
 from decks.api.uploads.deps import UploadServiceDep
 from decks.api.uploads.openapi.descriptions import UploadDocs
 from decks.api.uploads.openapi.responses import UploadResponses

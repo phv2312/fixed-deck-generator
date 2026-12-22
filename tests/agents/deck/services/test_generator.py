@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from decks.agents.deck.models import SlideBrief, WrittenSlide
+from decks.agents.deck.services.deck_checks import DeckChecks
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.exceptions import PlanNotApprovedError
@@ -22,7 +23,7 @@ def written(text: str = SECTION, issues: list[Issue] | None = None) -> WrittenSl
 
 
 def generator(repos: Repos, writer: SlideWriter) -> DeckGenerator:
-    return DeckGenerator.from_context(make_context(repos, writer=writer))
+    return DeckGenerator.from_context(make_context(repos), writer)
 
 
 async def built_deck(repos: Repos, plan: Plan) -> None:
@@ -64,7 +65,7 @@ async def test_set_theme_recolors_the_deck_and_checks_every_slide(repos: Repos, 
     writer = make_writer()
     writer.checker.check_all = AsyncMock(return_value=[[], [Issue(code="contrast", message="x")]])
 
-    report = await generator(repos, writer).set_theme("orange")
+    report = await DeckChecks(repos, writer.checker).set_theme("orange")
 
     deck, saved = await repos.deck.get(), await repos.plan.get()
     assert (deck.theme, saved.theme, saved.approved) == ("orange", "orange", True)

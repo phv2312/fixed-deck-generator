@@ -46,7 +46,7 @@ def make_context(
 ) -> ProjectContext:
     return ProjectContext.create(
         repos,
-        writer=writer if writer is not None else make_writer(),
+        checker=(writer if writer is not None else make_writer()).checker,
         jobs=jobs,
     )
 

@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import structlog
 
-from decks.agents.deck.models import Review, SpawnOrder
+from decks.agents.deck.models import Review
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.exceptions import NoRunningWriterError
@@ -19,6 +19,7 @@ from decks.jobs.models import JOBS, ORCHESTRATOR, CallTally, Command, Question, 
 from decks.jobs.orders import OrderCheck
 from decks.jobs.pool import WorkerPool
 from decks.jobs.repos import JobStores
+from decks.models.orders import SpawnOrder
 from decks.repos import ProjectRepositories
 from decks.repos.exceptions import SlideNotFoundError
 

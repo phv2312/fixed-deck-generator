@@ -19,7 +19,7 @@ from decks.api.deck.payloads import (
 )
 from decks.api.deps import ProjectLock
 from decks.api.etags import CACHE_CONTROL, ETags
-from decks.api.projects.payloads import ProjectId
+from decks.api.payloads import ProjectId
 
 router = APIRouter()
 

@@ -4,7 +4,7 @@ from decks.api.memory.deps import MemoryServiceDep
 from decks.api.memory.openapi.descriptions import MemoryDocs
 from decks.api.memory.openapi.responses import MemoryResponses
 from decks.api.memory.payloads import DirectivesUpdate, KnowledgeCreate, MemoryResponse
-from decks.api.projects.payloads import ProjectId
+from decks.api.payloads import ProjectId
 
 router = APIRouter()
 

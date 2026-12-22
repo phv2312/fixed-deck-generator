@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from decks.api.deps import ProjectLock
-from decks.api.projects.payloads import ProjectId
+from decks.api.payloads import ProjectId
 from decks.api.runs.deps import DeckJobsDep, OrchestratorDep
 from decks.api.runs.openapi.descriptions import RunDocs
 from decks.api.runs.openapi.responses import RunResponses

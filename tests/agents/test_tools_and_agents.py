@@ -27,7 +27,7 @@ def _interviewer() -> Agent[ProjectContext]:
 
 
 async def test_interviewer_records_a_fact_and_replies(repos: Repos) -> None:
-    ctx = make_context(repos, ScriptedModel([]))
+    ctx = make_context(repos)
     script = ScriptedModel(
         [
             [function_call("set_meta", {"keys": ["audience"], "values": ["board"]}, call_id="c2")],
@@ -49,7 +49,7 @@ async def test_interviewer_records_a_fact_and_replies(repos: Repos) -> None:
 
 
 async def test_question_ends_the_turn_and_emits_event(repos: Repos) -> None:
-    ctx = make_context(repos, ScriptedModel([]))
+    ctx = make_context(repos)
     script = ScriptedModel(
         [
             [
@@ -84,7 +84,7 @@ def test_every_tool_reports_concrete_errors(tool: FunctionTool) -> None:
 
 
 async def test_tool_failure_names_the_cause(repos: Repos) -> None:
-    ctx = make_context(repos, ScriptedModel([]))
+    ctx = make_context(repos)
     script = ScriptedModel(
         [
             [function_call("remove_plan_slide", {"slide_id": "p9"}, call_id="c1")],
@@ -102,7 +102,7 @@ async def test_tool_failure_names_the_cause(repos: Repos) -> None:
 
 
 async def test_interview_prompt_holds_the_current_plan(repos: Repos) -> None:
-    ctx = make_context(repos, ScriptedModel([]))
+    ctx = make_context(repos)
     await InterviewService.from_context(ctx).set_metas(["audience"], ["board"])
     agent = _interviewer()
     assert callable(agent.instructions)
@@ -112,7 +112,7 @@ async def test_interview_prompt_holds_the_current_plan(repos: Repos) -> None:
 
 
 async def test_tool_output_is_json(repos: Repos) -> None:
-    ctx = make_context(repos, ScriptedModel([]))
+    ctx = make_context(repos)
     script = ScriptedModel(
         [
             [function_call("set_meta", {"keys": ["audience"], "values": ["board"]}, call_id="c1")],

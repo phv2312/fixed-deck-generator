@@ -1,7 +1,19 @@
+from typing import Annotated
+
+from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from decks import limits
 from decks.agents.models import Question
+
+ProjectId = Annotated[
+    str,
+    Path(
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+        description="Project id.",
+        examples=["4f1c9a2e7b3d4c5e8a6b0d1e2f3a4b5c"],
+    ),
+]
 
 
 class PageQuery(BaseModel):

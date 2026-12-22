@@ -79,6 +79,6 @@ class Orchestrator:
                 return
             await repos.usage.ensure_available()
             await self._inbox.set_wakes(project_id, wakes + 1)
-            context = ProjectContext.create(repos, writer=self._writer, jobs=self._jobs)
+            context = ProjectContext.create(repos, checker=self._writer.checker, jobs=self._jobs)
             async for _ in await self._runner.start(None, context):
                 pass  # no client listens: the chat history has the reply

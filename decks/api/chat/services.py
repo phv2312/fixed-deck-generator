@@ -44,7 +44,7 @@ class ChatTurnService:
         context = ProjectContext.create(
             repos,
             sink=EventSink(),
-            writer=self._writer,
+            checker=self._writer.checker,
             jobs=self._jobs,
         )
         return await self._runner.start(message, context)

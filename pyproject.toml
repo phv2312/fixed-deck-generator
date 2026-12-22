@@ -67,6 +67,11 @@ root_package = "decks"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
+name = "No dependency cycles"
+type = "acyclic_siblings"
+ancestors = ["decks"]
+
+[[tool.importlinter.contracts]]
 name = "HTTP feature layers"
 type = "layers"
 containers = ["decks.api.projects", "decks.api.chat", "decks.api.plan", "decks.api.deck", "decks.api.uploads", "decks.api.usage", "decks.api.runs", "decks.api.memory"]
@@ -97,10 +102,8 @@ name = "The run context is a leaf of the agent layer"
 type = "forbidden"
 source_modules = ["decks.agents.context"]
 forbidden_modules = [
-    "decks.agents.deck.tools",
-    "decks.agents.deck.factories",
-    "decks.agents.deck.services.generator",
-    "decks.agents.deck.services.slide_ops",
+    "decks.agents.deck",
+    "decks.agents.engine",
     "decks.agents.interview",
     "decks.agents.element",
 ]

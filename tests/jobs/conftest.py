@@ -7,13 +7,14 @@ from uuid import uuid4
 
 import pytest
 
-from decks.agents.deck.models import SlideBrief, SpawnOrder, WrittenSlide
+from decks.agents.deck.models import SlideBrief, WrittenSlide
 from decks.agents.deck.services.routing import Route
 from decks.agents.deck.services.writer import SlideWriter
 from decks.jobs.attempt import RunLimits
 from decks.jobs.models import Run
 from decks.jobs.repos import JobStores
 from decks.jobs.services import DeckJobs
+from decks.models.orders import SpawnOrder
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import SlideHtml

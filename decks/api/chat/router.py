@@ -10,7 +10,7 @@ from decks.api.chat.payloads import (
     ServerSentEvents,
 )
 from decks.api.deps import ProjectLock
-from decks.api.projects.payloads import ProjectId
+from decks.api.payloads import ProjectId
 
 router = APIRouter()
 
