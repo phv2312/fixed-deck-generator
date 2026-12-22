@@ -3,8 +3,6 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager, nullcontext
 
 import structlog
-from agents import Agent
-from agents.items import TResponseInputItem
 from pydantic import ValidationError
 
 from decks import limits
@@ -15,7 +13,7 @@ from decks.agents.deck.services.decision import DecisionModel
 from decks.agents.deck.services.reviewer import ReviewSession, SlideReviewer
 from decks.agents.deck.services.routing import Deployments, Route
 from decks.agents.deck.services.warmup import PromptCacheWarmup
-from decks.agents.engine import AgentEngine
+from decks.agents.engine import AgentSpec, Engine
 from decks.agents.exceptions import (
     ModelRunError,
     SlideNotWrittenError,
@@ -23,6 +21,7 @@ from decks.agents.exceptions import (
 )
 from decks.agents.tool_errors import validation_text
 from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
+from decks.models.chat import Item
 from decks.slides.exceptions import ChromeFailedError, SlideParseError
 from decks.slides.models import Issue, SlideHtml
 
@@ -49,16 +48,16 @@ class SlideWriter:
 
     def __init__(
         self,
-        agent: Agent[None],
+        agent: AgentSpec[None],
         prompts: DeckPrompts,
         checker: SlideChecker,
         reviewer: SlideReviewer | None,
-        engine: AgentEngine,
+        engine: Engine,
         *,
         max_attempts: int,
         concurrency: int,
         deployments: Deployments | None = None,
-        engines: Mapping[str, AgentEngine] | None = None,
+        engines: Mapping[str, Engine] | None = None,
         decisions: DecisionModel | None = None,
     ) -> None:
         self._agent = agent
@@ -110,7 +109,7 @@ class SlideWriter:
     ) -> WrittenSlide:
         session = ReviewSession()  # one for all tries, so the later reviews get only the changes
         prompt = self._prompts.slide(brief)
-        messages: str | list[TResponseInputItem] = prompt
+        messages: str | list[Item] = prompt
         spoke, reply = "", ""  # the deployment and the text of the last reply
         best: WrittenSlide | None = None
         cause = "no reply"
@@ -161,14 +160,14 @@ class SlideWriter:
                     best = candidate
             if not any(i.is_error for i in issues):
                 break
-            retry: TResponseInputItem = {"role": "user", "content": self._prompts.retry(issues)}
+            retry: Item = {"role": "user", "content": self._prompts.retry(issues)}
             messages = [*answer.history, retry]
         if best is None:
             raise SlideNotWrittenError(brief.slide_id, cause)
         return best.model_copy(update={"attempts": attempt})
 
     @staticmethod
-    def _carried(prompt: str, reply: str, retry: TResponseInputItem) -> list[TResponseInputItem]:
+    def _carried(prompt: str, reply: str, retry: Item) -> list[Item]:
         """The conversation for another deployment: the texts, without the items of the first."""
         return [{"role": "user", "content": prompt}, {"role": "assistant", "content": reply}, retry]
 

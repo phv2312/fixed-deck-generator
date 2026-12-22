@@ -1,12 +1,10 @@
 import asyncio
 
-import httpx
 import pytest
-from openai import APIConnectionError
 
 from decks import limits
 from decks.agents.deck.models import SlideBrief, WrittenSlide
-from decks.agents.exceptions import RunCancelledError, UnaskedRedrawError
+from decks.agents.exceptions import ModelUnavailableError, RunCancelledError, UnaskedRedrawError
 from decks.jobs.attempt import RunLimits, SlideAttempt
 from decks.jobs.models import JOBS, ORCHESTRATOR
 from decks.jobs.repos import InboxRepository, JobStores
@@ -223,7 +221,7 @@ async def test_waiting_to_try_again_is_not_silence(
 
     async def down(brief: SlideBrief, *, beat: object, **_: object) -> WrittenSlide:
         beat()  # type: ignore[operator]
-        raise APIConnectionError(request=httpx.Request("POST", "http://x"))
+        raise ModelUnavailableError(detail="lost")
 
     monkeypatch.setattr(limits, "FIRST_RETRY_SECONDS", limits.Cap(30.0, "test"))
     writer = fake_writer()

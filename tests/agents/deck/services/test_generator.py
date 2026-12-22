@@ -16,6 +16,7 @@ from decks.repos.exceptions import SlideNotFoundError
 from decks.slides.models import Issue, SlideHtml
 from tests.agents.conftest import make_context, make_writer
 from tests.agents.deck.conftest import SECTION
+from tests.agents.scripted import ScriptedEngine
 
 
 def written(text: str = SECTION, issues: list[Issue] | None = None) -> WrittenSlide:
@@ -85,8 +86,6 @@ def test_a_plain_slide_stands_in_for_one_that_cannot_be_written() -> None:
 
 
 async def test_the_gate_of_the_writer_limits_the_slides_made_at_once() -> None:
-    from agents.testing import ScriptedModel, assistant_message
-
     from tests.agents.deck.conftest import autospec_checker
     from tests.agents.deck.conftest import make_writer as real_writer
 
@@ -102,7 +101,7 @@ async def test_the_gate_of_the_writer_limits_the_slides_made_at_once() -> None:
         return []
 
     checker.check = AsyncMock(side_effect=check)
-    model = ScriptedModel([[assistant_message(SECTION)] for _ in range(4)])
+    model = ScriptedEngine([SECTION for _ in range(4)])
     writer = real_writer(model, checker, concurrency=2)
     briefs = [
         SlideBrief(

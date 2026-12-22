@@ -2,7 +2,6 @@ import asyncio
 from unittest.mock import AsyncMock, create_autospec
 
 import pytest
-from agents.testing import ScriptedModel, assistant_message
 
 from decks.agents.deck.models import Finding, Review
 from decks.agents.deck.services.reviewer import SlideReviewer
@@ -11,6 +10,7 @@ from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories
 from decks.slides.models import SlideHtml
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
+from tests.agents.scripted import ScriptedEngine
 from tests.jobs.conftest import finished, make_jobs, spawn
 from tests.polling import until
 
@@ -31,7 +31,7 @@ async def test_a_run_asks_the_user_what_the_reviewer_cannot_decide(  # FR-19, FR
     reviewer.review = AsyncMock(side_effect=judge)
     checker = autospec_checker()
     checker.check.return_value = []
-    model = ScriptedModel([[assistant_message(SECTION)]] * 3)
+    model = ScriptedEngine([SECTION] * 3)
     jobs = make_jobs(stores, repositories, make_writer(model, checker, reviewer))
 
     await spawn(jobs)

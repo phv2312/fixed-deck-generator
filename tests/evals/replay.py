@@ -4,14 +4,14 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import cast
 
-from agents import Agent, RunConfig
+from agents import RunConfig
 from agents.testing import ScriptedModel
 from pydantic import BaseModel
 
 from decks import limits
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.writer import SlideWriter
-from decks.agents.engine.openai_engine import OpenAIEngine
+from decks.agents.engine import AgentSpec
 from decks.agents.runner import ProjectRunner
 from decks.agents.tape import Role, TapeEntry
 from decks.jobs.attempt import RunLimits
@@ -23,6 +23,7 @@ from decks.models.plan import Plan
 from decks.repos import Repos
 from tests.agents.conftest import make_context, make_runner
 from tests.agents.deck.conftest import autospec_checker
+from tests.agents.scripted import ScriptedEngine
 from tests.conftest import make_repositories
 from tests.polling import until
 
@@ -78,7 +79,7 @@ class Replay:
         repos = await repositories.create("demo", "Demo")
         plan = (self._session / "plan.json").read_text(encoding="utf-8")
         await repos.plan.save(Plan.model_validate_json(plan))
-        deck_model, writer_model = self._model("deck"), self._model("writer")
+        deck_model, writer_model = self._model("deck"), self._writer_engine()
         stores = self._stores()
         writer = self._writer(writer_model)
         locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
@@ -109,12 +110,15 @@ class Replay:
         finally:
             await orchestrator.shutdown()
             await jobs.shutdown()
-        left = (deck_model.remaining_steps, writer_model.remaining_steps)
+        left = (deck_model.remaining_steps, writer_model.remaining)
         assert left == (0, 0), f"the code made fewer model calls than the tape has: {left} are left"
         return self._metrics(jobs, stores, deck_model)
 
     def _model(self, role: Role) -> ScriptedModel:
         return ScriptedModel([list(e.output) for e in self._tape if e.role == role])
+
+    def _writer_engine(self) -> ScriptedEngine:
+        return ScriptedEngine([e.text for e in self._tape if e.role == "writer"])
 
     def _stores(self) -> JobStores:
         path = self._workspace / "runs.db"
@@ -124,15 +128,15 @@ class Replay:
         return JobStores(stores.runs, stores.inbox, questions)
 
     @staticmethod
-    def _writer(model: ScriptedModel) -> SlideWriter:
+    def _writer(model: ScriptedEngine) -> SlideWriter:
         checker = autospec_checker()
         checker.check.return_value = []
         return SlideWriter(
-            Agent[None](name="slide-writer", instructions="write"),
+            AgentSpec[None](name="slide-writer", instructions="write"),
             DeckPrompts(),
             checker,
             None,
-            OpenAIEngine(RunConfig(model=model, tracing_disabled=True)),
+            model,
             max_attempts=limits.WRITER_ATTEMPTS.value,
             concurrency=1,  # the tape of the writers has one order
         )

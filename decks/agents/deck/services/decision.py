@@ -2,11 +2,10 @@ import asyncio
 from collections.abc import Sequence
 
 import structlog
-from agents import Agent
 
 from decks import limits
 from decks.agents.deck.prompts import DeckPrompts
-from decks.agents.engine import AgentEngine
+from decks.agents.engine import AgentSpec, Engine
 from decks.agents.usage import UsageMeter
 
 UNKNOWN = "unknown"
@@ -16,9 +15,9 @@ logger = structlog.get_logger()
 class DecisionModel:
     def __init__(
         self,
-        agent: Agent[None],
+        agent: AgentSpec[None],
         prompts: DeckPrompts,
-        engine: AgentEngine,
+        engine: Engine,
         *,
         timeout: float = limits.DECISION_SECONDS.value,
     ) -> None:

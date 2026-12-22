@@ -8,17 +8,15 @@ from dataclasses import dataclass, field
 from typing import cast
 
 import structlog
-from agents import Agent
-from agents.items import TResponseInputItem
-from openai import APIError
 from PIL import Image
 
 from decks import limits
 from decks.agents.deck.models import Finding, Review
 from decks.agents.deck.prompts import DeckPrompts
-from decks.agents.engine import AgentEngine
+from decks.agents.engine import AgentSpec, Engine
 from decks.agents.exceptions import ModelRunError, ModelUnavailableError
 from decks.agents.usage import BudgetCheck, UsageMeter
+from decks.models.chat import Item
 from decks.models.theme import ThemeName
 from decks.slides.models import SlideHtml
 from decks.slides.render import SlideRenderer
@@ -45,10 +43,10 @@ class SlideReviewer:
 
     def __init__(
         self,
-        agent: Agent[None],
+        agent: AgentSpec[None],
         renderer: SlideRenderer,
         prompts: DeckPrompts,
-        engine: AgentEngine,
+        engine: Engine,
     ) -> None:
         self._agent = agent
         self._renderer = renderer
@@ -82,7 +80,7 @@ class SlideReviewer:
             if session.html
             else self._prompts.review(brief)
         )
-        message: TResponseInputItem = {
+        message: Item = {
             "role": "user",
             "content": [
                 {"type": "input_text", "text": text},
@@ -93,7 +91,7 @@ class SlideReviewer:
             await budget_check()
         try:
             answer = await self._engine.ask(self._agent, [message])
-        except (ModelRunError, ModelUnavailableError, APIError) as error:
+        except (ModelRunError, ModelUnavailableError) as error:
             meter.add_failed(error)
             kind = error.kind if isinstance(error, ModelRunError) else type(error).__name__
             logger.warning("review_failed", error=kind)

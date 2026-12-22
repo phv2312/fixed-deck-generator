@@ -1,8 +1,6 @@
 from unittest.mock import create_autospec
 
 import pytest
-from agents import Agent, RunConfig
-from agents.testing import ScriptedModel
 
 from decks.agents.deck.models import SlideBrief
 from decks.agents.deck.prompts import DeckPrompts
@@ -10,8 +8,9 @@ from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.decision import DecisionModel
 from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.agents.deck.services.writer import SlideWriter
-from decks.agents.engine.openai_engine import OpenAIEngine
+from decks.agents.engine import AgentSpec
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
+from tests.agents.scripted import ScriptedEngine
 
 SECTION = '<section class="slide"><div class="t">T</div><div class="take">K</div></section>'
 BAD = '<section class="slide"><div class="t">T</div></section>'
@@ -41,12 +40,8 @@ def brief(plan: Plan) -> SlideBrief:
     return SlideBrief.of(plan, plan.slides[0], [])
 
 
-def engine(model: ScriptedModel) -> OpenAIEngine:
-    return OpenAIEngine(RunConfig(model=model, tracing_disabled=True))
-
-
 def make_writer(
-    model: ScriptedModel,
+    model: ScriptedEngine,
     checker: SlideChecker,
     reviewer: SlideReviewer | None = None,
     *,
@@ -55,11 +50,11 @@ def make_writer(
     decisions: DecisionModel | None = None,
 ) -> SlideWriter:
     return SlideWriter(
-        Agent[None](name="slide-writer", instructions="write"),
+        AgentSpec[None](name="slide-writer", instructions="write"),
         DeckPrompts(),
         checker,
         reviewer,
-        engine(model),
+        model,
         max_attempts=max_attempts,
         concurrency=concurrency,
         decisions=decisions,

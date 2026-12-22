@@ -1,12 +1,13 @@
 import asyncio
 
-import httpx
 import pytest
-from agents.testing import ScriptedModel, assistant_message
-from openai import APIConnectionError
 
 from decks.agents.deck.models import SlideBrief, WrittenSlide
-from decks.agents.exceptions import DeckBeingWrittenError, SlideNotWrittenError
+from decks.agents.exceptions import (
+    DeckBeingWrittenError,
+    ModelUnavailableError,
+    SlideNotWrittenError,
+)
 from decks.agents.usage import UsageMeter
 from decks.api.runs.payloads import RunResponse
 from decks.jobs.models import HoldCode, Run, SlideTask
@@ -17,6 +18,7 @@ from decks.repos import DeckRepository, ProjectRepositories, Repos
 from decks.repos.exceptions import TokenBudgetExceededError
 from decks.repos.usage import UsageRepository
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
+from tests.agents.scripted import ScriptedEngine
 from tests.conftest import phase_of
 from tests.jobs.conftest import (
     NEW,
@@ -37,7 +39,7 @@ EDITED = SECTION.replace(">T<", ">edited<")
 async def test_a_run_writes_the_deck(
     stores: JobStores, repositories: ProjectRepositories, project: Repos
 ) -> None:
-    model = ScriptedModel([[assistant_message(NEW)] for _ in range(3)])
+    model = ScriptedEngine([NEW for _ in range(3)])
     jobs = make_jobs(stores, repositories, make_writer(model, autospec_checker()))
 
     await spawn(jobs)
@@ -91,7 +93,7 @@ async def test_a_slide_that_stops_the_process_three_times_is_held(
 @pytest.mark.parametrize(
     ("error", "code"),
     [
-        (APIConnectionError(request=httpx.Request("POST", "http://x")), HoldCode.PROVIDER),
+        (ModelUnavailableError(detail="lost"), HoldCode.PROVIDER),
         (TokenBudgetExceededError("demo", 2, 1), HoldCode.BUDGET),
         (RuntimeError("boom"), HoldCode.ERROR),
     ],
@@ -263,7 +265,7 @@ async def test_a_cancel_does_not_lose_the_tokens(
 async def test_each_task_says_why_it_used_its_deployment(  # FR-24
     stores: JobStores, repositories: ProjectRepositories, project: Repos
 ) -> None:
-    model = ScriptedModel([[assistant_message(NEW)] for _ in range(3)])
+    model = ScriptedEngine([NEW for _ in range(3)])
     jobs = make_jobs(stores, repositories, make_writer(model, autospec_checker()))
 
     await spawn(jobs)

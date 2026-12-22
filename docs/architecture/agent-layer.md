@@ -127,21 +127,22 @@ One folder holds one project.
 
 ## Engines
 
-`AgentEngine` (`agents/engine/`) runs a model. `DECKS_AGENT_BACKEND` selects one of two, and the `Container` builds it. The services and the runner get an engine and do not know which one it is.
+`DECKS_AGENT_BACKEND` selects the model service: `claude` (default), with a Claude subscription, or `openai`, with Azure OpenAI. The `Container` builds the engines. The services and the runner get an engine and do not know which one it is. The code is in `agents/engine/`.
 
-| Engine | `DECKS_AGENT_BACKEND` | Runs on |
-|---|---|---|
-| `ClaudeEngine` | `claude` (default) | The Claude Agent SDK, with a Claude subscription. |
-| `OpenAIEngine` | `openai` | The `Runner` of the OpenAI Agents SDK, with Azure OpenAI. |
+| Work | Engine |
+|---|---|
+| One answer of an agent without tools: a writer, the reviewer, the element editor, a description or the decision model. | `PydanticEngine` (Pydantic AI), for both model services. The agent is an `AgentSpec`. |
+| A chat turn with tools, which gives its events. | `ClaudeEngine` (Claude Agent SDK) or `OpenAIEngine` (the `Runner` of the OpenAI Agents SDK). |
 
-An engine does two things. `ask` gets one answer from an agent without tools: a writer, the reviewer, the element editor, a description or the decision model. `stream` runs a chat turn with tools and gives its events.
+`PydanticEngine` raises `ModelRunError` for a permanent failure and `ModelUnavailableError` for one that can pass. A missing Claude CLI is permanent.
 
-`ClaudeEngine` differs in these points:
+Pydantic AI keeps a Claude prompt cached for five minutes after its last use. When the cache of a writer model is cold, `SlideWriter` lets one slide run first, so that the others read the cache and do not each write it (`PromptCacheWarmup`). Azure decides what it caches, and no call waits.
+
+`ClaudeEngine` differs from `OpenAIEngine` in these points:
 
 - It offers the `FunctionTool`s of the agent to the model through an MCP server inside the process. The tools get the same run context. The model has no other tool, and it reads no settings of the machine.
 - `chat.json` keeps the same items with both engines. Claude gets the older items as one text record in the message.
 - It builds the instructions of an agent once for each turn, not before each model call. The interview agent then sees the plan of the start of the turn there, and the changes in the results of its tools.
-- Claude keeps a prompt cached for one hour. When the cache of a writer model is cold, `SlideWriter` lets one slide run first, so that the others read the cache and do not each write it (`PromptCacheWarmup`).
 - It turns off the session title that the Claude CLI asks another model for.
 - It counts tokens from the stream of each model call. Input read from the cache is in `cached_input`. A write to the cache is normal input.
 
@@ -167,7 +168,7 @@ A background run stores the tokens of each slide while a turn can run, so `Usage
 
 `TraceLog` takes the place of the trace exporter of the SDK. It writes one `agent_step` log line for each agent run, model call and tool call: the time, the error, the name of an agent or tool, and the tokens of a model call. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
 
-With `ClaudeEngine`, there is no line for an agent run. A chat turn, and each `ask`, has one model line with the tokens of all its model calls. Each tool call has its own line.
+`PydanticEngine` writes its own `agent_step` lines. With it and with `ClaudeEngine`, there is no line for an agent run. A chat turn of `ClaudeEngine`, and each answer of `PydanticEngine`, has one model line with the tokens of all its model calls. Each tool call has its own line.
 
 ## Uploaded pictures
 

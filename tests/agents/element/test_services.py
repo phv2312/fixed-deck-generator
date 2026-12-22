@@ -1,23 +1,23 @@
 import pytest
-from agents import Agent
-from agents.testing import ScriptedModel, assistant_message
 
 from decks.agents.element.services import ElementAiEditor
+from decks.agents.engine import AgentSpec
 from decks.agents.exceptions import ElementEditFailedError
 from decks.agents.usage import UsageMeter
-from tests.agents.deck.conftest import SECTION, engine
+from tests.agents.deck.conftest import SECTION
+from tests.agents.scripted import ScriptedEngine
 
 OLD = '<div class="h">Old</div>'
 NEW = '<div class="h">New</div>'
 
 
-def make_editor(model: ScriptedModel) -> ElementAiEditor:
-    agent = Agent[None](name="edit-element", instructions="edit")
-    return ElementAiEditor(agent, engine(model))
+def make_editor(model: ScriptedEngine) -> ElementAiEditor:
+    agent = AgentSpec[None](name="edit-element", instructions="edit")
+    return ElementAiEditor(agent, model)
 
 
 async def test_the_new_fragment_replaces_the_element() -> None:
-    model = ScriptedModel([[assistant_message(f"```html\n{NEW}\n```")]])
+    model = ScriptedEngine([f"```html\n{NEW}\n```"])
     meter = UsageMeter()
 
     html = await make_editor(model).edit(OLD, "say New", SECTION, meter=meter)
@@ -32,14 +32,14 @@ async def test_the_new_fragment_replaces_the_element() -> None:
 
 async def test_a_table_row_is_a_valid_fragment() -> None:
     row = "<tr><td>a</td><td>b</td></tr>"
-    model = ScriptedModel([[assistant_message(row)]])
+    model = ScriptedEngine([row])
 
     assert await make_editor(model).edit(row, "same", SECTION, meter=UsageMeter()) == row
 
 
 async def test_a_broken_fragment_is_sent_back_once() -> None:
     bad = "just words"
-    model = ScriptedModel([[assistant_message(bad)], [assistant_message(NEW)]])
+    model = ScriptedEngine([bad, NEW])
 
     html = await make_editor(model).edit(OLD, "x", SECTION, meter=UsageMeter())
 
@@ -49,7 +49,7 @@ async def test_a_broken_fragment_is_sent_back_once() -> None:
 
 async def test_a_fragment_that_stays_broken_fails() -> None:
     bad = "just words"
-    model = ScriptedModel([[assistant_message(bad)], [assistant_message(bad)]])
+    model = ScriptedEngine([bad, bad])
 
     with pytest.raises(ElementEditFailedError) as info:
         await make_editor(model).edit(OLD, "x", SECTION, meter=UsageMeter())
@@ -58,14 +58,14 @@ async def test_a_fragment_that_stays_broken_fails() -> None:
 
 
 async def test_a_whole_section_is_not_an_element() -> None:
-    model = ScriptedModel([[assistant_message(SECTION)], [assistant_message(SECTION)]])
+    model = ScriptedEngine([SECTION, SECTION])
 
     with pytest.raises(ElementEditFailedError):
         await make_editor(model).edit(OLD, "x", SECTION, meter=UsageMeter())
 
 
 async def test_the_whole_slide_can_be_the_element() -> None:
-    model = ScriptedModel([[assistant_message(SECTION)]])
+    model = ScriptedEngine([SECTION])
 
     html = await make_editor(model).edit(SECTION, "same", SECTION, meter=UsageMeter())
 

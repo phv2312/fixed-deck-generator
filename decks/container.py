@@ -26,12 +26,13 @@ from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.agents.deck.services.routing import Deployments
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
-from decks.agents.engine import AgentEngine
+from decks.agents.engine import AgentEngine, Engine
 from decks.agents.engine.claude_engine import ClaudeEngine, ClaudeModel
 from decks.agents.engine.openai_engine import OpenAIEngine
+from decks.agents.engine.pydantic_engine import PydanticEngine
 from decks.agents.history import HistoryTrimmer
 from decks.agents.runner import ProjectRunner
-from decks.agents.tape import RecordingModel, Role
+from decks.agents.tape import RecordingEngine, RecordingModel
 from decks.agents.trace_log import TraceLog
 from decks.agents.upload.services import ImageDescriber
 from decks.jobs.attempt import RunLimits
@@ -104,21 +105,34 @@ class Container:
             call_model_input_filter=HistoryTrimmer(),
         )
 
-    def _taped(self, run_config: RunConfig, role: Role) -> RunConfig:
-        """``run_config`` that records its answers, when a tape is asked for."""
+    def _taped(self, run_config: RunConfig) -> RunConfig:
+        """``run_config`` that records the answers of the deck agent, when a tape is asked for."""
         path = self._settings.tape_file
         if path is None:
             return run_config
-        assert isinstance(run_config.model, Model)  # made by _model
-        return replace(run_config, model=RecordingModel(run_config.model, role, path))
+        assert isinstance(run_config.model, Model)  # made by openai_model
+        return replace(run_config, model=RecordingModel(run_config.model, "deck", path))
 
     @cached_property
-    def engine(self) -> AgentEngine:
+    def engine(self) -> Engine:
+        """The engine of the normal model, for the agents that give one answer."""
         return self._engine()
 
     @cached_property
     def deck_engine(self) -> AgentEngine:
-        return self._engine(role="deck")
+        """The engine of the chat turns."""
+        match self._settings.agent_backend:
+            case AgentBackend.OPENAI:
+                return OpenAIEngine(self._taped(self.run_config))
+            case AgentBackend.CLAUDE:
+                # Before any run: it takes the place of the exporter that sends to OpenAI.
+                set_trace_processors([TraceLog()])
+                return ClaudeEngine(
+                    ClaudeModel(self.models.normal, self._settings.claude),
+                    history_limit=self._settings.history_limit,
+                )
+            case _:
+                assert_never(self._settings.agent_backend)
 
     @property
     def models(self) -> Deployments:
@@ -137,28 +151,31 @@ class Container:
             case _:
                 assert_never(self._settings.agent_backend)
 
-    def _engine(self, model: str | None = None, *, role: Role | None = None) -> AgentEngine:
-        """An engine of the chosen backend for ``model``, or for the normal model.
-
-        ``role`` names what a tape records the answers as.
-        """
+    def _engine(self, model: str | None = None) -> Engine:
+        """An engine of the chosen backend for ``model``, or for the normal model."""
+        history_limit = self._settings.history_limit
         match self._settings.agent_backend:
             case AgentBackend.OPENAI:
-                run_config = self.run_config
-                if model is not None:
-                    run_config = replace(run_config, model=self._model(model))
-                if role is not None:
-                    run_config = self._taped(run_config, role)
-                return OpenAIEngine(run_config)
+                return PydanticEngine.azure(
+                    self.azure_client,
+                    self.azure,
+                    model or self.azure.deployment,
+                    history_limit=history_limit,
+                )
             case AgentBackend.CLAUDE:
-                # Before any run: it takes the place of the exporter that sends to OpenAI.
-                set_trace_processors([TraceLog()])
-                return ClaudeEngine(
-                    ClaudeModel(model or self.models.normal, self._settings.claude),
-                    history_limit=self._settings.history_limit,
+                return PydanticEngine.claude(
+                    model or self.models.normal,
+                    self._settings.claude,
+                    history_limit=history_limit,
                 )
             case _:
                 assert_never(self._settings.agent_backend)
+
+    def _writer_engine(self, model: str | None = None) -> Engine:
+        """``_engine`` for a writer, which records its answers when a tape is asked for."""
+        engine = self._engine(model)
+        path = self._settings.tape_file
+        return engine if path is None else RecordingEngine(engine, "writer", path)
 
     @cached_property
     def prompts(self) -> DeckPrompts:
@@ -212,11 +229,11 @@ class Container:
             self.prompts,
             self.checker,
             self.reviewer if settings.reviewer_enabled and not taping else None,
-            self._engine(role="writer"),
+            self._writer_engine(),
             max_attempts=settings.writer_max_attempts,
             concurrency=1 if taping else settings.writer_concurrency,
             deployments=models,
-            engines={m: self._engine(m, role="writer") for m in others},
+            engines={m: self._writer_engine(m) for m in others},
             decisions=self.decisions,
         )
 

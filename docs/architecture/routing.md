@@ -51,7 +51,7 @@ A fact with a required source, in `memory.json`. `POST …/knowledge` needs `tex
 
 `CallTally` finds a loop (see [orchestration](orchestration.md#loops)).
 
-`RecordingModel` writes each answer of the deck agent and of the writers to the file `DECKS_TAPE_FILE`, one JSON line each. The file holds the words of the user and the slides: keep it private. A session is a folder in `tests/evals/sessions/` with the approved `plan.json`, the `tape.jsonl` and a `baseline.json`.
+`RecordingModel` writes each answer of the deck agent, and `RecordingEngine` each answer of the writers, to the file `DECKS_TAPE_FILE`, one JSON line each. The file holds the words of the user and the slides: keep it private. A session is a folder in `tests/evals/sessions/` with the approved `plan.json`, the `tape.jsonl` and a `baseline.json`.
 
 `tests/evals/replay.py` plays the tape again: the tape is the only model. The deck agent, the jobs, the orchestrator and the writer are the real code. It sends each message of the user when the work before it is done, and it counts:
 
@@ -63,7 +63,7 @@ A fact with a required source, in `memory.json`. `POST …/knowledge` needs `tex
 
 The test fails when a metric is above the baseline, or when the code makes more or fewer model calls than the tape has. It does not measure the effect of a prompt: the tape does not change when the prompt does. `pytest` runs it in CI.
 
-To add a session: set `DECKS_AGENT_BACKEND=openai`, because only that engine records. Record one project at a time, with `DECKS_TAPE_FILE` from the approval of the plan on. While it records, one slide is written at a time and the reviewer is off, as in the replay. Discard a session in which a writer was asked again. Then copy the file and the plan, and write the baseline from a first replay.
+To add a session: set `DECKS_AGENT_BACKEND=openai`, because only that backend records. Record one project at a time, with `DECKS_TAPE_FILE` from the approval of the plan on. While it records, one slide is written at a time and the reviewer is off, as in the replay. Discard a session in which a writer was asked again. Then copy the file and the plan, and write the baseline from a first replay.
 
 ## Limits and the audit
 

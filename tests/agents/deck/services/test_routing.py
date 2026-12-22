@@ -1,15 +1,15 @@
 import pytest
-from agents import Agent
-from agents.testing import ScriptedModel, assistant_message
 
 from decks.agents.deck.models import SlideBrief, SlideType
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.routing import SLIDE_DIFFICULTY, Deployments, Route
 from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.engine import AgentSpec
 from decks.agents.usage import UsageMeter
 from decks.models.plan import ContentBlock, ContentSeries, Plan, PlannedSlide
 from decks.slides.models import Issue
-from tests.agents.deck.conftest import SECTION, autospec_checker, engine
+from tests.agents.deck.conftest import SECTION, autospec_checker
+from tests.agents.scripted import ScriptedEngine
 
 ALL = Deployments(normal="mid", easy="small", hard="big")
 ERROR = Issue(code="no-takeaway", message="add a takeaway")
@@ -70,22 +70,19 @@ def test_the_brief_tells_the_type_of_the_slide(
 
 
 async def test_failed_tries_move_up_and_stay_within_the_attempts(brief: SlideBrief) -> None:
-    models = {
-        name: ScriptedModel([[assistant_message(SECTION)] for _ in range(2)])
-        for name in ("small", "mid", "big")
-    }
+    models = {name: ScriptedEngine([SECTION for _ in range(2)]) for name in ("small", "mid", "big")}
     checker = autospec_checker()
     checker.check.return_value = [ERROR]
     writer = SlideWriter(
-        Agent[None](name="slide-writer", instructions="write"),
+        AgentSpec[None](name="slide-writer", instructions="write"),
         DeckPrompts(),
         checker,
         None,
-        engine(models["mid"]),
+        models["mid"],
         max_attempts=4,
         concurrency=1,
         deployments=ALL,
-        engines={n: engine(models[n]) for n in ("small", "big")},
+        engines={n: models[n] for n in ("small", "big")},
     )
 
     written = await writer.write(brief, meter=UsageMeter())  # the brief is of a cover

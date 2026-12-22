@@ -59,6 +59,9 @@ from decks.settings import AzureOpenAISettings, ClaudeSettings
 
 logger = structlog.get_logger()
 
+# Claude Code gives no status for this, so Pydantic AI reports a server error that could pass.
+NO_CLI = "Claude Code not found"
+
 # The errors of a run. A stream that breaks raises the error of the client, not of Pydantic AI.
 RUN_ERRORS = (
     AgentRunError,
@@ -94,7 +97,7 @@ class RunFailure:
     def of(error: Exception, usage: TokenUsage) -> ModelRunError | ModelUnavailableError:
         if isinstance(error, ModelHTTPError | anthropic.APIStatusError | openai.APIStatusError):
             status = error.status_code
-            transient = status == 429 or status >= 500
+            transient = (status == 429 or status >= 500) and NO_CLI not in str(error)
         else:  # without a status: the connection was lost, or the service stopped a stream
             transient = isinstance(
                 error,

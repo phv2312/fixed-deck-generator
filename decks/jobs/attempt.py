@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from functools import partial
 
 import structlog
-from openai import APIConnectionError, InternalServerError, RateLimitError
 
 from decks import limits
 from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
@@ -24,13 +23,6 @@ from decks.repos.exceptions import TokenBudgetExceededError
 from decks.slides.models import SlideHtml
 
 logger = structlog.get_logger()
-
-TRANSIENT_ERRORS = (
-    APIConnectionError,
-    InternalServerError,
-    RateLimitError,
-    ModelUnavailableError,
-)
 
 BUDGET_QUESTION = "Slide {slide_id} đã hết ngân sách token. Bạn muốn làm gì?"
 REPEATED_QUESTION = "Slide {slide_id} vẫn lỗi như cũ sau nhiều lần viết: {errors}. Làm gì tiếp?"
@@ -110,7 +102,7 @@ class SlideAttempt:
             text = BUDGET_QUESTION.format(slide_id=task.slide_id)
             await self._outcomes.ask(task, text, BUDGET_OPTIONS)
             await self._outcomes.hold(task, draft, HoldCode.BUDGET, str(error))
-        except TRANSIENT_ERRORS as error:
+        except ModelUnavailableError as error:
             await self._outcomes.hold(task, draft, HoldCode.PROVIDER, type(error).__name__)
         except Exception as error:
             logger.exception("slide_failed", run_id=self._run.id, slide_id=draft.id)
@@ -189,7 +181,7 @@ class SlideAttempt:
                     beat=partial(self._beat, task.slide_id),
                     reviewing=partial(self._reviewing, task),
                 )
-            except TRANSIENT_ERRORS:
+            except ModelUnavailableError:
                 if loop.time() + delay > deadline:
                     raise
             finally:

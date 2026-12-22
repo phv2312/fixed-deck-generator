@@ -3,20 +3,19 @@ import io
 import json
 from unittest.mock import AsyncMock, create_autospec
 
-import httpx2
-from agents import Agent
-from agents.testing import ScriptedModel, assistant_message
-from openai import APIConnectionError
 from PIL import Image
 
 from decks.agents.deck.factories import build_slide_reviewer_agent
 from decks.agents.deck.models import Review, SlideBrief
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.reviewer import ReviewSession, SlideReviewer
+from decks.agents.engine import AgentSpec
+from decks.agents.exceptions import ModelUnavailableError
 from decks.agents.usage import UsageMeter
 from decks.slides.models import Issue, SlideHtml
 from decks.slides.render import SlideRenderer
-from tests.agents.deck.conftest import SECTION, autospec_checker, engine, make_writer
+from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
+from tests.agents.scripted import ScriptedEngine
 
 
 def picture(width: int, height: int) -> bytes:
@@ -34,9 +33,9 @@ def review(*kinds: str) -> str:
     return json.dumps({"passed": set(kinds) <= {"note"}, "findings": findings})
 
 
-def make_reviewer(model: ScriptedModel, renderer: SlideRenderer | None = None) -> SlideReviewer:
-    agent = Agent[None](name="slide-reviewer", instructions="review", output_type=Review)
-    return SlideReviewer(agent, renderer or make_renderer(), DeckPrompts(), engine(model))
+def make_reviewer(model: ScriptedEngine, renderer: SlideRenderer | None = None) -> SlideReviewer:
+    agent = AgentSpec[None](name="slide-reviewer", instructions="review", output_type=Review)
+    return SlideReviewer(agent, renderer or make_renderer(), DeckPrompts(), model)
 
 
 def make_renderer() -> SlideRenderer:
@@ -46,7 +45,7 @@ def make_renderer() -> SlideRenderer:
 
 
 async def judge(reply: str) -> Review | None:
-    model = ScriptedModel([[assistant_message(reply)]])
+    model = ScriptedEngine([reply])
     return await make_reviewer(model).review(
         SlideHtml(text=SECTION), "green", "brief", meter=UsageMeter()
     )
@@ -55,11 +54,11 @@ async def judge(reply: str) -> Review | None:
 def test_the_reviewer_has_no_tool_that_writes() -> None:  # FR-19
     agent = build_slide_reviewer_agent()
 
-    assert (agent.tools, agent.handoffs, agent.mcp_servers) == ([], [], [])
+    assert agent.tools == ()
 
 
 async def test_the_brief_and_a_smaller_picture_go_to_the_model() -> None:
-    model = ScriptedModel([[assistant_message(review("fix"))]])
+    model = ScriptedEngine([review("fix")])
     renderer, meter = make_renderer(), UsageMeter()
 
     found = await make_reviewer(model, renderer).review(
@@ -88,7 +87,7 @@ async def test_a_pass_with_a_blocking_finding_is_refused() -> None:  # FR-20
 
 
 async def test_an_unreadable_or_failed_review_gives_no_review() -> None:  # FR-19
-    model = ScriptedModel([APIConnectionError(request=httpx2.Request("POST", "http://test"))])
+    model = ScriptedEngine([ModelUnavailableError(detail="lost")])
 
     assert await judge("looks fine") is None
     assert (
@@ -98,11 +97,11 @@ async def test_an_unreadable_or_failed_review_gives_no_review() -> None:  # FR-1
 
 
 async def test_the_second_round_sends_only_the_changes_and_open_findings() -> None:  # FR-22
-    model = ScriptedModel(
+    model = ScriptedEngine(
         [
-            [assistant_message(review("fix", "note"))],
-            [assistant_message(review())],
-            [assistant_message(review())],
+            review("fix", "note"),
+            review(),
+            review(),
         ]
     )
     reviewer, session = make_reviewer(model), ReviewSession()
@@ -126,10 +125,8 @@ async def test_the_second_round_sends_only_the_changes_and_open_findings() -> No
 
 
 async def test_each_kind_of_finding_goes_its_own_way(brief: SlideBrief) -> None:  # FR-21
-    writer_model = ScriptedModel([[assistant_message(SECTION)], [assistant_message(CHANGED)]])
-    reviewer_model = ScriptedModel(
-        [[assistant_message(review("fix", "ask", "note"))], [assistant_message(review("ask"))]]
-    )
+    writer_model = ScriptedEngine([SECTION, CHANGED])
+    reviewer_model = ScriptedEngine([review("fix", "ask", "note"), review("ask")])
     checker = autospec_checker()
     checker.check.return_value = []
 
@@ -147,8 +144,8 @@ async def test_each_kind_of_finding_goes_its_own_way(brief: SlideBrief) -> None:
 
 
 async def test_fix_rounds_stay_inside_the_tries_of_the_writer(brief: SlideBrief) -> None:  # FR-21
-    writer_model = ScriptedModel([[assistant_message(SECTION)]] * 2)
-    reviewer_model = ScriptedModel([[assistant_message(review("fix"))]] * 2)
+    writer_model = ScriptedEngine([SECTION] * 2)
+    reviewer_model = ScriptedEngine([review("fix")] * 2)
     checker = autospec_checker()
     checker.check.return_value = []
 
@@ -160,7 +157,7 @@ async def test_fix_rounds_stay_inside_the_tries_of_the_writer(brief: SlideBrief)
 
 
 async def test_the_reviewer_runs_only_after_the_checks_pass(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message(SECTION)]])
+    model = ScriptedEngine([SECTION])
     checker = autospec_checker()
     checker.check.return_value = [Issue(code="overflow", message="m")]
     reviewer = create_autospec(SlideReviewer, instance=True)
@@ -174,8 +171,8 @@ async def test_the_reviewer_hears_what_the_user_said(brief: SlideBrief) -> None:
     said = brief.model_copy(update={"messages": ["Leave the chart out"]})
     checker = autospec_checker()
     checker.check.return_value = []
-    reviewer_model = ScriptedModel([[assistant_message(review())]])
-    writer_model = ScriptedModel([[assistant_message(SECTION)]])
+    reviewer_model = ScriptedEngine([review()])
+    writer_model = ScriptedEngine([SECTION])
 
     await make_writer(writer_model, checker, make_reviewer(reviewer_model)).write(
         said, meter=UsageMeter()

@@ -1,7 +1,6 @@
-from agents import Agent
-
+from decks.agents.engine import AgentSpec
 from decks.agents.upload.prompts import UploadPrompts
 
 
-def build_describe_agent() -> Agent[None]:
-    return Agent[None](name="describe-picture", instructions=UploadPrompts().describe)
+def build_describe_agent() -> AgentSpec[None]:
+    return AgentSpec[None](name="describe-picture", instructions=UploadPrompts().describe)

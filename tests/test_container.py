@@ -1,11 +1,10 @@
 from pathlib import Path
 
 import pytest
-from agents import OpenAIResponsesModel
 from pydantic import ValidationError
 
 from decks.agents.engine.claude_engine import ClaudeEngine
-from decks.agents.engine.openai_engine import OpenAIEngine
+from decks.agents.engine.pydantic_engine import PydanticEngine
 from decks.agents.trace_log import TraceLog
 from decks.container import Container
 from decks.settings import AgentBackend, Settings
@@ -92,10 +91,9 @@ async def test_the_reviewer_uses_its_own_deployment_or_the_one_of_the_writer(  #
     monkeypatch.setenv("AZURE_OPENAI_REVIEWER_DEPLOYMENT", "judge")
     async with Container(Settings()) as container:
         engine = container.reviewer._engine
-        assert isinstance(engine, OpenAIEngine)
-        model = engine._run_config.model
-        assert isinstance(model, OpenAIResponsesModel)
-        assert (model.model, container.openai_model.model) == ("judge", "gpt")
+        assert isinstance(engine, PydanticEngine)
+        assert isinstance(container.engine, PydanticEngine)
+        assert (engine._model.model_name, container.engine._model.model_name) == ("judge", "gpt")
 
 
 @pytest.fixture
@@ -111,8 +109,9 @@ def claude(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> pytest.Monkey
 async def test_claude_is_the_default_and_needs_no_azure(claude: pytest.MonkeyPatch) -> None:
     claude.setenv("DECKS_CLAUDE_HARD_MODEL", "opus")
     async with Container(Settings()) as container:
-        engines = [container.engine, container.deck_engine, container.reviewer._engine]
-        assert all(isinstance(e, ClaudeEngine) for e in engines)
+        engines = [container.engine, container.reviewer._engine]
+        assert all(isinstance(e, PydanticEngine) for e in engines)
+        assert isinstance(container.deck_engine, ClaudeEngine)
         assert (container.models.normal, container.models.hard) == ("sonnet", "opus")
         assert container.slide_writer is not None and container.runner is not None
     assert "azure_client" not in vars(container)
@@ -122,7 +121,7 @@ async def test_claude_is_the_default_and_needs_no_azure(claude: pytest.MonkeyPat
 async def test_each_backend_has_an_engine(settings: Settings, backend: AgentBackend) -> None:
     chosen = settings.model_copy(update={"agent_backend": backend})
     async with Container(chosen) as container:
-        assert container.engine.KEY is backend
+        assert container.deck_engine.KEY is backend
 
 
 def test_a_tape_needs_the_openai_backend(claude: pytest.MonkeyPatch) -> None:

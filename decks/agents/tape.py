@@ -1,14 +1,22 @@
 import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from agents import AgentOutputSchemaBase, Handoff, Model, ModelSettings, ModelTracing, Tool
 from agents.items import ModelResponse, TResponseInputItem, TResponseStreamEvent
 from agents.retry import ModelRetryAdvice, ModelRetryAdviceRequest
-from openai.types.responses import ResponseCompletedEvent, ResponseOutputItem
+from openai.types.responses import (
+    ResponseCompletedEvent,
+    ResponseOutputItem,
+    ResponseOutputMessage,
+    ResponseOutputText,
+)
 from openai.types.responses.response_prompt_param import ResponsePromptParam
 from pydantic import BaseModel
+
+from decks.agents.engine import AgentSpec, Engine, ModelAnswer, TurnStream
+from decks.models.chat import Item, Session
 
 type Role = Literal["deck", "writer"]
 
@@ -32,6 +40,22 @@ class TapeEntry(BaseModel):
     def load(cls, path: Path) -> list["TapeEntry"]:
         lines = path.read_text(encoding="utf-8").splitlines()
         return [cls.model_validate_json(line) for line in lines if line]
+
+    @property
+    def text(self) -> str:
+        """The text of the answer."""
+        messages = [m for m in self.output if isinstance(m, ResponseOutputMessage)]
+        parts = [p for m in messages for p in m.content]
+        return "".join(p.text for p in parts if isinstance(p, ResponseOutputText))
+
+    async def append_to(self, path: Path) -> None:
+        await asyncio.to_thread(self._write, path, self.model_dump_json())
+
+    @staticmethod
+    def _write(path: Path, line: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as tape:
+            tape.write(line + "\n")
 
 
 class RecordingModel(Model):
@@ -111,10 +135,48 @@ class RecordingModel(Model):
     async def _record(
         self, sent: str | list[TResponseInputItem], output: list[ResponseOutputItem]
     ) -> None:
-        line = TapeEntry.of(self._role, sent, output).model_dump_json()
-        await asyncio.to_thread(self._append, line)
+        await TapeEntry.of(self._role, sent, output).append_to(self._path)
 
-    def _append(self, line: str) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        with self._path.open("a", encoding="utf-8") as tape:
-            tape.write(line + "\n")
+
+class RecordingEngine(Engine):
+    """``engine``, which writes each answer of ``ask`` to the tape at ``path``."""
+
+    def __init__(self, engine: Engine, role: Role, path: Path) -> None:
+        self._engine = engine
+        self._role = role
+        self._path = path
+
+    @property
+    def history_limit(self) -> int | None:
+        return self._engine.history_limit
+
+    @property
+    def prompt_cache_seconds(self) -> float:
+        return self._engine.prompt_cache_seconds
+
+    async def ask(self, agent: AgentSpec[None], items: str | list[Item]) -> ModelAnswer:
+        answer = await self._engine.ask(agent, items)
+        sent = cast(str | list[TResponseInputItem], items)
+        reply = self._message(str(answer.history[-1]["content"]))
+        await TapeEntry.of(self._role, sent, [reply]).append_to(self._path)
+        return answer
+
+    def stream[ContextT](
+        self,
+        agent: AgentSpec[ContextT],
+        turn: list[Item],
+        *,
+        context: ContextT,
+        session: Session,
+        max_turns: int,
+    ) -> TurnStream:
+        return self._engine.stream(
+            agent, turn, context=context, session=session, max_turns=max_turns
+        )
+
+    @staticmethod
+    def _message(text: str) -> ResponseOutputMessage:
+        content = ResponseOutputText(type="output_text", text=text, annotations=[])
+        return ResponseOutputMessage(
+            id="msg", type="message", role="assistant", status="completed", content=[content]
+        )

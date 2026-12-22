@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock
 
 import pytest
-from agents.testing import ScriptedModel, assistant_message
 
 from decks.agents.deck.models import SlideBrief
 from decks.agents.exceptions import SlideNotWrittenError
@@ -10,12 +9,13 @@ from decks.models.plan import ContentBlock, Plan
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue
 from tests.agents.deck.conftest import BAD, SECTION, autospec_checker, make_writer
+from tests.agents.scripted import ScriptedEngine
 
 ERROR = Issue(code="no-takeaway", message="add a takeaway")
 
 
 async def test_a_clean_slide_is_kept_after_one_try(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message(f"```html\n{SECTION}\n```")]])
+    model = ScriptedEngine([f"```html\n{SECTION}\n```"])
     checker = autospec_checker()
     checker.check.return_value = []
 
@@ -27,7 +27,7 @@ async def test_a_clean_slide_is_kept_after_one_try(brief: SlideBrief) -> None:
 
 
 async def test_the_issues_go_back_to_the_model(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message(BAD)], [assistant_message(SECTION)]])
+    model = ScriptedEngine([BAD, SECTION])
     checker = autospec_checker()
     checker.check.side_effect = [[ERROR], []]
 
@@ -41,7 +41,7 @@ async def test_the_issues_go_back_to_the_model(brief: SlideBrief) -> None:
 
 async def test_the_try_with_the_fewest_errors_is_kept(brief: SlideBrief) -> None:
     worse = '<section class="slide"><div class="t">worse</div></section>'
-    model = ScriptedModel([[assistant_message(worse)], [assistant_message(BAD)]])
+    model = ScriptedEngine([worse, BAD])
     checker = autospec_checker()
     checker.check.side_effect = [[ERROR, ERROR], [ERROR]]
 
@@ -53,7 +53,7 @@ async def test_the_try_with_the_fewest_errors_is_kept(brief: SlideBrief) -> None
 
 
 async def test_a_reply_without_section_is_asked_again(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message("sorry")], [assistant_message(SECTION)]])
+    model = ScriptedEngine(["sorry", SECTION])
     checker = autospec_checker()
     checker.check.return_value = []
 
@@ -64,7 +64,7 @@ async def test_a_reply_without_section_is_asked_again(brief: SlideBrief) -> None
 
 
 async def test_no_section_in_any_try_raises(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message("no")], [assistant_message("no")]])
+    model = ScriptedEngine(["no", "no"])
 
     with pytest.raises(SlideNotWrittenError) as info:
         await make_writer(model, autospec_checker(), max_attempts=2).write(
@@ -75,7 +75,7 @@ async def test_no_section_in_any_try_raises(brief: SlideBrief) -> None:
 
 
 async def test_the_budget_is_checked_before_each_call(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message(SECTION)]])
+    model = ScriptedEngine([SECTION])
     checker = autospec_checker()
     checker.check.return_value = []
     budget = AsyncMock()
@@ -86,7 +86,7 @@ async def test_the_budget_is_checked_before_each_call(brief: SlideBrief) -> None
 
 
 async def test_the_tokens_of_each_try_reach_the_meter(brief: SlideBrief) -> None:
-    model = ScriptedModel([[assistant_message(SECTION)]])
+    model = ScriptedEngine([SECTION])
     checker = autospec_checker()
     checker.check.return_value = []
     meter = UsageMeter()
@@ -102,7 +102,7 @@ async def test_a_picture_that_the_brief_does_not_list_is_an_error(plan: Plan) ->
     )
     brief = SlideBrief.of(plan, plan.slides[0], [upload])
     shown = '<section class="slide"><img src="assets/u9.png"></section>'
-    model = ScriptedModel([[assistant_message(shown)]])
+    model = ScriptedEngine([shown])
     checker = autospec_checker()
     checker.check.return_value = []
 
@@ -117,7 +117,7 @@ async def test_the_picture_of_the_plan_must_be_shown(plan: Plan) -> None:
     )
     slide = plan.slides[0].model_copy(update={"content": ContentBlock(image="assets/u1.png")})
     brief = SlideBrief.of(plan.model_copy(update={"slides": [slide]}), slide, [upload])
-    model = ScriptedModel([[assistant_message(SECTION)]])
+    model = ScriptedEngine([SECTION])
     checker = autospec_checker()
     checker.check.return_value = []
 

@@ -1,13 +1,11 @@
 import re
 
-from agents import Agent
-from agents.items import TResponseInputItem
-
 from decks import limits
 from decks.agents.element.prompts import ElementPrompts
-from decks.agents.engine import AgentEngine
+from decks.agents.engine import AgentSpec, Engine
 from decks.agents.exceptions import ElementEditFailedError, ModelRunError
 from decks.agents.usage import BudgetCheck, UsageMeter
+from decks.models.chat import Item
 from decks.slides.models import Issue
 
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
@@ -24,8 +22,8 @@ class ElementAiEditor:
 
     def __init__(
         self,
-        agent: Agent[None],
-        engine: AgentEngine,
+        agent: AgentSpec[None],
+        engine: Engine,
         *,
         prompts: ElementPrompts | None = None,
     ) -> None:
@@ -43,7 +41,7 @@ class ElementAiEditor:
         budget_check: BudgetCheck | None = None,
     ) -> str:
         """The new ``outer_html`` of the element. Raise ``ElementEditFailedError`` on failure."""
-        messages: str | list[TResponseInputItem] = self._prompts.request(
+        messages: str | list[Item] = self._prompts.request(
             outer_html=outer_html, instruction=instruction, slide_context=slide_context
         )
         cause = "no valid element"
@@ -62,7 +60,7 @@ class ElementAiEditor:
             if not issues:
                 return fragment
             cause = "; ".join(i.message for i in issues)[: limits.ERROR_DETAIL_CHARS.value]
-            retry: TResponseInputItem = {"role": "user", "content": self._prompts.retry(issues)}
+            retry: Item = {"role": "user", "content": self._prompts.retry(issues)}
             messages = [*answer.history, retry]
         raise ElementEditFailedError(cause)
 

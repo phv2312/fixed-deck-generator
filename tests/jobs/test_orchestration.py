@@ -2,7 +2,6 @@ import asyncio
 import json
 
 import pytest
-from agents.testing import ScriptedModel, assistant_message
 from pydantic import ValidationError
 
 from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
@@ -25,6 +24,7 @@ from decks.models.usage import TokenUsage
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import Issue, SlideHtml
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
+from tests.agents.scripted import ScriptedEngine
 from tests.jobs.conftest import (
     NEW,
     REQUEST,
@@ -52,7 +52,7 @@ def saying(takeaway: str) -> WrittenSlide:
 
 async def reply(text: str, brief: SlideBrief) -> WrittenSlide:
     """What the real writer does with the reply ``text``."""
-    writer = make_writer(ScriptedModel([[assistant_message(text)]]), autospec_checker())
+    writer = make_writer(ScriptedEngine([text]), autospec_checker())
     return await writer.write(brief, meter=UsageMeter())
 
 
@@ -293,7 +293,7 @@ def test_a_report_that_breaks_the_schema_is_refused(report: dict[str, str]) -> N
 async def test_a_reply_with_a_bad_report_is_asked_again(  # FR-13
     stores: JobStores, repositories: ProjectRepositories, project: Repos
 ) -> None:
-    model = ScriptedModel([[assistant_message('{"status": "bogus"}')], [assistant_message(NEW)]])
+    model = ScriptedEngine(['{"status": "bogus"}', NEW])
     jobs = make_jobs(stores, repositories, make_writer(model, autospec_checker()))
     await project.deck.save(deck_of("p1", "p2", "p3"))
 

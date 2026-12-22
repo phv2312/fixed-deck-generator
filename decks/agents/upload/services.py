@@ -2,12 +2,11 @@ import asyncio
 import base64
 
 import structlog
-from agents import Agent
-from agents.items import TResponseInputItem
 
 from decks import limits
-from decks.agents.engine import AgentEngine
+from decks.agents.engine import AgentSpec, Engine
 from decks.agents.usage import UsageMeter
+from decks.models.chat import Item
 
 logger = structlog.get_logger()
 
@@ -15,8 +14,8 @@ logger = structlog.get_logger()
 class ImageDescriber:
     def __init__(
         self,
-        agent: Agent[None],
-        engine: AgentEngine,
+        agent: AgentSpec[None],
+        engine: Engine,
         *,
         timeout: float = limits.DESCRIBE_SECONDS.value,
     ) -> None:
@@ -27,7 +26,7 @@ class ImageDescriber:
     async def describe(self, data: bytes, mime: str, meter: UsageMeter) -> str | None:
         """Say what the picture shows, or ``None`` when the model cannot. It never raises."""
         url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
-        message: list[TResponseInputItem] = [
+        message: list[Item] = [
             {
                 "role": "user",
                 "content": [{"type": "input_image", "image_url": url, "detail": "auto"}],
