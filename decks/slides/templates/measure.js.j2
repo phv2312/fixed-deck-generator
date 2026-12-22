@@ -5,6 +5,13 @@
     var text = (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 28);
     return '<' + el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '') + '>' + (text ? ' "' + text + '"' : '');
   }
+  var SHAPES = 'path,line,polyline,polygon,rect,circle,ellipse,use,image,text';
+  // The lowest point that a drawing draws: its own box is often the whole canvas.
+  function drawnBottom(svg) {
+    return Array.prototype.reduce.call(svg.querySelectorAll(SHAPES), function (low, shape) {
+      return shape.closest('defs,marker') ? low : Math.max(low, shape.getBoundingClientRect().bottom);
+    }, -Infinity);
+  }
   function add(n, code, message) { out.push({ slide: n, code: code, message: message }); }
   var INLINE = { B: 1, I: 1, EM: 1, STRONG: 1, SPAN: 1, CODE: 1, BR: 1 };
   document.querySelectorAll('.frame').forEach(function (frame, i) {
@@ -25,8 +32,9 @@
       if (block && el.tagName.toLowerCase() !== 'svg' && el.clientHeight > 0 && (el.scrollHeight > el.clientHeight + 6 || (clipsX && el.scrollWidth > el.clientWidth + 2)))
         add(n, 'overflow', label(el) + ' holds more than its box: scroll ' + el.scrollWidth + 'x' + el.scrollHeight + ' in ' + el.clientWidth + 'x' + el.clientHeight);
       var leaf = (el.textContent || '').trim() && !el.closest('.take,.note') && Array.prototype.every.call(el.children, function (c) { return INLINE[c.tagName]; });
-      if (framed && y1 > TAKE_TOP + 1 && !el.closest('.take,.note') && !el.classList.contains('take') && !el.classList.contains('note') && !el.classList.contains('slide') && !el.contains(slide.querySelector('.take')))
-        add(n, 'takeaway-zone', label(el) + ' reaches y=' + Math.round(y1) + ', inside the takeaway zone from y=' + TAKE_TOP);
+      var bottom = el.tagName.toLowerCase() === 'svg' ? drawnBottom(el) - base.top : y1;
+      if (framed && bottom > TAKE_TOP + 1 && !el.closest('.take,.note') && !el.classList.contains('take') && !el.classList.contains('note') && !el.classList.contains('slide') && !el.contains(slide.querySelector('.take')))
+        add(n, 'takeaway-zone', label(el) + ' reaches y=' + Math.round(bottom) + ', inside the takeaway zone from y=' + TAKE_TOP);
       var filled = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none');
       if (filled && el.tagName.toLowerCase() !== 'svg' && !el.classList.contains('slide') && r.width * r.height > 400)
         boxes.push({ el: el, x0: x0, y0: y0, x1: x1, y1: y1 });

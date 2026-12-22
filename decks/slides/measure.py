@@ -4,6 +4,8 @@ import re
 import tempfile
 from pathlib import Path
 
+from decks import limits
+from decks.models.review import content_hash
 from decks.models.theme import ThemeName
 from decks.prompting.services import PromptTemplates
 from decks.slides.canvas import CANVAS_H, CANVAS_W, MIN_FONT, TAKE_TOP
@@ -32,9 +34,19 @@ class LayoutMeasurer:
             take_top=TAKE_TOP,
             min_font=MIN_FONT,
         )
+        # The layout of the same slides never changes, and Chrome takes long to start.
+        self._found: dict[str, list[list[Issue]]] = {}  # by theme and slides, oldest first
 
     async def measure(self, slides: list[SlideHtml], theme: ThemeName) -> list[list[Issue]]:
         """The layout issues of each slide, in the order of ``slides``."""
+        key = content_hash(theme, *(s.text for s in slides))
+        if key not in self._found:
+            self._found[key] = await self._measure(slides, theme)
+            if len(self._found) > limits.LAYOUTS_KEPT.value:
+                del self._found[next(iter(self._found))]
+        return [list(issues) for issues in self._found[key]]
+
+    async def _measure(self, slides: list[SlideHtml], theme: ThemeName) -> list[list[Issue]]:
         page = self._pages.render(slides, theme, title="measure", script=self._script)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "measure.html"

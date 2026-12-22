@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock
+
 import pytest
 
 from decks.slides.chrome import Chrome
@@ -66,3 +68,32 @@ async def test_a_second_or_nested_slide_element_is_not_counted_as_a_slide() -> N
     *_, last = await issues(nested, twice, low)
 
     assert "takeaway-zone" in last
+
+
+def overlay(path: str) -> SlideHtml:
+    """A transparent drawing over the whole canvas, as a writer makes one for its arrows."""
+    svg = '<svg class="abs" style="left:0;top:0" width="1280" height="720"><path d="{}"/></svg>'
+    return slide(svg.format(path))
+
+
+async def test_a_full_page_drawing_is_judged_by_what_it_draws() -> None:
+    clear, low = await issues(overlay("M100 300 L400 300"), overlay("M100 300 L400 660"))
+
+    assert clear == set()
+    assert "takeaway-zone" in low
+
+
+async def test_the_same_page_is_laid_out_once() -> None:
+    chrome = Chrome()
+    dump = AsyncMock(wraps=chrome.dump_dom)
+    chrome.dump_dom = dump
+    measurer = LayoutMeasurer(chrome, DeckPages())
+    low = slide(f'<div class="abs" {BOX.format(top=590, w=300, h=40)}>low</div>')
+
+    first = await measurer.measure([low], "green")
+    first[0].clear()  # what a caller does with its result stays its own
+    again = await measurer.measure([low], "green")
+    await measurer.measure([low], "orange")
+
+    assert [i.code for i in again[0]] == ["takeaway-zone"]
+    assert dump.await_count == 2
