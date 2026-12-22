@@ -37,15 +37,15 @@ The user keeps rules for every slide, such as "at most 5 bullets", in `memory.js
 | Writer | In the brief of each slide. Each write is a new conversation, so it always gets them once. The tries of one write keep them in the conversation. |
 | Reviewer | In the text of the brief that it judges against. |
 
-A change of the directives does not change old verdicts, which hash only the HTML and the theme.
+A change of the directives does not write or review an old slide again.
 
 ## Knowledge
 
 A fact with a required source, in `memory.json`. `POST …/knowledge` needs `text` and `source`; an entry with no source is refused with 422.
 
 - No brief and no state holds a fact. The deck agent calls `status` with `knowledge_query` and gets the best entries with their sources. It puts what it uses into the `instruction` of a writer.
-- The tool list of FR-11 does not change: `status` does the search.
-- A fact is data. Nothing reads it to decide a hold, and an override comes only from `POST …/holds/{id}/override`.
+- `status` does the search.
+- A fact is data. Nothing reads it to decide a hold.
 
 ## Loops and the replay eval
 
@@ -69,13 +69,4 @@ To add a session: record one project at a time, with `DECKS_TAPE_FILE` from the 
 
 `decks/limits.py` holds every cap as `Cap(value, reason)`. `tests/test_limits.py` fails on a cap with no reason, and on a number that bounds something outside this module. `Settings` takes its defaults from it.
 
-`uv run python -m decks.audit [--projects projects]` prints the caps, the holds and how often the user passed a hold, for each project.
-
-## Limits against the requirements
-
-| Requirement | What the code does | Why |
-|---|---|---|
-| FR-24: the reason is in an event | See [orchestration](orchestration.md#limits-against-the-requirements). | No event table. |
-| FR-29: replay of every call | The reviewer, the decision model and the Chrome check are not replayed. A message of the user that came during a run is sent after the run. | They are not the tape of a model that steers the work, and a replay must not depend on Chrome or on timing. |
-| FR-29: a session is recorded | The tape holds model answers. An answer of the user to a question is not in it. | The answers come through the API, not the model. |
-| FR-30: overrides by code | The audit counts the overrides of each project, not for each hold code. | The log stores the id of a hold, which is a hash. |
+`uv run python -m decks.audit` prints the caps and the holds.

@@ -1,7 +1,6 @@
 from fastapi import APIRouter
 
 from decks.api.deps import ProjectLock
-from decks.api.programs.deps import ProgramsDep
 from decks.api.projects.payloads import ProjectId
 from decks.api.runs.deps import DeckJobsDep, OrchestratorDep
 from decks.api.runs.openapi.descriptions import RunDocs
@@ -72,8 +71,6 @@ async def answer_question(
     question_id: str,
     body: AnswerCreate,
     jobs: DeckJobsDep,
-    programs: ProgramsDep,
 ) -> QuestionsResponse:
     await jobs.answer(project_id, question_id, body.answer)
-    await programs.answered(project_id)
     return QuestionsResponse.from_questions(await jobs.questions(project_id))

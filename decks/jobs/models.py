@@ -2,19 +2,31 @@ import json
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
 from decks import limits
-from decks.agents.deck.models import Report, SpawnOrder
+from decks.agents.deck.models import Report, Review, SpawnOrder
 from decks.jobs.exceptions import TaskCycleError
-from decks.models.holds import HoldCode
 from decks.models.plan import Plan, PlannedSlide
-from decks.models.review import Verdict
 from decks.models.slides import Deck, Slide
 from decks.models.theme import ThemeName
+
+
+class HoldCode(StrEnum):
+    """Why a task of a run is held. A retry of the run writes the held slides again."""
+
+    PROVIDER = "provider"
+    BUDGET = "budget"
+    CRASHED = "crashed"
+    ERROR = "error"
+    REPORT = "report"
+    QUESTION = "question"
+    STALLED = "stalled"
+
 
 type RunStatus = Literal["running", "done", "cancelled", "failed"]
 type TaskStatus = Literal["queued", "writing", "reviewing", "done", "held"]
@@ -325,14 +337,13 @@ class Question(BaseModel):
     text: str
     options: list[str] = Field(default_factory=list)
     slide_id: str | None = None
-    program_id: str | None = None  # a question of a program, which only it acts on
     answer: str | None = None
 
     @classmethod
-    def of_verdict(cls, slide_id: str, verdict: Verdict) -> list["Question"]:
+    def of_review(cls, slide_id: str, review: Review) -> list["Question"]:
         """One question for each finding of the reviewer that only the user can decide."""
         return [
             cls(text=ASKED_QUESTION.format(slide_id=slide_id, problem=f.problem), slide_id=slide_id)
-            for f in verdict.findings
+            for f in review.findings
             if f.kind == "ask"
         ]

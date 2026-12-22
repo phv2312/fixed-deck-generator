@@ -11,9 +11,9 @@ from agents.items import TResponseInputItem
 from openai import APIError
 
 from decks import limits
+from decks.agents.deck.models import Finding, Review
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.usage import BudgetCheck, UsageMeter
-from decks.models.review import Finding, Review, Verdict
 from decks.models.theme import ThemeName
 from decks.slides.models import SlideHtml
 from decks.slides.render import SlideRenderer
@@ -33,7 +33,7 @@ class ReviewSession:
 
 
 class SlideReviewer:
-    """Look at the rendered slide, like a reader, and give a verdict on that exact version.
+    """Look at the rendered slide, like a reader, and judge it.
 
     The layout measure finds broken geometry. This review finds a wrong
     picture: a missing arrow, a drawing that does not match the brief, bad balance.
@@ -61,8 +61,8 @@ class SlideReviewer:
         session: ReviewSession | None = None,
         images: Mapping[str, str] | None = None,
         budget_check: BudgetCheck | None = None,
-    ) -> Verdict | None:
-        """The verdict on ``slide``, or ``None`` when the reviewer failed.
+    ) -> Review | None:
+        """The review of ``slide``, or ``None`` when the reviewer failed.
 
         A new ``session`` gets the brief and the whole HTML. A used one gets only what changed and
         the open findings. ``images`` maps picture names to their data URIs.
@@ -99,11 +99,7 @@ class SlideReviewer:
         review = result.final_output_as(Review)
         session.items, session.html = result.to_input_list(), slide.text
         session.open = review.blocking
-        return Verdict(
-            hash=Verdict.hash_of(slide.text, theme),
-            passed=review.passed,
-            findings=review.findings,
-        )
+        return review
 
     @staticmethod
     def _changes(before: str, after: str) -> str:

@@ -29,7 +29,7 @@ sequenceDiagram
         K-->>W: issues
         opt no error and the reviewer is on
             W->>C: PNG and HTML of the slide
-            C-->>W: verdict
+            C-->>W: findings
         end
     end
 ```
@@ -41,11 +41,11 @@ sequenceDiagram
 | `LayoutMeasurer` | Chrome | Always. |
 | `SlideReviewer` | One model call with an image | The earlier steps found no error, and `reviewer_enabled` is true. |
 
-- Each `fix` finding of the reviewer is an `error` issue. See [review and publish](review.md).
+- Each `fix` finding of the reviewer is an `error` issue. See [review](review.md).
 - A try with an `error` issue gets the issues in the next message, in the same conversation.
 - The writer keeps the try with the fewest errors. When the tries end, it returns that try with its issues.
 - When no try gave a section, `SlideNotWrittenError` is raised. The run then holds the slide and uses a plain slide (`SlidePlaceholder`) with the plan title and takeaway.
-- A reviewer that fails gives no verdict. The slide stays, but it stops the publish.
+- A reviewer that fails gives no review. The slide stays.
 - A gate limits the slides that the writer makes at once to `writer_concurrency` (default 4), across all callers.
 
 ## The prompts
@@ -70,4 +70,4 @@ In a chat turn, the tokens go to the `UsageMeter` of the turn. A run stores them
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true, see [review and publish](review.md#verdicts)) and `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the deployment of the writer). See [routing](routing.md) for the deployments by difficulty.
+The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true, see [review](review.md#when-there-is-no-review)) and `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the deployment of the writer). See [routing](routing.md) for the deployments by difficulty.

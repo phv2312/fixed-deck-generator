@@ -9,7 +9,7 @@ from agents.items import TResponseInputItem
 from pydantic import ValidationError
 
 from decks import limits
-from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
+from decks.agents.deck.models import Report, Review, SlideBrief, WrittenSlide
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.decision import DecisionModel
@@ -18,7 +18,6 @@ from decks.agents.deck.services.routing import Deployments, Route
 from decks.agents.exceptions import SlideNotWrittenError, SlideReportedError
 from decks.agents.tool_errors import validation_text
 from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
-from decks.models.review import Verdict
 from decks.slides.exceptions import ChromeFailedError, SlideParseError
 from decks.slides.models import Issue, SlideHtml
 
@@ -145,13 +144,13 @@ class SlideWriter:
                 if best is None:
                     await self._raise_refusal(brief.slide_id, reply, meter, budget_check, beat)
             else:
-                issues, verdict = await self._check(
+                issues, review = await self._check(
                     slide, brief, meter, images, budget_check, beat, session, reviewing
                 )
                 candidate = WrittenSlide(
                     html=slide,
                     issues=issues,
-                    verdict=verdict,
+                    review=review,
                     attempts=attempt,
                     route=route.reason,
                 )
@@ -211,7 +210,7 @@ class SlideWriter:
         beat: Heartbeat,
         session: ReviewSession,
         reviewing: ReviewStage,
-    ) -> tuple[list[Issue], Verdict | None]:
+    ) -> tuple[list[Issue], Review | None]:
         """Run the checks from cheap to costly. A step runs only when the earlier ones pass."""
         issues = brief.picture_issues(slide)
         try:
@@ -220,7 +219,7 @@ class SlideWriter:
             if any(i.is_error for i in issues) or self._reviewer is None:
                 return issues, None
             async with reviewing():
-                verdict = await self._reviewer.review(
+                review = await self._reviewer.review(
                     slide,
                     brief.theme,
                     brief.review_text,
@@ -234,10 +233,10 @@ class SlideWriter:
             # One failed browser run must not throw away the other slides of the deck.
             return [*issues, Issue(code="unchecked", message=str(error), severity="warning")], None
         # Only a `fix` goes back to the writer: the user answers an `ask`, a `note` just stays.
-        found = verdict.findings if verdict else []
+        found = review.findings if review else []
         issues += [
             Issue(code="visual", message=f"{f.where}: {f.problem}. Fix: {f.fix}".strip())
             for f in found
             if f.kind == "fix"
         ]
-        return issues, verdict
+        return issues, review

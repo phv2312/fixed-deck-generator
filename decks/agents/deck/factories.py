@@ -1,11 +1,11 @@
 from agents import Agent, RunContextWrapper
 
 from decks.agents.context import ProjectContext
+from decks.agents.deck.models import Review
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.examples import FewShotLibrary
 from decks.agents.deck.tools import DECK_TOOLS
 from decks.agents.upload.prompts import UploadPrompts
-from decks.models.review import Review
 
 
 def build_deck_agent() -> Agent[ProjectContext]:

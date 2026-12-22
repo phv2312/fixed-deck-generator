@@ -1,8 +1,7 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from decks.agents.deck.models import FewShot, SlideBrief
-from decks.models.review import Finding
+from decks.agents.deck.models import FewShot, Finding, SlideBrief
 from decks.models.theme import TOKEN_ROLES
 from decks.prompting.services import PromptTemplates
 from decks.slides.models import Issue

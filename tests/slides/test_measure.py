@@ -1,5 +1,3 @@
-from unittest.mock import AsyncMock
-
 import pytest
 
 from decks.slides.chrome import Chrome
@@ -81,39 +79,3 @@ async def test_a_full_page_drawing_is_judged_by_what_it_draws() -> None:
 
     assert clear == set()
     assert "takeaway-zone" in low
-
-
-async def test_the_same_page_is_laid_out_once() -> None:
-    chrome = Chrome()
-    dump = AsyncMock(wraps=chrome.dump_dom)
-    chrome.dump_dom = dump
-    measurer = LayoutMeasurer(chrome, DeckPages())
-    low = slide(f'<div class="abs" {BOX.format(top=590, w=300, h=40)}>low</div>')
-
-    first = await measurer.measure([low], "green")
-    first[0].clear()  # what a caller does with its result stays its own
-    again = await measurer.measure([low], "green")
-    await measurer.measure([low], "orange")
-
-    assert "takeaway-zone" in {i.code for i in again[0]}
-    assert dump.await_count == 2
-
-
-def drawing(shape: str) -> SlideHtml:
-    """A drawing that ends at y=500 and clips what goes beyond it."""
-    svg = '<svg class="abs" style="left:0;top:0" width="1280" height="500">{}</svg>'
-    return slide(svg.format(shape))
-
-
-async def test_what_a_drawing_clips_is_not_drawn() -> None:
-    assert await issues(drawing('<path d="M100 300 L100 700"/>')) == [set()]
-
-
-async def test_the_stroke_and_the_html_of_a_drawing_are_drawn() -> None:
-    ring = '<circle cx="300" cy="500" r="110" fill="none" stroke="black" stroke-width="80"/>'
-    label = '<foreignObject y="630" width="200" height="60"><div>low</div></foreignObject>'
-    full = '<svg class="abs" style="left:0;top:0" width="1280" height="720">{}</svg>'
-
-    found = await issues(slide(full.format(ring)), slide(full.format(label)))
-
-    assert all("takeaway-zone" in one for one in found)

@@ -6,11 +6,10 @@ from agents.testing import ScriptedModel, assistant_message
 from openai import APIConnectionError
 
 from decks.agents.deck.factories import build_slide_reviewer_agent
-from decks.agents.deck.models import SlideBrief
+from decks.agents.deck.models import Review, SlideBrief
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.reviewer import ReviewSession, SlideReviewer
 from decks.agents.usage import UsageMeter
-from decks.models.review import Review, Verdict
 from decks.slides.models import Issue, SlideHtml
 from decks.slides.render import SlideRenderer
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer, run_config
@@ -35,7 +34,7 @@ def make_renderer() -> SlideRenderer:
     return renderer
 
 
-async def judge(reply: str) -> Verdict | None:
+async def judge(reply: str) -> Review | None:
     model = ScriptedModel([[assistant_message(reply)]])
     return await make_reviewer(model).review(
         SlideHtml(text=SECTION), "green", "brief", meter=UsageMeter()
@@ -52,12 +51,12 @@ async def test_the_brief_the_html_and_the_picture_go_to_the_model() -> None:
     model = ScriptedModel([[assistant_message(review("fix"))]])
     renderer, meter = make_renderer(), UsageMeter()
 
-    verdict = await make_reviewer(model, renderer).review(
+    found = await make_reviewer(model, renderer).review(
         SlideHtml(text=SECTION), "green", "the brief", meter=meter, images={"u1.png": "data:x"}
     )
 
-    assert verdict is not None
-    assert (verdict.passed, verdict.hash) == (False, Verdict.hash_of(SECTION, "green"))
+    assert found is not None
+    assert not found.passed
     text, image = model.calls[0].input[0]["content"]
     assert "the brief" in text["text"]
     assert SECTION in text["text"]
@@ -74,7 +73,7 @@ async def test_a_pass_with_a_blocking_finding_is_refused() -> None:  # FR-20
     assert await judge(json.dumps({**reply, "passed": True})) is None
 
 
-async def test_an_unreadable_or_failed_review_gives_no_verdict() -> None:  # FR-19
+async def test_an_unreadable_or_failed_review_gives_no_review() -> None:  # FR-19
     model = ScriptedModel([APIConnectionError(request=None)])  # ty: ignore[invalid-argument-type]
 
     assert await judge("looks fine") is None
@@ -82,16 +81,6 @@ async def test_an_unreadable_or_failed_review_gives_no_verdict() -> None:  # FR-
         await make_reviewer(model).review(SlideHtml(text=SECTION), "green", "b", meter=UsageMeter())
         is None
     )
-
-
-def test_one_changed_character_or_theme_makes_another_version() -> None:  # FR-20
-    hashes = {
-        Verdict.hash_of(SECTION, "green"),
-        Verdict.hash_of(SECTION.replace(">T<", ">t<"), "green"),
-        Verdict.hash_of(SECTION, "orange"),
-    }
-
-    assert len(hashes) == 3
 
 
 async def test_the_second_round_sends_only_the_changes_and_open_findings() -> None:  # FR-22
@@ -138,8 +127,8 @@ async def test_each_kind_of_finding_goes_its_own_way(brief: SlideBrief) -> None:
     assert "ask it" not in retry
     assert "note it" not in retry
     assert (written.attempts, written.errors) == (2, [])  # an `ask` is not written again
-    assert written.verdict is not None
-    assert written.verdict.hash == Verdict.hash_of(CHANGED, brief.theme)
+    assert written.review is not None
+    assert [f.kind for f in written.review.findings] == ["ask"]  # of the last version
 
 
 async def test_fix_rounds_stay_inside_the_tries_of_the_writer(brief: SlideBrief) -> None:  # FR-21

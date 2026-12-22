@@ -8,9 +8,8 @@ This folder shows how the system is built. Read it before you change more than o
 | [agent-layer.md](agent-layer.md) | The agents, one chat turn, phases, project files and the rules that must stay true. |
 | [deck-generation.md](deck-generation.md) | How a writer makes one slide of the plan. |
 | [orchestration.md](orchestration.md) | How the deck agent directs the writers: inbox, runs, reports, questions. |
-| [review.md](review.md) | The reviewer, the verdicts, the holds and the publish. |
+| [review.md](review.md) | The reviewer of the slides. |
 | [routing.md](routing.md) | Which deployment writes a slide, the decision model, standing directives, knowledge, loops, the replay eval and the limits. |
-| [programs.md](programs.md) | Research programs: the script of an agent, the sandbox, the journal and `fetch`. |
 | [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose
@@ -33,7 +32,7 @@ flowchart LR
     Plan --> Gen[DeckGenerator]
     Gen --> Writer[SlideWriter]
     Writer --> Measurer[LayoutMeasurer<br/>Chrome]
-    Measurer --> Reviewer[SlideReviewer<br/>verdict]
+    Measurer --> Reviewer[SlideReviewer]
     Reviewer --> Deck[(deck.json)]
     Measurer -.->|issues| Writer
     Reviewer -.->|fix findings| Writer
@@ -44,7 +43,7 @@ flowchart LR
 | Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/interview/` |
 | Write | One `PlannedSlide` and the outline | The HTML of one slide | `decks/agents/deck/services/writer.py` |
 | Check | The HTML of a slide | Issues | `decks/slides/measure.py` |
-| Review | A PNG and the HTML of the slide | A verdict | `decks/agents/deck/services/reviewer.py` |
+| Review | A PNG and the HTML of the slide | Findings | `decks/agents/deck/services/reviewer.py` |
 | Save | The slides | `Deck` (`deck.json`) | `decks/agents/deck/services/generator.py` |
 
 ## Package map
@@ -55,7 +54,6 @@ flowchart LR
 | `decks/slides/` | The slide package: Chrome measure and render, page template, stylesheet. |
 | `decks/agents/` | The agent layer. |
 | `decks/repos/` | The project repositories. |
-| `decks/programs/` | The sandbox and the runs of research programs. |
 | `decks/jobs/` | The background run that generates a deck, and its SQLite store. |
 | `decks/prompting/` | The Jinja2 wrapper for prompts. |
 | `decks/settings.py` | Azure OpenAI, writer, reviewer and HTTP settings. |
@@ -68,7 +66,7 @@ flowchart LR
 |---|---|
 | `uv run uvicorn decks.api.main:create_app --factory` | The HTTP API. |
 | `uv run python -m scripts.run_deck path/to/plan.json` | Generate a deck from a plan with the real model and Chrome. |
-| `uv run python -m decks.audit` | List the caps, the holds and the overrides of the projects. |
+| `uv run python -m decks.audit` | List the caps and the holds. |
 
 ## Design decisions
 

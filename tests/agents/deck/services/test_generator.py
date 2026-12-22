@@ -36,11 +36,11 @@ async def test_rewrite_changes_one_slide_and_sends_the_old_html(repos: Repos, pl
     writer = make_writer()
     writer.write = AsyncMock(return_value=written(f"{SECTION}new"))
 
-    report = await generator(repos, writer).rewrite(plan, "p2", "make it red")
+    done = await generator(repos, writer).rewrite(plan, "p2", "make it red")
 
     deck = await repos.deck.get()
     assert [s.html for s in deck.slides] == [f"{SECTION}old", f"{SECTION}new"]
-    assert (deck.revision, report.ok) == (2, True)
+    assert (deck.revision, done.errors) == (2, [])
     brief = writer.write.await_args.args[0]
     assert (brief.instruction, brief.current_html) == ("make it red", f"{SECTION}old")
 

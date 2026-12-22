@@ -5,12 +5,11 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from pytest_mock import MockerFixture
 
-from decks.agents.deck.models import WrittenSlide
+from decks.agents.deck.models import Finding, Review, WrittenSlide
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import ElementEditFailedError
 from decks.container import Container
-from decks.models.review import Finding, Verdict
 from decks.models.usage import TokenUsage
 from decks.repos import Repos
 from decks.slides.models import SlideHtml
@@ -100,9 +99,9 @@ async def test_a_slide_that_ai_adds_asks_what_only_the_user_can_decide(  # FR-21
 ) -> None:
     html = section("Written")
     asking = Finding(kind="ask", where="chart", problem="Which unit?", fix="")
-    verdict = Verdict(passed=False, findings=[asking], hash=Verdict.hash_of(html, "green"))
+    review = Review(passed=False, findings=[asking])
     writer = mocker.create_autospec(SlideWriter, instance=True)
-    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=html), verdict=verdict))
+    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=html), review=review))
     app.state.container.__dict__["slide_writer"] = writer
 
     await client.post(

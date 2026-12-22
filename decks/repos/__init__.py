@@ -7,7 +7,6 @@ from datetime import datetime
 from decks import limits
 from decks.models.build import BuildState, ProjectInfo
 from decks.models.memory import ProjectMemory
-from decks.models.review import Publication, ReviewLog
 from decks.models.usage import ProjectUsage
 from decks.repos.assets import AssetRepository
 from decks.repos.base import ModelRepository
@@ -17,7 +16,6 @@ from decks.repos.exceptions import ProjectNotFoundError
 from decks.repos.memory import MemoryRepository
 from decks.repos.plan import PlanRepository
 from decks.repos.project import ProjectRepository
-from decks.repos.review import ReviewRepository
 from decks.repos.usage import UsageRepository
 from decks.storages.interface import FileStorage
 
@@ -26,8 +24,6 @@ STATE_FILE = "state.json"
 PLAN_FILE = "plan.json"
 DECK_FILE = "deck.json"
 USAGE_FILE = "usage.json"
-REVIEW_FILE = "reviews.json"
-PUBLICATION_FILE = "published.json"
 MEMORY_FILE = "memory.json"
 
 
@@ -41,7 +37,6 @@ class Repos:
     chat: ChatRepository
     assets: AssetRepository
     usage: UsageRepository
-    review: ReviewRepository
     memory: MemoryRepository
 
 
@@ -57,7 +52,6 @@ class ProjectRepositories:
         self._open_storage = open_storage
         self._token_budget = token_budget
         self._usage_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
-        self._review_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._memory_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def for_project(self, project_id: str, *, must_exist: bool = True) -> Repos:
@@ -82,11 +76,6 @@ class ProjectRepositories:
                 ModelRepository(ProjectUsage, storage, USAGE_FILE),
                 self._token_budget,
                 self._usage_locks[project_id],
-            ),
-            review=ReviewRepository(
-                ModelRepository(ReviewLog, storage, REVIEW_FILE),
-                ModelRepository(Publication, storage, PUBLICATION_FILE),
-                self._review_locks[project_id],
             ),
             memory=MemoryRepository(
                 ModelRepository(ProjectMemory, storage, MEMORY_FILE),
@@ -131,5 +120,4 @@ __all__ = [
     "ProjectRepositories",
     "ProjectRepository",
     "Repos",
-    "ReviewRepository",
 ]

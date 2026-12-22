@@ -217,8 +217,8 @@ class SlideAttempt:
         slide = Slide(id=task.slide_id, html=written.html.text)
         task.made = slide
         task.route = written.route or task.route
-        if written.verdict is not None:
-            for question in Question.of_verdict(slide.id, written.verdict):
+        if written.review is not None:
+            for question in Question.of_review(slide.id, written.review):
                 await self._stores.questions.ask(self._run.project_id, question)
         errors = "; ".join(sorted(f"[{i.code}] {i.message}" for i in written.errors))
         if not errors:

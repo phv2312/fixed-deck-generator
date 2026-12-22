@@ -3,7 +3,6 @@ from uuid import uuid4
 
 from decks.api.projects.models import ProjectSummary
 from decks.jobs.services import DeckJobs
-from decks.programs.services import Programs
 from decks.repos import ProjectRepositories, Repos
 
 
@@ -16,13 +15,11 @@ class ProjectService:
         self,
         repositories: ProjectRepositories,
         jobs: DeckJobs,
-        programs: Programs,
         new_id: Callable[[], str] = new_project_id,
     ) -> None:
         self._repositories = repositories
         self._new_id = new_id
         self._jobs = jobs
-        self._programs = programs
 
     async def page(self, *, limit: int, offset: int) -> tuple[list[ProjectSummary], int]:
         return await self._page(limit, offset)
@@ -37,8 +34,7 @@ class ProjectService:
     async def delete(self, project_id: str) -> None:
         repos = await self._repositories.for_project(project_id)
         await self._jobs.cancel(repos.project_id)
-        async with self._programs.stopped(repos.project_id):
-            await self._repositories.delete(repos.project_id)
+        await self._repositories.delete(repos.project_id)
 
     async def _page(self, limit: int, offset: int) -> tuple[list[ProjectSummary], int]:
         summaries = [await self._get(project_id) for project_id in await self._repositories.ids()]

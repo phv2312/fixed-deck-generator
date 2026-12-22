@@ -5,11 +5,46 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide, PlannedSlideInput
-from decks.models.review import Verdict
 from decks.models.slides import Deck
 from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue, SlideHtml
+
+type FindingKind = Literal["fix", "ask", "note"]
+
+
+class Finding(BaseModel):
+    """One thing that the reviewer found on a slide."""
+
+    kind: FindingKind = Field(
+        description="`fix`: the writer can repair it. `ask`: only the user can decide. "
+        "`note`: worth telling, but the slide can be shown as it is."
+    )
+    where: str = Field(description="The element, named by its text.")
+    problem: str = Field(description="What is wrong. For `ask`, the question to the user.")
+    fix: str = Field(description="A concrete change in layout terms. Empty when there is none.")
+
+    @property
+    def blocking(self) -> bool:
+        return self.kind != "note"
+
+
+class Review(BaseModel):
+    """The answer of the reviewer about one slide."""
+
+    passed: bool = Field(description="True only when no finding is `fix` or `ask`.")
+    findings: list[Finding] = Field(description="At most 5, the worst first. Empty when good.")
+
+    @property
+    def blocking(self) -> list[Finding]:
+        return [f for f in self.findings if f.blocking]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.passed == bool(self.blocking):
+            message = "a slide passes exactly when it has no `fix` and no `ask` finding"
+            raise ValueError(message)
+        return self
 
 
 class OutlineItem(BaseModel):
@@ -227,7 +262,7 @@ class WrittenSlide(BaseModel):
 
     html: SlideHtml
     issues: list[Issue] = Field(default_factory=list)
-    verdict: Verdict | None = None  # of the reviewer, for this HTML
+    review: Review | None = None  # of the reviewer, for this HTML
     attempts: int = 1
     route: str = ""  # why its try used the deployment that it used
 
@@ -238,9 +273,6 @@ class WrittenSlide(BaseModel):
     @property
     def ok(self) -> bool:
         return not self.errors
-
-    def slide_issues(self, slide_id: str) -> list[SlideIssue]:
-        return [SlideIssue.of(slide_id, i) for i in self.issues]
 
 
 class CheckReport(BaseModel):

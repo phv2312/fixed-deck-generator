@@ -1,30 +1,30 @@
 import asyncio
 from unittest.mock import AsyncMock, create_autospec
 
+import pytest
 from agents.testing import ScriptedModel, assistant_message
 
+from decks.agents.deck.models import Finding, Review
 from decks.agents.deck.services.reviewer import SlideReviewer
 from decks.jobs.repos import JobStores
 from decks.jobs.services import DeckJobs
-from decks.models.review import Finding, Verdict
-from decks.repos import ProjectRepositories, Repos
+from decks.repos import ProjectRepositories
 from decks.slides.models import SlideHtml
 from tests.agents.deck.conftest import SECTION, autospec_checker, make_writer
 from tests.jobs.conftest import finished, make_jobs, spawn
 
 
-async def test_a_run_keeps_the_verdicts_and_asks_the_user(  # FR-19, FR-21
-    stores: JobStores, repositories: ProjectRepositories, project: Repos
+@pytest.mark.usefixtures("project")
+async def test_a_run_asks_the_user_what_the_reviewer_cannot_decide(  # FR-19, FR-21
+    stores: JobStores, repositories: ProjectRepositories
 ) -> None:
     release = asyncio.Event()
     asking = Finding(kind="ask", where="title", problem="Which year?", fix="")
 
-    async def judge(slide: SlideHtml, theme: str, brief: str, **_: object) -> Verdict:
+    async def judge(slide: SlideHtml, theme: str, brief: str, **_: object) -> Review:
         await release.wait()
         findings = [asking] if "Slide 1" in brief else []
-        return Verdict(
-            passed=not findings, findings=findings, hash=Verdict.hash_of(slide.text, "green")
-        )
+        return Review(passed=not findings, findings=findings)
 
     reviewer = create_autospec(SlideReviewer, instance=True)
     reviewer.review = AsyncMock(side_effect=judge)
@@ -43,8 +43,6 @@ async def test_a_run_keeps_the_verdicts_and_asks_the_user(  # FR-19, FR-21
     [question] = await jobs.questions("demo")
     assert (question.slide_id, "Which year?" in question.text) == ("p1", True)
     assert [t.status for t in run.slides] == ["done"] * 3
-    verdict = (await project.review.log()).verdicts[Verdict.hash_of(SECTION, "green")]
-    assert verdict.hash == Verdict.hash_of((await project.deck.get()).slides[0].html, "green")
 
 
 async def _statuses(jobs: DeckJobs) -> list[str]:

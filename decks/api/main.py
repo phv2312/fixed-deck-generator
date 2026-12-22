@@ -22,7 +22,6 @@ def create_app(*, settings: Settings | None = None) -> FastAPI:
         async with Container(settings) as container:
             app.state.container = container
             await container.jobs.resume()
-            await container.programs.resume()
             yield
 
     app = FastAPI(

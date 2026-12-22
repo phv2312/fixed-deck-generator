@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any, Self
 
 from decks.jobs.models import ORCHESTRATOR, Message, Question, Run
-from decks.programs.models import Program
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -19,9 +18,6 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE TABLE IF NOT EXISTS questions (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, data TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS programs (
-    id TEXT PRIMARY KEY, project_id TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS wakes (project_id TEXT PRIMARY KEY, count INTEGER NOT NULL);
 """
@@ -43,59 +39,39 @@ class SqliteRepository:
             return list(db.execute(sql, values))
 
 
-class RecordRepository[T: (Run, Program)](SqliteRepository):
-    """The records of one table, each as JSON next to its project and status."""
-
-    table: str
-    model: type[T]
+class RunRepository(SqliteRepository):
+    """The runs, each as JSON next to its project and status."""
 
     def __init__(self, path: Path) -> None:
         super().__init__(path)
         self._lock = asyncio.Lock()  # an older snapshot must not be written after a newer one
 
-    async def save(self, record: T) -> None:
+    async def save(self, run: Run) -> None:
         # A cancel must not release the lock while the thread still writes.
-        await asyncio.shield(self._save(record))
+        await asyncio.shield(self._save(run))
 
-    async def _save(self, record: T) -> None:
+    async def _save(self, run: Run) -> None:
         async with self._lock:
             await self._query(
-                f"INSERT INTO {self.table} VALUES (?, ?, ?, ?) ON CONFLICT (id) "
+                "INSERT INTO runs VALUES (?, ?, ?, ?) ON CONFLICT (id) "
                 "DO UPDATE SET status = excluded.status, data = excluded.data",
-                record.id,
-                record.project_id,
-                record.status,
-                record.model_dump_json(),
+                run.id,
+                run.project_id,
+                run.status,
+                run.model_dump_json(),
             )
 
-    async def latest(self, project_id: str) -> T | None:
+    async def latest(self, project_id: str) -> Run | None:
         async with self._lock:  # a shielded save of a stopped task can still be writing
             rows = await self._query(
-                f"SELECT data FROM {self.table} WHERE project_id = ? ORDER BY rowid DESC LIMIT 1",
+                "SELECT data FROM runs WHERE project_id = ? ORDER BY rowid DESC LIMIT 1",
                 project_id,
             )
-        return self.model.model_validate_json(rows[0][0]) if rows else None
-
-    async def _with_status(self, *statuses: str) -> list[T]:
-        marks = ", ".join("?" * len(statuses))
-        rows = await self._query(
-            f"SELECT data FROM {self.table} WHERE status IN ({marks})", *statuses
-        )
-        return [self.model.model_validate_json(row[0]) for row in rows]
-
-
-class RunRepository(RecordRepository[Run]):
-    table, model = "runs", Run
+        return Run.model_validate_json(rows[0][0]) if rows else None
 
     async def running(self) -> list[Run]:
-        return await self._with_status("running")
-
-
-class ProgramRepository(RecordRepository[Program]):
-    table, model = "programs", Program
-
-    async def active(self) -> list[Program]:
-        return await self._with_status("writing", "running", "waiting")
+        rows = await self._query("SELECT data FROM runs WHERE status = ?", "running")
+        return [Run.model_validate_json(row[0]) for row in rows]
 
 
 class InboxRepository(SqliteRepository):
@@ -168,18 +144,8 @@ class QuestionRepository(SqliteRepository):
     async def close(self, project_id: str, slide_ids: list[str] | None = None) -> None:
         """Dismiss the open questions about ``slide_ids``, or every one of the writers."""
         for question in await self.open(project_id):
-            if question.program_id is None and (
-                slide_ids is None or question.slide_id in slide_ids
-            ):
-                await self._dismiss(project_id, question)
-
-    async def close_program(self, project_id: str, program_id: str) -> None:
-        for question in await self.open(project_id):
-            if question.program_id == program_id:
-                await self._dismiss(project_id, question)
-
-    async def _dismiss(self, project_id: str, question: Question) -> None:
-        await self.save(project_id, question.model_copy(update={"answer": ""}))
+            if slide_ids is None or question.slide_id in slide_ids:
+                await self.save(project_id, question.model_copy(update={"answer": ""}))
 
     async def ask(self, project_id: str, question: Question) -> None:
         """Store the question, unless the same one already waits."""

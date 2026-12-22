@@ -32,7 +32,6 @@ class DeckGenerator:
         self._plan = repos.plan
         self._deck = repos.deck
         self._assets = repos.assets
-        self._review = repos.review
         self._writer = writer
         self._images = SlideImages(repos.assets)
         self._meter = meter or UsageMeter()
@@ -44,8 +43,8 @@ class DeckGenerator:
 
     async def rewrite(
         self, plan: Plan, slide_id: str, instruction: str, *, directives: list[str] | None = None
-    ) -> CheckReport:
-        """Write one slide again with the instruction. Return the issues that remain."""
+    ) -> WrittenSlide:
+        """Write one slide again with the instruction, and store it."""
         self.require_ready(plan)
         deck = await self._deck.get()
         draft = plan.slide(slide_id)
@@ -63,7 +62,7 @@ class DeckGenerator:
         written = await self.write(brief)
         slide = Slide(id=slide_id, html=written.html.text)
         await self._deck.commit(deck.with_slide(index, slide))
-        return CheckReport.of(written.slide_issues(slide_id))
+        return written
 
     async def set_theme(self, theme: ThemeName) -> CheckReport:
         """Set the theme of the plan and the deck, and check every slide in it."""
@@ -96,9 +95,9 @@ class DeckGenerator:
         beat: Heartbeat = lambda: None,
         reviewing: ReviewStage = nullcontext,
     ) -> WrittenSlide:
-        """Write the slide of ``brief``, and keep the verdict on it."""
+        """Write the slide of ``brief``. Nothing is stored."""
         images: Mapping[str, str] = await self._images.uris(brief.picture_names)
-        written = await self._writer.write(
+        return await self._writer.write(
             brief,
             meter=self._meter,
             images=images,
@@ -106,9 +105,6 @@ class DeckGenerator:
             beat=beat,
             reviewing=reviewing,
         )
-        if written.verdict is not None:
-            await self._review.record(written.verdict)
-        return written
 
     @staticmethod
     def stand_in(draft: PlannedSlide) -> Slide:

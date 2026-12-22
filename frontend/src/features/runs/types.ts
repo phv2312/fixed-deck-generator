@@ -5,8 +5,6 @@ export interface SlideTask {
   status: "queued" | "writing" | "reviewing" | "done" | "held";
   hold: HoldCode | null;
   html: string | null;
-  reason: string;
-  rule: string;
 }
 
 /** A question that waits for the user. */

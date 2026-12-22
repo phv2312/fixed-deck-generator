@@ -1,24 +1,9 @@
-from pathlib import Path
-
-from decks import limits
-from decks.audit import Audit
-from decks.models.holds import HoldCode
-from tests.conftest import make_repositories
+from decks import audit, limits
+from decks.jobs.models import HoldCode
 
 
-async def test_the_audit_lists_the_caps_the_holds_and_counts_the_overrides(  # FR-30
-    tmp_path: Path,
-) -> None:
-    repositories = make_repositories(tmp_path)
-    for name, count in (("a", 2), ("b", 0), ("c", 1)):
-        repos = await repositories.create(name, name)
-        for number in range(count):
-            await repos.review.override(f"hold{number}")
-    audit = Audit(repositories)
+def test_the_audit_lists_the_caps_and_the_holds() -> None:  # FR-30
+    report = audit.report()
 
-    report = await audit.report()
-
-    assert await audit.overrides() == {"a": 2, "c": 1}
-    assert "total: 3" in report
     assert f"WRITER_ATTEMPTS = 3: {limits.WRITER_ATTEMPTS.reason}" in report
-    assert all(f"{code.value} (" in report for code in HoldCode)
+    assert all(f"{code.value}: " in report for code in HoldCode)

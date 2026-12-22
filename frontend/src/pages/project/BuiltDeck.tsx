@@ -1,13 +1,12 @@
 import { useState } from "react";
 
 import { AddSlideDialog, DeckEditor, useDeck } from "@/features/deck-editor";
-import { PublishButton } from "@/features/publish";
 
 interface BuiltDeckProps {
   projectId: string;
   locked: boolean;
   chatToggle: React.ReactNode;
-  /** A review can leave a question for the user. */
+  /** The review of an added slide can leave a question for the user. */
   onAsked: () => void;
 }
 
@@ -18,13 +17,8 @@ export function BuiltDeck({ projectId, locked, chatToggle, onAsked }: BuiltDeckP
   const deck = useDeck(projectId).data;
   return (
     <>
-      <div className="flex justify-end">
-        <PublishButton projectId={projectId} slideIds={deck?.slides.map((s) => s.id) ?? []} locked={locked} onReviewed={onAsked} />
-      </div>
-      <div className="min-h-0 flex-1">
-        <DeckEditor projectId={projectId} locked={locked} leading={chatToggle} focusSlide={added}
-          onAddSlide={(afterId) => setInsert({ afterId })} />
-      </div>
+      <DeckEditor projectId={projectId} locked={locked} leading={chatToggle} focusSlide={added}
+        onAddSlide={(afterId) => setInsert({ afterId })} />
       {insert && deck ? (
         <AddSlideDialog
           projectId={projectId}

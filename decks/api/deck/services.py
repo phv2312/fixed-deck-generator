@@ -18,7 +18,6 @@ from decks.api.deck.exceptions import (
 )
 from decks.api.deck.models import SlidePage
 from decks.jobs.services import DeckJobs
-from decks.models.review import Verdict
 from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import SlideHtml
@@ -170,7 +169,7 @@ class DeckService:
             )
             # The writer must see the slide at its place, so move it before it draws.
             await self._place_first(ops, result.slide_id, after_id, deck)
-            await DeckGenerator.from_context(context).rewrite(
+            written = await DeckGenerator.from_context(context).rewrite(
                 await repos.plan.get(),
                 result.slide_id,
                 instruction,
@@ -182,18 +181,9 @@ class DeckService:
             raise
         finally:
             await repos.usage.record(context.meter.total)
-        await self._ask_findings(repos, result.slide_id)
+        if written.review is not None:  # what only the user can decide
+            await self._jobs.ask_findings(repos.project_id, result.slide_id, written.review)
         return result
-
-    async def _ask_findings(self, repos: Repos, slide_id: str) -> None:
-        """Ask the user what the reviewer of the new slide cannot decide."""
-        deck = await repos.deck.get()
-        slide = deck.slide(slide_id)
-        if slide is None:
-            return
-        log = await repos.review.log()
-        if verdict := log.verdicts.get(Verdict.hash_of(slide.html, deck.theme)):
-            await self._jobs.ask_findings(repos.project_id, slide_id, verdict)
 
     def _checked(self, html: str, uris: Mapping[str, str]) -> SlideHtml:
         return SlideHtml.parse(html).without_page_number().with_asset_names(uris)

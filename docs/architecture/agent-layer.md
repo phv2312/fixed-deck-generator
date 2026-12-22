@@ -10,7 +10,7 @@ A user starts with a rough idea. That is not enough to make good slides. Thus th
 
 The user reads the plan and approves it. This is the point of control: no deck is built from a plan without approval.
 
-Then the user asks for the deck, and the **deck agent** takes over. It reads the same chat history, so the user does not repeat anything. It directs the writers ([orchestration](orchestration.md)). A **slide writer** writes the HTML of each slide, and a **slide reviewer** judges it. See [review and publish](review.md). See [deck generation](deck-generation.md).
+Then the user asks for the deck, and the **deck agent** takes over. It reads the same chat history, so the user does not repeat anything. It directs the writers ([orchestration](orchestration.md)). A **slide writer** writes the HTML of each slide, and a **slide reviewer** judges it. See [review](review.md). See [deck generation](deck-generation.md).
 
 Later, the user can want to change only one table or one text. A chat turn is too much for that. A small **element editor** changes only that element, outside the chat.
 
@@ -120,8 +120,6 @@ One folder holds one project.
 | `plan.json` | The plan. |
 | `deck.json` | The theme, the revision (a number that grows with each change), and the id and HTML of each slide. |
 | `chat.json` | The full chat history. A turn loads only the newest part. |
-| `reviews.json` | The verdicts of the reviewer and the overrides of the user. |
-| `published.json` | The page that the user published. |
 | `usage.json` | The tokens that the project used, and its budget. |
 | `assets/` | Uploads of the user (`u<n>`). |
 

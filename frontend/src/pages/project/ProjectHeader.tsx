@@ -5,9 +5,7 @@ import Typography from "@mui/material/Typography";
 import { Link as RouterLink } from "react-router-dom";
 
 import { MemoryButton } from "@/features/memory";
-import { ProgramButton } from "@/features/programs";
 import { PhaseChip, projectTitle, type Project } from "@/features/projects";
-import { QuestionBox } from "@/pages/project/QuestionBox";
 import { PAGE_TEXTS } from "@/pages/texts";
 
 interface ProjectHeaderProps {
@@ -33,10 +31,6 @@ export function ProjectHeader({ project, failed, working }: ProjectHeaderProps):
         </Box>
       ) : null}
       {project ? <MemoryButton projectId={project.id} /> : null}
-      {project ? (
-        <ProgramButton projectId={project.id}
-          question={(onAnswered) => <QuestionBox projectId={project.id} locked={working} poll onAnswered={onAnswered} />} />
-      ) : null}
     </div>
   );
 }
