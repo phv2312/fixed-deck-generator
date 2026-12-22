@@ -133,7 +133,7 @@ One folder holds one project.
 | `ClaudeEngine` | `claude` (default) | The Claude Agent SDK, with a Claude subscription. |
 | `OpenAIEngine` | `openai` | The `Runner` of the OpenAI Agents SDK, with Azure OpenAI. |
 
-An engine does two things. `ask` gets one answer from an agent without tools: a writer, the reviewer, the element editor or a description. `stream` runs a chat turn with tools and gives its events.
+An engine does two things. `ask` gets one answer from an agent without tools: a writer, the reviewer, the element editor, a description or the decision model. `stream` runs a chat turn with tools and gives its events.
 
 `ClaudeEngine` differs in these points:
 
@@ -165,6 +165,8 @@ A background run stores the tokens of each slide while a turn can run, so `Usage
 ## Traces
 
 `TraceLog` takes the place of the trace exporter of the SDK. It writes one `agent_step` log line for each agent run, model call and tool call: the time, the error, the name of an agent or tool, and the tokens of a model call. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
+
+With `ClaudeEngine`, there is no line for an agent run. A chat turn, and each `ask`, has one model line with the tokens of all its model calls. Each tool call has its own line.
 
 ## Uploaded pictures
 

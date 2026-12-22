@@ -88,7 +88,8 @@ A chat turn holds the lock until its stream ends. A turn that the orchestrator s
 - A known failure is an `AppError` (`decks/exceptions.py`). The class name is the `code`. `STATUS_CODE` is the HTTP status.
 - An error with a status of 500 or more has a generic message.
 - An unexpected exception also gives this body, with status 500. That response has no `X-Request-ID` header and no CORS headers. Thus a browser client cannot read it.
-- In a chat stream, a failure during the turn is an `error` event. A missing project or a running turn gives 404 or 409 before the stream starts.
+- In a chat stream, a failure during the turn is an `error` event. Its `message` is the text of an agent or repository error, also for a status of 500 or more: `ModelUnavailableError` sends what the model service or its process said. A `ModelRunError` and an unexpected exception send `InternalServerError` with the generic message, and the log has the detail.
+- A missing project or a running turn gives 404 or 409 before the stream starts.
 
 ## What a client must know
 

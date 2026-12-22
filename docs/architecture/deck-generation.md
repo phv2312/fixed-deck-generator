@@ -28,7 +28,7 @@ sequenceDiagram
         W->>K: Chrome measure
         K-->>W: issues
         opt no error and the reviewer is on
-            W->>C: PNG and HTML of the slide
+            W->>C: PNG and brief of the slide
             C-->>W: findings
         end
     end
@@ -70,4 +70,4 @@ In a chat turn, the tokens go to the `UsageMeter` of the turn. A run stores them
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) `DECKS_REVIEWER_ENABLED` (true, see [review](review.md#when-there-is-no-review)) and the model of the reviewer, `DECKS_CLAUDE_REVIEWER_MODEL` or `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the model of the writer). See [routing](routing.md) for the deployments by difficulty.
+The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4), `DECKS_REVIEWER_ENABLED` (true, see [review](review.md#when-there-is-no-review)) and the model of the reviewer, `DECKS_CLAUDE_REVIEWER_MODEL` or `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the model of the writer). See [routing](routing.md) for the deployments by difficulty.

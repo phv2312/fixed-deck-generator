@@ -43,7 +43,7 @@ flowchart LR
 | Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/interview/` |
 | Write | One `PlannedSlide` and the outline | The HTML of one slide | `decks/agents/deck/services/writer.py` |
 | Check | The HTML of a slide | Issues | `decks/slides/measure.py` |
-| Review | A PNG and the HTML of the slide | Findings | `decks/agents/deck/services/reviewer.py` |
+| Review | A PNG of the slide and its brief | Findings | `decks/agents/deck/services/reviewer.py` |
 | Save | The slides | `Deck` (`deck.json`) | `decks/agents/deck/services/generator.py` |
 
 ## Package map
