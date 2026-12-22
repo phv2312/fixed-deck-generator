@@ -78,6 +78,7 @@ class DeckJobs:
             running = run is not None and run.status == "running"
             if run is not None and key in run.commands:
                 return run.id
+            order = await self._as_build(repos, plan, order, run if running else None)
             await self._require_allowed(repos, order, run)
             if not order.is_full:
                 await self._require_slides(repos, plan, order, run if running else None)
@@ -90,6 +91,18 @@ class DeckJobs:
             await self._send(repos, command, key)
             latest = await self._current(project_id)
             return latest.id if latest else command.run_id
+
+    @staticmethod
+    async def _as_build(
+        repos: Repos, plan: Plan, order: SpawnOrder, running: Run | None
+    ) -> SpawnOrder:
+        """With no deck yet, an order for slides of the plan is the order to build it."""
+        if not order.slide_ids or running is not None or await repos.deck.find() is not None:
+            return order
+        for slide_id in order.slide_ids:
+            if plan.slide(slide_id) is None:
+                raise SlideNotFoundError(slide_id)
+        return order.model_copy(update={"slide_ids": []})
 
     async def _require_allowed(self, repos: Repos, order: SpawnOrder, run: Run | None) -> None:
         """Refuse what would undo the words or the work of the user."""
@@ -108,7 +121,7 @@ class DeckJobs:
     ) -> None:
         """Each slide of the order is in the plan, and in the deck or in the running run."""
         deck = await repos.deck.find()
-        if deck is None and running is None:
+        if deck is None and running is None:  # new slides only: there is no deck to add them to
             raise DeckMissingError
         for slide_id in [*order.slide_ids, order.after_id]:
             if slide_id is None:

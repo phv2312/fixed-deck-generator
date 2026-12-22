@@ -338,3 +338,16 @@ async def test_the_questions_of_a_slide_close_with_its_task(
         await jobs.close_tasks("demo", ["p2"], key="c")
 
     assert [q.text for q in await jobs.questions("demo")] == ["About the deck?"]
+
+
+async def test_naming_the_slides_of_the_first_build_builds_the_deck(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    jobs = make_jobs(stores, repositories, fake_writer(written))
+
+    await spawn(jobs, SpawnOrder(slide_ids=["p1"], request="Build the slides"))
+    run = await finished(jobs)
+
+    assert run.full
+    assert list(await htmls(project)) == [s.slide_id for s in run.slides]
+    assert len(run.slides) > 1
