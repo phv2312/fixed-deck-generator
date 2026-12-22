@@ -58,7 +58,7 @@ Write one contract test suite. Run it against each backend.
 - Test `S3Storage` against `moto` in server mode, or against MinIO. Give the `endpoint_url` of the server to the client. Do not mock the S3 client.
 - Test the key rules: an empty key, a leading `/`, a trailing `/`, `..`, a hidden segment, and a backslash.
 - Test that `LocalStorage` refuses a symbolic link that points out of the root.
-- Test a repository with an autospec mock of `FileStorage`. See [../../testing.md](../../testing.md).
+- A test of a repository uses an autospec mock of `FileStorage`.
 
 ```python
 @pytest.fixture(params=list(StorageBackend))

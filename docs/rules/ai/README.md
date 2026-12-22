@@ -9,7 +9,6 @@ These rules are for code that runs LLM agents. They build on the [Python rules](
 | [tools.md](./tools.md) | You add a tool, or you change how a tool reports a failure. |
 | [streaming.md](./streaming.md) | You send the progress of a run to a caller as events. |
 | [sessions.md](./sessions.md) | You keep the conversation history of an agent. |
-| [testing.md](./testing.md) | You test an agent, a tool, a stream, or a session. |
 
 The transport of a stream, for example server-sent events, is not part of this area. The contract of a stream is in [api-contract.md](../common/api-contract.md).
 
@@ -49,4 +48,4 @@ Run the checks of the [Python rules](../python/README.md). Also check these item
 - An import-linter `forbidden` contract stops `models` and `exceptions` from importing the external package `agents`. Set `include_external_packages = True`. See [tooling.md](../python/tooling.md).
 - Each tool sets `failure_error_function`. See [tools.md](./tools.md).
 - Each call to `Runner.run` or `Runner.run_streamed` sets `max_turns` from a named constant. See [agents.md](./agents.md).
-- No test calls a real model. See [testing.md](./testing.md).
+- No automated test calls a real model.
