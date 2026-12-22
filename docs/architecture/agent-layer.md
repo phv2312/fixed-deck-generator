@@ -145,12 +145,12 @@ In a chat turn:
 - A tool raises the errors of the app. The engine gives their text to the model, which can then correct the call. The model gets only a generic text for another error.
 - The tools of one answer run one after the other, so two edits of the plan do not lose one change.
 - A tool in `AgentSpec.stop_at` ends the turn, but only when it worked. The interview agent stops after `ask_user_question`.
-- `chat.json` gets the message first, then each answer and each tool call with its output. A cancelled turn leaves no call without its output.
+- `chat.json` gets the message first, then each answer and each tool call with its output. A cancelled turn leaves no call without its output. A tool that a cancel stops still gets an output, which says that its change may be saved.
 - A turn loads the newest `DECKS_HISTORY_LIMIT` items, and shortens the tool outputs of earlier turns. A chat that an older version wrote opens as it is.
 - On Claude, a tool output is cut at 45,000 characters.
 - A turn without a message and without a deck note does not call the model.
 
-With `DECKS_TAPE_FILE` (Azure only), each answer of the deck agent and of the writers goes to a tape, which the replay test reads.
+With `DECKS_TAPE_FILE`, on both backends, `RecordingEngine` writes each answer of a chat turn and of the writers to a tape, which the replay test reads.
 
 ## Token budget
 

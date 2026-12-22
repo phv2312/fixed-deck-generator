@@ -7,7 +7,7 @@ Rules are in areas. A lower area applies to more projects. An area can link to a
 | `common/` | Language-independent rules for all projects. | [common/README.md](./common/README.md) |
 | `python/` | All Python projects: CLI, library, backend, script. | [python/README.md](./python/README.md) |
 | `backend/` | HTTP services. Builds on `python/`. | [backend/README.md](./backend/README.md) |
-| `ai/` | Code that runs LLM agents with the OpenAI Agents SDK. Builds on `python/`. | [ai/README.md](./ai/README.md) |
+| `ai/` | Code that runs LLM agents. Builds on `python/`. | [ai/README.md](./ai/README.md) |
 | `background/` | Work outside the request, with Temporal: workflows, activities, schedules, and workers. Builds on `backend/`. | [background/README.md](./background/README.md) |
 | `frontend/` | Browser apps. Builds on `common/`. | [frontend/README.md](./frontend/README.md) |
 
