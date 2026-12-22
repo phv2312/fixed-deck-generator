@@ -1,5 +1,3 @@
-"""Put the slides of a finished run into the deck."""
-
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
 from decks.jobs.models import ORCHESTRATOR, Question, Run

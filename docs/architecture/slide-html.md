@@ -51,7 +51,7 @@ The writer prompt (`decks/agents/deck/templates/slide_writer.j2`) tells the mode
 | Ids | An `id` is unique in the slide. | Prompt |
 | Arrows | One `<path>` for each arrow that has a marker. | Prompt |
 
-The layout checks are in `decks/slides/templates/measure.js.j2`: the canvas, the takeaway zone, the font size, and overlaps.
+The layout checks are in `decks/slides/templates/measure.js.j2`: the canvas, the takeaway zone, the font size, and overlaps. An `<svg>` is in the takeaway zone when a shape that it draws is in it, not its box.
 
 ## The checks
 

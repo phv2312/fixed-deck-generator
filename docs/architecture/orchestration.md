@@ -15,7 +15,7 @@ The deck agent directs the writers. It does not write slides. The writers work i
 
 The deck agent has these tools and no other: `spawn_writer`, `steer`, `set_theme`, `status`, `ask_user`, `close`.
 
-The code of the jobs is in `decks/jobs/`. Each file has one job:
+The code of the jobs is in `decks/jobs/`. Each class has one job:
 
 | Class | Job |
 |---|---|

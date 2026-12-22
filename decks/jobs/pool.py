@@ -1,5 +1,4 @@
 import asyncio
-import time
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from contextlib import suppress
@@ -28,7 +27,7 @@ class WorkerPool:
         locks: Mapping[str, asyncio.Lock],
         *,
         limits: RunLimits,
-        clock: Callable[[], float] = time.monotonic,
+        clock: Callable[[], float],
         wake: Callable[[str], None],
     ) -> None:
         self._stores = stores
@@ -41,11 +40,11 @@ class WorkerPool:
         self._ticker: asyncio.Task[None] | None = None
         # Commands of one project do not overlap. A chat turn already holds the project lock,
         # so this is another lock.
-        self._commands: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._command_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     def lock(self, project_id: str) -> asyncio.Lock:
         """Held while a command changes the run of the project."""
-        return self._commands[project_id]
+        return self._command_locks[project_id]
 
     def worker(self, project_id: str) -> RunWorker | None:
         entry = self._workers.get(project_id)
