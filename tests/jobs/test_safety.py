@@ -9,7 +9,7 @@ from openai import APIConnectionError
 from decks import limits
 from decks.agents.deck.models import SlideBrief, SpawnOrder, WrittenSlide
 from decks.agents.exceptions import RunCancelledError, UnaskedRedrawError
-from decks.jobs import worker as worker_module
+from decks.jobs.attempt import RunLimits, SlideAttempt
 from decks.jobs.models import JOBS, ORCHESTRATOR
 from decks.jobs.repos import InboxRepository, JobStores
 from decks.jobs.services import DeckJobs
@@ -193,17 +193,15 @@ async def test_words_that_come_while_a_slide_is_settled_are_read(
     project: Repos,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    settle = worker_module.RunWorker._settle
+    settle = SlideAttempt._settle
     late = ["late words"]
 
-    async def with_late_words(
-        self: worker_module.RunWorker, task: object, slide: WrittenSlide
-    ) -> None:
+    async def with_late_words(self: SlideAttempt, task: object, slide: WrittenSlide) -> None:
         if late:
             await stores.inbox.post("demo", "writer:p1", key="late", body=late.pop())
         await settle(self, task, slide)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(worker_module.RunWorker, "_settle", with_late_words)
+    monkeypatch.setattr(SlideAttempt, "_settle", with_late_words)
     await project.deck.save(deck_of("p1", "p2", "p3"))
     writer = fake_writer()
     jobs = make_jobs(stores, repositories, writer)
@@ -235,7 +233,7 @@ async def test_waiting_to_try_again_is_not_silence(
         repositories,
         writer,
         {"demo": asyncio.Lock()},
-        limits=worker_module.RunLimits(retry_seconds=60, run_tokens=10**9, task_tokens=10**9),
+        limits=RunLimits(retry_seconds=60, run_tokens=10**9, task_tokens=10**9),
         clock=lambda: now,
     )
     await project.deck.save(deck_of("p1", "p2", "p3"))
@@ -246,7 +244,7 @@ async def test_waiting_to_try_again_is_not_silence(
     now = 500.0
     await jobs.tick()
 
-    run = await jobs._current("demo")
+    run = await jobs._pool.current("demo")
     assert run is not None
     assert run.slides[0].stalls == 0
     await jobs.shutdown()
@@ -257,7 +255,8 @@ async def test_a_writer_that_no_longer_beats_is_not_stalled(
 ) -> None:
     jobs = make_jobs(stores, repositories, fake_writer(Gate().write))
     await spawn(jobs)
-    worker = jobs._workers["demo"][0]
+    worker = jobs._pool.worker("demo")
+    assert worker is not None
 
     await worker.stall("p1")  # it was in the list of the ticker, but finished its call
 
@@ -308,7 +307,7 @@ async def test_a_command_that_always_fails_is_dropped_and_reported(
         raise OSError
 
     jobs = make_jobs(stores, repositories, fake_writer())
-    monkeypatch.setattr(jobs, "_apply_spawn", broken)
+    monkeypatch.setattr(jobs._commands, "_apply_spawn", broken)
     await stores.inbox.post("demo", JOBS, key="bad", body='{"kind": "spawn"}')
 
     await jobs.resume()  # it goes on

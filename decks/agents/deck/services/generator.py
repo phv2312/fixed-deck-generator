@@ -13,10 +13,8 @@ from decks.agents.usage import BudgetCheck, Heartbeat, UsageMeter
 from decks.models.plan import Plan, PlannedSlide
 from decks.models.slides import Slide
 from decks.models.theme import ThemeName
-from decks.repos import DeckRepository, PlanRepository
-from decks.repos.assets import AssetRepository
+from decks.repos import Repos
 from decks.repos.exceptions import SlideNotFoundError
-from decks.repos.review import ReviewRepository
 from decks.slides.models import SlideHtml
 
 
@@ -25,35 +23,24 @@ class DeckGenerator:
 
     def __init__(
         self,
-        plan: PlanRepository,
-        deck: DeckRepository,
-        assets: AssetRepository,
-        review: ReviewRepository,
+        repos: Repos,
         writer: SlideWriter,
         *,
         meter: UsageMeter | None = None,
         budget_check: BudgetCheck | None = None,
     ) -> None:
-        self._plan = plan
-        self._deck = deck
-        self._assets = assets
-        self._review = review
+        self._plan = repos.plan
+        self._deck = repos.deck
+        self._assets = repos.assets
+        self._review = repos.review
         self._writer = writer
-        self._images = SlideImages(assets)
+        self._images = SlideImages(repos.assets)
         self._meter = meter or UsageMeter()
         self._budget_check = budget_check
 
     @classmethod
     def from_context(cls, ctx: ProjectContext) -> Self:
-        return cls(
-            ctx.repos.plan,
-            ctx.repos.deck,
-            ctx.repos.assets,
-            ctx.repos.review,
-            ctx.writer,
-            meter=ctx.meter,
-            budget_check=ctx.ensure_budget,
-        )
+        return cls(ctx.repos, ctx.writer, meter=ctx.meter, budget_check=ctx.ensure_budget)
 
     async def rewrite(
         self, plan: Plan, slide_id: str, instruction: str, *, directives: list[str] | None = None

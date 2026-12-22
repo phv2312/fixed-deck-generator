@@ -31,10 +31,10 @@ from decks.agents.research.services import ResearchService
 from decks.agents.runner import ProjectRunner
 from decks.agents.tape import RecordingModel, Role
 from decks.agents.upload.services import ImageDescriber
+from decks.jobs.attempt import RunLimits
 from decks.jobs.orchestrator import Orchestrator
 from decks.jobs.repos import JobStores, ProgramRepository
 from decks.jobs.services import DeckJobs
-from decks.jobs.worker import RunLimits
 from decks.programs.runner import sandbox_runner
 from decks.programs.services import Programs
 from decks.repos import ProjectRepositories

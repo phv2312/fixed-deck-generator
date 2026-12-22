@@ -67,6 +67,13 @@ class SlideTask(BaseModel):
         self.current, self.starts = current, 0
         self.round += 1
 
+    @staticmethod
+    def heard(old: "SlideTask | None", request: str, *, same_run: bool) -> list[str]:
+        """The words of the user for a queued slide. Within one run none of them is lost."""
+        if old is None or (request and not same_run):
+            return [request] if request else []
+        return [*old.messages, *([request] if request and request not in old.messages else [])]
+
     def requeue(self) -> None:
         self.made, self.hold, self.report, self.merged = None, None, None, False
         self.starts, self.tokens, self.stalls, self.repeats = 0, 0, 0, 0
@@ -105,6 +112,42 @@ class Run(BaseModel):
     commands: list[str] = Field(default_factory=list)  # keys of the commands that it took
     tokens: int = 0
 
+    @classmethod
+    def after(
+        cls,
+        previous: "Run | None",
+        *,
+        run_id: str,
+        project_id: str,
+        base: Deck | None,
+        theme: ThemeName,
+    ) -> "Run":
+        """A new run. It keeps the held slides of the one before, which the deck has."""
+        held = [t.model_copy(update={"merged": True}) for t in previous.held] if previous else []
+        return cls(
+            id=run_id, project_id=project_id, full=False, base=base, theme=theme, slides=held
+        )
+
+    @staticmethod
+    def state_lines(run: "Run | None", plan: Plan, directives: list[str]) -> dict[str, str]:
+        """One line for the deck and one for each plan slide, for the deck agent."""
+        writers = run.status if run else "not started"
+        lines = {"deck": f"theme {plan.effective_theme}, writers {writers}"}
+        # A line of the state: the deck agent gets it once, and again only when it changes.
+        if directives:
+            lines["directives"] = "for every slide: " + " / ".join(directives)
+        for slide in plan.slides:
+            task = run.find(slide.id) if run else None
+            line = f"{slide.title} - {slide.purpose}"
+            if slide.content.image:
+                line += f" (image: {slide.content.image})"
+            if task is not None:
+                line += f" | {task.status}"
+                if task.report and task.report.reason:
+                    line += f" | {task.report.reason}"
+            lines[slide.id] = " ".join(line.split())  # one line for each slide
+        return lines
+
     @property
     def held(self) -> list[SlideTask]:
         return [t for t in self.slides if t.hold is not None]
@@ -125,6 +168,31 @@ class Run(BaseModel):
         slides = {s.id: s for s in self.base.slides} if self.base else {}
         slides |= {s.id: s for s in deck.slides if s.id in slide_ids}
         self.base = deck.with_slides(list(slides.values()))
+
+    def html_to_change(self, deck: Deck | None, old: SlideTask | None, slide_id: str) -> str:
+        """The HTML that a rewrite changes: the newest of the run, or the hand edit."""
+        if old and old.made and not old.merged and not old.hold and not self.edited(deck, slide_id):
+            return old.made.slide.html
+        shown = deck.slide(slide_id) if deck else None
+        return shown.html if shown else ""
+
+    def queue(
+        self, slide_id: str, order: SpawnOrder, deck: Deck | None, previous: "Run | None"
+    ) -> None:
+        """Give the slide to a writer. ``previous`` is the run before, or this one."""
+        same_run = previous is self
+        old = self.find(slide_id) or (previous.find(slide_id) if previous else None)
+        task = SlideTask(
+            slide_id=slide_id,
+            instruction=order.instruction,
+            current="" if order.is_full else self.html_to_change(deck, old, slide_id),
+            messages=SlideTask.heard(old, order.request, same_run=same_run),
+            blocked_by=old.blocked_by if old and same_run else [],
+        )
+        if old is not None:
+            task.round, task.stalls = old.round + 1, old.stalls
+            task.refusal, task.repeats = old.refusal, old.repeats
+        self.put(task)
 
     def put(self, task: SlideTask) -> None:
         """Add the task, or put it in the place of the task of the same slide."""

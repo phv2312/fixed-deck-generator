@@ -17,9 +17,9 @@ from decks.agents.exceptions import CallFailedError
 from decks.agents.research.services import ResearchService
 from decks.agents.usage import usage_of
 from decks.exceptions import AppError
+from decks.jobs.attempt import TRANSIENT_ERRORS
 from decks.jobs.models import Question
 from decks.jobs.repos import ProgramRepository, QuestionRepository
-from decks.jobs.worker import TRANSIENT_ERRORS
 from decks.models.usage import TokenUsage
 from decks.programs.exceptions import (
     CallBoundError,

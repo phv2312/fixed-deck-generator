@@ -11,9 +11,24 @@ The deck agent directs the writers. It does not write slides. The writers work i
 | User | Asks, approves, answers, steers, cancels. | |
 | Deck agent (orchestrator) | Starts, steers and closes writers. Sets the theme. Asks the user. | Write or change slide HTML. |
 | Writer | Writes one slide, or reports why it cannot. | Change `deck.json`. |
-| `DeckJobs` | Runs the writers, merges their slides, watches them. | Call the model itself. |
+| `DeckJobs` | Runs the writers, merges their slides, watches them. It is what the rest of the app calls. | Call the model itself. |
 
 The deck agent has these tools and no other: `spawn_writer`, `steer`, `set_theme`, `status`, `ask_user`, `close`.
+
+The code of the jobs is in `decks/jobs/`. Each file has one job:
+
+| Class | Job |
+|---|---|
+| `DeckJobs` | What the app calls: spawn, steer, close, cancel, ask, state, reports. |
+| `OrderCheck` | Refuses an order that cannot work, or that would undo the work of the user. |
+| `CommandRunner` | Applies `spawn`, `steer`, `close` and `cancel` from the inbox. |
+| `WorkerPool` | One `RunWorker` for each project, and the ticker that finds silent writers. |
+| `RunWorker` | Starts a writer for each ready slide. |
+| `SlideAttempt` | Writes one slide, and holds it when that fails. |
+| `TaskOutcomes` | Records a held slide, and tells the orchestrator or the user. |
+| `DeckMerge` | Puts the slides of a run into the deck. |
+
+To add a command: a kind in `Command`, a handler in `CommandRunner` and a method in `DeckJobs`.
 
 ## Work and results
 

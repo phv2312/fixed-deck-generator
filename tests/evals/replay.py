@@ -20,11 +20,11 @@ from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.runner import ProjectRunner
 from decks.agents.tape import Role, TapeEntry
+from decks.jobs.attempt import RunLimits
 from decks.jobs.models import Question
 from decks.jobs.orchestrator import Orchestrator
 from decks.jobs.repos import JobStores, QuestionRepository
 from decks.jobs.services import DeckJobs
-from decks.jobs.worker import RunLimits
 from decks.models.plan import Plan
 from decks.repos import Repos
 from tests.agents.conftest import make_context, make_runner
