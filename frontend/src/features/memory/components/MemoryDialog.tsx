@@ -68,7 +68,7 @@ export function MemoryDialog({ projectId, onClose }: { projectId: string; onClos
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{MEMORY_TEXTS.title}</DialogTitle>
-      <DialogContent className="flex flex-col gap-4">
+      <DialogContent className="flex flex-col gap-4 pt-2!">
         {memory.isError ? <Alert severity="error">{errorText(memory.error)}</Alert> : null}
         {memory.data ? (
           <>
