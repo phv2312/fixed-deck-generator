@@ -65,6 +65,9 @@ logger = structlog.get_logger()
 # Claude Code gives no status for this, so Pydantic AI reports a server error that could pass.
 NO_CLI = "Claude Code not found"
 
+# The output of a call that a cancel stopped. The tool can have saved its change before that.
+CANCELLED_CALL = "The turn was cancelled while this tool ran. Its change may be saved."
+
 # The errors of a run. A stream that breaks raises the error of the client, not of Pydantic AI.
 RUN_ERRORS = (
     AgentRunError,
@@ -297,6 +300,7 @@ class PydanticTurnStream[ContextT](TurnStream):
         self._reply = ""
         self._stop = False
         self._done: set[str] = set()  # ids of the calls whose tool did its work
+        self._unrecorded: dict[str, ToolCall] = {}  # the calls that the session does not have yet
         self._log = StepLog(agent.name)
         self._steps: asyncio.Queue[TurnStep | None] = asyncio.Queue()
         self._task: asyncio.Task[None] | None = None
@@ -376,6 +380,7 @@ class PydanticTurnStream[ContextT](TurnStream):
                         self._reply = text
                         await self._session.add_items([{"role": "assistant", "content": text}])
                     calls = tuple(self._call(p) for p in parts if isinstance(p, ToolCallPart))
+                    self._unrecorded = {call.call_id: call for call in calls}
                     await self._steps.put(TurnStep(reply=ModelReply(text, calls)))
                     async with node.stream(run.ctx) as events:
                         await self._tools(events)
@@ -411,21 +416,35 @@ class PydanticTurnStream[ContextT](TurnStream):
             output = result.model_response()
         if call.call_id not in self._done:  # also when no tool ran: an unknown name, or no JSON
             self._mark_failed(call.call_id)
-        # Together, so that a cancelled call leaves no half in the session.
-        await self._session.add_items(
-            [
-                {
-                    "type": "function_call",
-                    "call_id": call.call_id,
-                    "name": call.name,
-                    "arguments": call.arguments,
-                },
-                {"type": "function_call_output", "call_id": call.call_id, "output": output},
-            ]
-        )
+        await self._record(call.call_id, output)  # a call that no tool ran
         if call.name in self._agent.stop_at and call.call_id in self._done:
             self._stop = True
         await self._steps.put(TurnStep(ToolFinished(name=call.name), call))
+
+    async def _record(self, call_id: str, output: str) -> None:
+        """Keep the call and its output in the session, one time. A cancel does not stop it."""
+        call = self._unrecorded.pop(call_id, None)
+        if call is None:
+            return
+        # Together, so that a cancelled call leaves no half in the session.
+        write = asyncio.ensure_future(
+            self._session.add_items(
+                [
+                    {
+                        "type": "function_call",
+                        "call_id": call.call_id,
+                        "name": call.name,
+                        "arguments": call.arguments,
+                    },
+                    {"type": "function_call_output", "call_id": call.call_id, "output": output},
+                ]
+            )
+        )
+        try:
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            await asyncio.wait([write])  # does not cancel the write, as `await write` can
+            raise
 
     def _instructions(self) -> Any:  # noqa: ANN401
         instructions = self._agent.instructions
@@ -450,10 +469,16 @@ class PydanticTurnStream[ContextT](TurnStream):
                 args = tool.args.model_validate(arguments)
                 output = await tool.run(ToolInvocation(self._context, call_id), args)
                 self._done.add(call_id)
+            except asyncio.CancelledError:
+                await self._record(call_id, CANCELLED_CALL)
+                raise
             except Exception as error:  # the model reads why, and can correct the call
                 output, failure = failure_text(error), type(error).__name__
             self._log.step("tool", tool.name, started, error=failure)
-            return self._capped(output)
+            output = self._capped(output)
+            # Here, not when the run reports the result: a cancel can come in between.
+            await self._record(call_id, output)
+            return output
 
         # Every field is required and no other is allowed, as strict mode of OpenAI wants it.
         # The copy through JSON parts what the strict form shares, which Pydantic AI changes twice.
