@@ -51,7 +51,7 @@ uv run python -m scripts.run_deck path/to/plan.json
 ## Contributing
 
 1. Read [CLAUDE.md](CLAUDE.md) and the rule file for your task in [docs/rules/](docs/rules/).
-2. Make your change. Add or update tests. Mirror the source layout in `tests/`.
+2. Make your change. Tests are optional. A test mirrors the source layout in `tests/`.
 3. Update the matching document in `docs/`.
 4. Run all checks. All of them must pass. GitHub Actions runs the same checks (`pre-commit` and
    `pytest`) on every push to `main` and every pull request to `main`:

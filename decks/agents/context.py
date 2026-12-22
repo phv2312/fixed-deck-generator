@@ -55,8 +55,7 @@ class ProjectContext:
     run_usage: Callable[[], TokenUsage] | None = None  # reads the main run, while it runs
     plan_checks: int = 0  # final_check calls of this turn
     failed_calls: set[str] = field(default_factory=set)  # ids of the tool calls that failed
-    # Tool calls of one turn can run in parallel. An edit reads the deck, then commits it, so
-    # two edits at the same time would lose one change.
+    # An edit reads the deck, then commits it, so two edits at the same time would lose one change.
     edit_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def mark_failed(self, call_id: str) -> None:
