@@ -79,7 +79,8 @@ class CommandRunner:
             run.added += [d.id for d in drafts]
         worker = self._pool.worker(repos.project_id)
         ids = [*order.slide_ids, *(d.id for d in command.drafts)]
-        queued = ids or [s.id for s in plan.slides]
+        kept = deck.edited_ids if deck else []  # a rebuild leaves what the user edited
+        queued = ids or [s.id for s in plan.slides if s.id not in kept]
         for slide_id in queued:
             run.queue(slide_id, order, deck, previous)
             if worker is not None:

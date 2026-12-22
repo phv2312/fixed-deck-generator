@@ -60,6 +60,9 @@ async def spawn_writer(
     )
     async with context.edit_lock:
         run_id = await runs.spawn(context.repos.project_id, order, key=ctx.tool_call_id)
+    deck = await context.repos.deck.find()
+    if order.is_full and deck and deck.edited_ids:
+        return f"started, run {run_id}; kept as the user edited them: {', '.join(deck.edited_ids)}"
     return f"started, run {run_id}"
 
 

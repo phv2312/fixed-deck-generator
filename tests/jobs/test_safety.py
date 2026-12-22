@@ -350,3 +350,26 @@ async def test_naming_the_slides_of_the_first_build_builds_the_deck(
     assert run.full
     assert list(await htmls(project)) == [s.slide_id for s in run.slides]
     assert len(run.slides) > 1
+
+
+async def test_a_rebuild_leaves_the_slides_that_the_user_edited(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    deck = deck_of("p1", "p2", "p3")
+    mine = Slide(id="p2", html=SECTION.replace(">T<", ">mine<"), edited=True)
+    await project.deck.save(deck.with_slide(1, mine))
+    writer = fake_writer()
+    jobs = make_jobs(stores, repositories, writer)
+
+    await spawn(jobs)
+    await finished(jobs)
+
+    assert sorted(asked(writer)) == ["p1", "p3"]
+    assert (await project.deck.get()).slide("p2") == mine
+
+    await spawn(jobs, SpawnOrder(slide_ids=["p2"], instruction="shorter"))
+    await finished(jobs)
+
+    rewritten = (await project.deck.get()).slide("p2")
+    assert rewritten is not None and rewritten.html == NEW
+    assert rewritten.edited  # it still holds the work of the user: a rebuild leaves it

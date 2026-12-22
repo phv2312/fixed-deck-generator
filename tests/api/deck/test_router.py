@@ -77,6 +77,7 @@ async def test_save_replaces_the_slide_and_bumps_the_revision(
     assert response.json()["revision"] == 2
     saved = (await repos.deck.get()).slides[0]
     assert saved.html == new  # the page number box is not saved
+    assert saved.edited  # a rebuild leaves it
     assert "Changed" in (await client.get(base + "/slides/0/html")).text
 
 

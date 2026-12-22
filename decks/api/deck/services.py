@@ -78,7 +78,9 @@ class DeckService:
         slide = self._slide(repos, deck, index)
         uris = await SlideImages(repos.assets).uris(SlideHtml(text=slide.html).asset_names)
         checked = self._checked(html, uris)
-        await repos.deck.commit(deck.with_slide(index, Slide(id=slide.id, html=checked.text)))
+        await repos.deck.commit(
+            deck.with_slide(index, Slide(id=slide.id, html=checked.text, edited=True))
+        )
         return await repos.deck.get()
 
     async def add_slide(

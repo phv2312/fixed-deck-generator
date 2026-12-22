@@ -128,3 +128,12 @@ async def test_ask_user_and_close_go_to_the_runs(repos: Repos, plan: Plan) -> No
 
     runs.ask.assert_awaited_once_with("demo", "Which year?", options=[], slide_id="p1")
     runs.close_tasks.assert_awaited_once_with("demo", ["p1"], key="c1")
+
+
+async def test_spawn_writer_says_which_edited_slides_a_rebuild_keeps(repos: Repos) -> None:
+    slides = [Slide(id="p1", html="<section></section>", edited=True)]
+    await repos.deck.save(Deck(theme="green", slides=slides))
+
+    [output] = await run_tool(make_context(repos, jobs=fake_runs()), "spawn_writer", arguments())
+
+    assert output == "started, run r1; kept as the user edited them: p1"
