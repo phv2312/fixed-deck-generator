@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide, PlannedSlideInput
 from decks.models.review import Verdict
-from decks.models.slides import Slide
 from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue, SlideHtml
@@ -229,12 +228,6 @@ class WrittenSlide(BaseModel):
 
     def slide_issues(self, slide_id: str) -> list[SlideIssue]:
         return [SlideIssue.of(slide_id, i) for i in self.issues]
-
-
-class MadeSlide(BaseModel):
-    """One plan slide after its turn."""
-
-    slide: Slide
 
 
 class CheckReport(BaseModel):

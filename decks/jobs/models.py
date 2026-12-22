@@ -8,12 +8,12 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from decks import limits
-from decks.agents.deck.models import MadeSlide, Report, SpawnOrder
+from decks.agents.deck.models import Report, SpawnOrder
 from decks.jobs.exceptions import TaskCycleError
 from decks.models.holds import HoldCode
 from decks.models.plan import Plan, PlannedSlide
 from decks.models.review import Verdict
-from decks.models.slides import Deck
+from decks.models.slides import Deck, Slide
 from decks.models.theme import ThemeName
 
 type RunStatus = Literal["running", "done", "cancelled", "failed"]
@@ -29,7 +29,7 @@ class SlideTask(BaseModel):
     """One slide of a run. ``made`` is kept, so that a restart does not write the slide again."""
 
     slide_id: str
-    made: MadeSlide | None = None
+    made: Slide | None = None
     hold: HoldCode | None = None
     report: Report | None = None
     starts: int = 0  # tries that began and were not stopped cleanly
@@ -172,7 +172,7 @@ class Run(BaseModel):
     def html_to_change(self, deck: Deck | None, old: SlideTask | None, slide_id: str) -> str:
         """The HTML that a rewrite changes: the newest of the run, or the hand edit."""
         if old and old.made and not old.merged and not old.hold and not self.edited(deck, slide_id):
-            return old.made.slide.html
+            return old.made.html
         shown = deck.slide(slide_id) if deck else None
         return shown.html if shown else ""
 
@@ -245,7 +245,7 @@ class Run(BaseModel):
             task.merged = True
             if task.hold is None:
                 continue
-            if task.made and shown.get(task.slide_id) != task.made.slide.html:
+            if task.made and shown.get(task.slide_id) != task.made.html:
                 task.hold = None
             else:
                 task.requeue()

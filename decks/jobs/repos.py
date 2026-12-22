@@ -43,71 +43,59 @@ class SqliteRepository:
             return list(db.execute(sql, values))
 
 
-class RunRepository(SqliteRepository):
+class RecordRepository[T: (Run, Program)](SqliteRepository):
+    """The records of one table, each as JSON next to its project and status."""
+
+    table: str
+    model: type[T]
+
     def __init__(self, path: Path) -> None:
         super().__init__(path)
         self._lock = asyncio.Lock()  # an older snapshot must not be written after a newer one
 
-    async def save(self, run: Run) -> None:
+    async def save(self, record: T) -> None:
         # A cancel must not release the lock while the thread still writes.
-        await asyncio.shield(self._save(run))
+        await asyncio.shield(self._save(record))
 
-    async def _save(self, run: Run) -> None:
+    async def _save(self, record: T) -> None:
         async with self._lock:
             await self._query(
-                "INSERT INTO runs VALUES (?, ?, ?, ?) ON CONFLICT (id) "
+                f"INSERT INTO {self.table} VALUES (?, ?, ?, ?) ON CONFLICT (id) "
                 "DO UPDATE SET status = excluded.status, data = excluded.data",
-                run.id,
-                run.project_id,
-                run.status,
-                run.model_dump_json(),
+                record.id,
+                record.project_id,
+                record.status,
+                record.model_dump_json(),
             )
 
-    async def latest(self, project_id: str) -> Run | None:
-        async with self._lock:  # a shielded save of a stopped run can still be writing
+    async def latest(self, project_id: str) -> T | None:
+        async with self._lock:  # a shielded save of a stopped task can still be writing
             rows = await self._query(
-                "SELECT data FROM runs WHERE project_id = ? ORDER BY rowid DESC LIMIT 1",
+                f"SELECT data FROM {self.table} WHERE project_id = ? ORDER BY rowid DESC LIMIT 1",
                 project_id,
             )
-        return Run.model_validate_json(rows[0][0]) if rows else None
+        return self.model.model_validate_json(rows[0][0]) if rows else None
+
+    async def _with_status(self, *statuses: str) -> list[T]:
+        marks = ", ".join("?" * len(statuses))
+        rows = await self._query(
+            f"SELECT data FROM {self.table} WHERE status IN ({marks})", *statuses
+        )
+        return [self.model.model_validate_json(row[0]) for row in rows]
+
+
+class RunRepository(RecordRepository[Run]):
+    table, model = "runs", Run
 
     async def running(self) -> list[Run]:
-        rows = await self._query("SELECT data FROM runs WHERE status = 'running'")
-        return [Run.model_validate_json(row[0]) for row in rows]
+        return await self._with_status("running")
 
 
-class ProgramRepository(SqliteRepository):
-    def __init__(self, path: Path) -> None:
-        super().__init__(path)
-        self._lock = asyncio.Lock()  # as for the runs: no older snapshot after a newer one
-
-    async def save(self, program: Program) -> None:
-        await asyncio.shield(self._save(program))
-
-    async def _save(self, program: Program) -> None:
-        async with self._lock:
-            await self._query(
-                "INSERT INTO programs VALUES (?, ?, ?, ?) ON CONFLICT (id) "
-                "DO UPDATE SET status = excluded.status, data = excluded.data",
-                program.id,
-                program.project_id,
-                program.status,
-                program.model_dump_json(),
-            )
-
-    async def latest(self, project_id: str) -> Program | None:
-        async with self._lock:
-            rows = await self._query(
-                "SELECT data FROM programs WHERE project_id = ? ORDER BY rowid DESC LIMIT 1",
-                project_id,
-            )
-        return Program.model_validate_json(rows[0][0]) if rows else None
+class ProgramRepository(RecordRepository[Program]):
+    table, model = "programs", Program
 
     async def active(self) -> list[Program]:
-        rows = await self._query(
-            "SELECT data FROM programs WHERE status IN ('writing', 'running', 'waiting')"
-        )
-        return [Program.model_validate_json(row[0]) for row in rows]
+        return await self._with_status("writing", "running", "waiting")
 
 
 class InboxRepository(SqliteRepository):

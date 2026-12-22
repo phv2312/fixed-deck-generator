@@ -10,7 +10,7 @@ import structlog
 from openai import APIConnectionError, InternalServerError, RateLimitError
 
 from decks import limits
-from decks.agents.deck.models import MadeSlide, Report, SlideBrief, WrittenSlide
+from decks.agents.deck.models import Report, SlideBrief, WrittenSlide
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.exceptions import SlideReportedError
@@ -165,7 +165,7 @@ class SlideAttempt:
             draft, task = plan.slide(slide_id), self._run.find(slide_id)
             if draft is None:
                 continue
-            slide = task.made.slide if task and task.made else None
+            slide = task.made if task else None
             if slide is None and deck is not None:
                 slide = deck.slide(slide_id)
             said = SlideHtml(text=slide.html).takeaway if slide else ""
@@ -215,7 +215,7 @@ class SlideAttempt:
     async def _settle(self, task: SlideTask, written: WrittenSlide) -> None:
         """Keep the slide, and report the errors that remain in it."""
         slide = Slide(id=task.slide_id, html=written.html.text)
-        task.made = MadeSlide(slide=slide)
+        task.made = slide
         task.route = written.route or task.route
         if written.verdict is not None:
             for question in Question.of_verdict(slide.id, written.verdict):

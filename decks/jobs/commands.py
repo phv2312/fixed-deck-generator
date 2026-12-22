@@ -111,7 +111,7 @@ class CommandRunner:
                 task.write_again(shown.html)
                 run.rebase(deck, [slide_id])
             elif task.made is not None and task.hold is None:  # written: write it again
-                task.write_again(task.made.slide.html)
+                task.write_again(task.made.html)
             if (command.restart or edited) and worker is not None:
                 worker.drop(slide_id)
         await self._stores.runs.save(run)

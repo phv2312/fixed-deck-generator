@@ -80,7 +80,7 @@ def test_a_plain_slide_stands_in_for_one_that_cannot_be_written() -> None:
 
     made = DeckGenerator.stand_in(draft)
 
-    assert 'class="t">Slide 1<' in made.slide.html
+    assert 'class="t">Slide 1<' in made.html
 
 
 async def test_the_gate_of_the_writer_limits_the_slides_made_at_once() -> None:

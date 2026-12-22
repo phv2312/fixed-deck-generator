@@ -19,7 +19,7 @@ class SlideTaskResponse(BaseModel):
 
     @classmethod
     def from_task(cls, task: SlideTask) -> Self:
-        html = task.made.slide.html if task.made else None
+        html = task.made.html if task.made else None
         return cls(
             slide_id=task.slide_id,
             status=task.status,

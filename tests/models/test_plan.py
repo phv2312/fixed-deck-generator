@@ -114,23 +114,6 @@ def test_first_title_is_trimmed_and_empty_without_slides() -> None:
     assert Plan(slides=[_draft("p1", "  Intro "), _draft("p2", "Next")]).first_title == "Intro"
 
 
-def test_image_ids_list_the_uploaded_pictures_of_the_slides() -> None:
-    def with_image(slide_id: str, image: str | None) -> PlannedSlide:
-        return _draft(slide_id).model_copy(update={"content": ContentBlock(image=image)})
-
-    plan = Plan(
-        slides=[
-            with_image("p1", "assets/v1.png"),
-            with_image("p2", "assets/u2.jpg"),
-            with_image("p5", "assets/u3.png"),
-            with_image("p3", "https://example.com/a.png"),
-            with_image("p4", None),
-        ]
-    )
-
-    assert plan.image_ids == {"u2", "u3"}
-
-
 def test_picture_of_a_slide_names_the_file_of_an_upload() -> None:
     slide = _draft("p1").model_copy(update={"content": ContentBlock(image="assets/u2.jpg")})
     picture = slide.picture

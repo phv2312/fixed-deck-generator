@@ -26,7 +26,7 @@ class DeckMerge:
         unmerged = [t for t in self._run.slides if t.made and not t.merged]
         if unmerged:
             theme = plan.effective_theme
-            made = Deck(theme=theme, slides=[t.made.slide for t in unmerged if t.made])
+            made = Deck(theme=theme, slides=[t.made for t in unmerged if t.made])
             current = current or Deck(theme=theme, slides=[])
             self._run.kept = made.edited_in(current, self._run.base)
             deck = made.keeping(current, self._run.kept, [s.id for s in plan.slides])

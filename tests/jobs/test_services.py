@@ -6,7 +6,7 @@ from agents.testing import ScriptedModel, assistant_message
 from agents.usage import Usage
 from openai import APIConnectionError
 
-from decks.agents.deck.models import MadeSlide, SlideBrief, WrittenSlide
+from decks.agents.deck.models import SlideBrief, WrittenSlide
 from decks.agents.exceptions import DeckBeingWrittenError, SlideNotWrittenError
 from decks.agents.usage import UsageMeter
 from decks.api.runs.payloads import RunResponse
@@ -185,7 +185,7 @@ async def test_a_slide_the_writer_gives_up_on_is_held(
 
 async def test_a_retry_keeps_a_held_slide_that_was_edited_and_a_new_slide() -> None:
     plain = Slide(id="p1", html="plain")
-    held = SlideTask(slide_id="p1", made=MadeSlide(slide=plain), hold=HoldCode.ERROR)
+    held = SlideTask(slide_id="p1", made=plain, hold=HoldCode.ERROR)
     run = Run(id="r", project_id="demo", status="done", slides=[held])
     deck = Deck(theme="green", slides=[Slide(id="p1", html="mine"), Slide(id="new", html="new")])
 

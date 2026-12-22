@@ -3,7 +3,7 @@ from contextlib import nullcontext
 from typing import Self
 
 from decks.agents.context import ProjectContext
-from decks.agents.deck.models import CheckReport, MadeSlide, SlideBrief, WrittenSlide
+from decks.agents.deck.models import CheckReport, SlideBrief, WrittenSlide
 from decks.agents.deck.services.images import SlideImages
 from decks.agents.deck.services.placeholder import SlidePlaceholder
 from decks.agents.deck.services.writer import ReviewStage, SlideWriter
@@ -111,6 +111,6 @@ class DeckGenerator:
         return written
 
     @staticmethod
-    def stand_in(draft: PlannedSlide) -> MadeSlide:
+    def stand_in(draft: PlannedSlide) -> Slide:
         html = SlidePlaceholder.html(draft.title, draft.content.summary)
-        return MadeSlide(slide=Slide(id=draft.id, html=html))
+        return Slide(id=draft.id, html=html)

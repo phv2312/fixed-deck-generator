@@ -6,7 +6,7 @@ from agents.testing import ScriptedModel, assistant_message
 from agents.usage import Usage
 from pydantic import ValidationError
 
-from decks.agents.deck.models import MadeSlide, Report, SlideBrief, SpawnOrder, WrittenSlide
+from decks.agents.deck.models import Report, SlideBrief, SpawnOrder, WrittenSlide
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.agents.usage import UsageMeter
 from decks.jobs.exceptions import TaskCycleError
@@ -257,7 +257,7 @@ def test_a_link_that_makes_a_cycle_is_refused() -> None:  # FR-16
     assert run.slides[0].blocked_by == []
 
 
-MADE = MadeSlide(slide=Slide(id="a", html=SECTION))
+MADE = Slide(id="a", html=SECTION)
 
 
 @pytest.mark.parametrize(
