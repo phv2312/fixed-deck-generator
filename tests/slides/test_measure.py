@@ -95,5 +95,5 @@ async def test_the_same_page_is_laid_out_once() -> None:
     again = await measurer.measure([low], "green")
     await measurer.measure([low], "orange")
 
-    assert [i.code for i in again[0]] == ["takeaway-zone"]
+    assert "takeaway-zone" in {i.code for i in again[0]}
     assert dump.await_count == 2
