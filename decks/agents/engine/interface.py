@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -7,9 +6,11 @@ from agents import Agent
 from agents.items import TResponseInputItem
 from agents.memory import Session
 
-from decks.agents.models import StreamEvent
+from decks.agents.engine.contract import ToolCall, TurnStep, TurnStream
 from decks.models.usage import TokenUsage
 from decks.settings import AgentBackend
+
+__all__ = ["AgentEngine", "Answer", "ToolCall", "TurnStep", "TurnStream"]
 
 if TYPE_CHECKING:
     from decks.agents.context import ProjectContext
@@ -22,43 +23,6 @@ class Answer:
     output: Any  # the text of the reply, or an instance of ``Agent.output_type``
     usage: TokenUsage
     history: list[TResponseInputItem]  # the input and the reply, to ask again
-
-
-@dataclass(frozen=True)
-class ToolCall:
-    call_id: str
-    name: str
-    arguments: str
-
-
-@dataclass(frozen=True)
-class TurnStep:
-    """One thing that happened in a turn: an event for the client, a finished call, or both."""
-
-    event: StreamEvent | None = None
-    finished: ToolCall | None = None
-
-
-class TurnStream(ABC):
-    """A turn that runs. Read ``steps`` to its end, or ``cancel`` it."""
-
-    @abstractmethod
-    def steps(self) -> AsyncIterator[TurnStep]:
-        """What happens in the turn, in order."""
-
-    @property
-    @abstractmethod
-    def usage(self) -> TokenUsage:
-        """The tokens of the turn so far."""
-
-    @property
-    @abstractmethod
-    def reply(self) -> str:
-        """The text of the last answer. Empty while the turn runs."""
-
-    @abstractmethod
-    async def cancel(self) -> None:
-        """Stop the turn and wait until it stopped. It does nothing when the turn is complete."""
 
 
 class AgentEngine(ABC):

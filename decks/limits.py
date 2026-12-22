@@ -23,6 +23,11 @@ DESCRIBE_SECONDS = Cap(20.0, "an upload must not wait longer for its description
 DECISION_SECONDS = Cap(15.0, "a decision that is slower than this is not worth its wait")
 DECISION_TEXT_CHARS = Cap(4_000, "a decision needs the start of a text, not all of it")
 
+# Claude through Pydantic AI
+CLAUDE_TOOL_OUTPUT_CHARS = Cap(45_000, "Claude Code loses a tool output of 50,000 characters")
+CLAUDE_OUTPUT_TOKENS = Cap(32_000, "a slide or a turn must not be cut off; the default is 16,384")
+CLAUDE_SHORT_CACHE_SECONDS = Cap(300.0, "Pydantic AI asks Claude for a cache of five minutes")
+
 # Pictures for the reviewer
 REVIEW_PICTURE_WIDTH = Cap(960, "a slide of 1280 px stays readable, and the picture costs less")
 

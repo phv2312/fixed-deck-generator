@@ -3,6 +3,7 @@ import io
 import json
 from unittest.mock import AsyncMock, create_autospec
 
+import httpx2
 from agents import Agent
 from agents.testing import ScriptedModel, assistant_message
 from openai import APIConnectionError
@@ -87,7 +88,7 @@ async def test_a_pass_with_a_blocking_finding_is_refused() -> None:  # FR-20
 
 
 async def test_an_unreadable_or_failed_review_gives_no_review() -> None:  # FR-19
-    model = ScriptedModel([APIConnectionError(request=None)])  # ty: ignore[invalid-argument-type]
+    model = ScriptedModel([APIConnectionError(request=httpx2.Request("POST", "http://test"))])
 
     assert await judge("looks fine") is None
     assert (

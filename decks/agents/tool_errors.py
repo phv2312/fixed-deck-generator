@@ -33,8 +33,14 @@ def tool_error(ctx: RunContextWrapper[Any], error: Exception) -> str:
     """
     if isinstance(ctx, ToolContext) and isinstance(ctx.context, FailureLog):
         ctx.context.mark_failed(ctx.tool_call_id)
-    known = AgentsError | RepositoryError | ModelError | SlidesError | ModelBehaviorError
-    if isinstance(error, known):
+    if isinstance(error, ModelBehaviorError):
+        return str(error)
+    return failure_text(error)
+
+
+def failure_text(error: Exception) -> str:
+    """What the model reads about ``error``. See ``tool_error``."""
+    if isinstance(error, AgentsError | RepositoryError | ModelError | SlidesError):
         return str(error)
     if isinstance(error, ValidationError):
         return validation_text(error)

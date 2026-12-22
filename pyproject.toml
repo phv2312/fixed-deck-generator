@@ -12,6 +12,7 @@ dependencies = [
     "openai-agents>=0.25.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.3",
+    "pydantic-ai-slim[claude-agent,openai]==2.83.0",
     "pydantic-settings>=2.16.3",
     "python-multipart>=0.0.34",
     "structlog>=26.1.0",
@@ -96,6 +97,14 @@ source_modules = [
     "decks.repos.exceptions",
 ]
 forbidden_modules = ["agents"]
+
+[[tool.importlinter.contracts]]
+name = "Only the engine imports Pydantic AI"
+type = "forbidden"
+source_modules = ["decks"]
+forbidden_modules = ["pydantic_ai"]
+allow_indirect_imports = true
+ignore_imports = ["decks.agents.engine.** -> pydantic_ai"]
 
 [[tool.importlinter.contracts]]
 name = "The run context is a leaf of the agent layer"
