@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Self
 
 from decks.jobs.models import ORCHESTRATOR, Message, Question, Run
+from decks.programs.models import Program
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -18,6 +19,9 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE TABLE IF NOT EXISTS questions (
     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS programs (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS wakes (project_id TEXT PRIMARY KEY, count INTEGER NOT NULL);
 """
@@ -70,6 +74,40 @@ class RunRepository(SqliteRepository):
     async def running(self) -> list[Run]:
         rows = await self._query("SELECT data FROM runs WHERE status = 'running'")
         return [Run.model_validate_json(row[0]) for row in rows]
+
+
+class ProgramRepository(SqliteRepository):
+    def __init__(self, path: Path) -> None:
+        super().__init__(path)
+        self._lock = asyncio.Lock()  # as for the runs: no older snapshot after a newer one
+
+    async def save(self, program: Program) -> None:
+        await asyncio.shield(self._save(program))
+
+    async def _save(self, program: Program) -> None:
+        async with self._lock:
+            await self._query(
+                "INSERT INTO programs VALUES (?, ?, ?, ?) ON CONFLICT (id) "
+                "DO UPDATE SET status = excluded.status, data = excluded.data",
+                program.id,
+                program.project_id,
+                program.status,
+                program.model_dump_json(),
+            )
+
+    async def latest(self, project_id: str) -> Program | None:
+        async with self._lock:
+            rows = await self._query(
+                "SELECT data FROM programs WHERE project_id = ? ORDER BY rowid DESC LIMIT 1",
+                project_id,
+            )
+        return Program.model_validate_json(rows[0][0]) if rows else None
+
+    async def active(self) -> list[Program]:
+        rows = await self._query(
+            "SELECT data FROM programs WHERE status IN ('writing', 'running', 'waiting')"
+        )
+        return [Program.model_validate_json(row[0]) for row in rows]
 
 
 class InboxRepository(SqliteRepository):
@@ -140,10 +178,20 @@ class QuestionRepository(SqliteRepository):
         )
 
     async def close(self, project_id: str, slide_ids: list[str] | None = None) -> None:
-        """Dismiss the open questions about ``slide_ids``, or every open question."""
+        """Dismiss the open questions about ``slide_ids``, or every one of the writers."""
         for question in await self.open(project_id):
-            if slide_ids is None or question.slide_id in slide_ids:
-                await self.save(project_id, question.model_copy(update={"answer": ""}))
+            if question.program_id is None and (
+                slide_ids is None or question.slide_id in slide_ids
+            ):
+                await self._dismiss(project_id, question)
+
+    async def close_program(self, project_id: str, program_id: str) -> None:
+        for question in await self.open(project_id):
+            if question.program_id == program_id:
+                await self._dismiss(project_id, question)
+
+    async def _dismiss(self, project_id: str, question: Question) -> None:
+        await self.save(project_id, question.model_copy(update={"answer": ""}))
 
     async def ask(self, project_id: str, question: Question) -> None:
         """Store the question, unless the same one already waits."""

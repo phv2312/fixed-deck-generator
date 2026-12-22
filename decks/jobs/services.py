@@ -191,6 +191,10 @@ class DeckJobs:
             raise QuestionNotFoundError(question_id)
         if question.answer is not None:
             return
+        if question.program_id is not None:  # only its program acts on it
+            question.answer = answer
+            await self._stores.questions.save(project_id, question)
+            return
         said = f"Question: {question.text}\nAnswer of the user: {answer}"
         key, about = f"answer:{question.id}", question.slide_id
         if about is not None:

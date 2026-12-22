@@ -1,0 +1,10 @@
+{{ prompt }}
+{% if schema %}
+
+Answer with one JSON value that fits this JSON Schema, and with nothing else:
+{{ schema }}
+{% endif %}
+{% if error %}
+
+Your last answer was refused: {{ error }}
+{% endif %}

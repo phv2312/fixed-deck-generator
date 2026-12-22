@@ -235,6 +235,7 @@ class Question(BaseModel):
     text: str
     options: list[str] = Field(default_factory=list)
     slide_id: str | None = None
+    program_id: str | None = None  # a question of a program, which only it acts on
     answer: str | None = None
 
     @classmethod

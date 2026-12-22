@@ -124,3 +124,15 @@ class ElementEditFailedError(DeckError):
     TEMPLATE = "the AI could not change the element: {reason}"
     STATUS_CODE = HTTPStatus.UNPROCESSABLE_ENTITY
     reason: str
+
+
+@dataclass
+class CallFailedError(AgentsError):
+    TEMPLATE = "the call gave no answer: {reason}"
+    reason: str
+
+
+@dataclass
+class FetchError(AgentsError):
+    TEMPLATE = "cannot fetch the page: {reason}"
+    reason: str

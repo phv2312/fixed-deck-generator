@@ -26,13 +26,17 @@ from decks.agents.deck.services.routing import Deployments
 from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.history import HistoryTrimmer
+from decks.agents.research.fetch import Fetcher
+from decks.agents.research.services import ResearchService
 from decks.agents.runner import ProjectRunner
 from decks.agents.tape import RecordingModel, Role
 from decks.agents.upload.services import ImageDescriber
 from decks.jobs.orchestrator import Orchestrator
-from decks.jobs.repos import JobStores
+from decks.jobs.repos import JobStores, ProgramRepository
 from decks.jobs.services import DeckJobs
 from decks.jobs.worker import RunLimits
+from decks.programs.runner import sandbox_runner
+from decks.programs.services import Programs
 from decks.repos import ProjectRepositories
 from decks.settings import Settings
 from decks.slides.chrome import Chrome
@@ -249,6 +253,36 @@ class Container:
         )
         self._stack.push_async_callback(orchestrator.shutdown)
         return orchestrator
+
+    @cached_property
+    def research(self) -> ResearchService:
+        from decks.agents.research.factories import (
+            build_asker_agent,
+            build_program_author_agent,
+            build_researcher_agent,
+        )
+
+        return ResearchService(
+            build_program_author_agent(),
+            build_researcher_agent(),
+            build_asker_agent(),
+            fetcher=Fetcher(),
+            run_config=self.run_config,
+        )
+
+    @cached_property
+    def programs(self) -> Programs:
+        programs = Programs(
+            ProgramRepository(self._settings.projects_root / "runs.db"),
+            self.repositories,
+            self.job_stores.questions,
+            self.research,
+            runner=sandbox_runner(),
+            token_bound=self._settings.run_token_budget,
+            task_tokens=self._settings.task_token_budget,
+        )
+        self._stack.push_async_callback(programs.shutdown)
+        return programs
 
     @cached_property
     def runner(self) -> ProjectRunner:
