@@ -63,7 +63,7 @@ A fact with a required source, in `memory.json`. `POST …/knowledge` needs `tex
 
 The test fails when a metric is above the baseline, or when the code makes more or fewer model calls than the tape has. It does not measure the effect of a prompt: the tape does not change when the prompt does. `pytest` runs it in CI.
 
-To add a session: record with `DECKS_TAPE_FILE` from the approval of the plan on, copy the file and the plan, and write the baseline from a first replay.
+To add a session: record one project at a time, with `DECKS_TAPE_FILE` from the approval of the plan on. While it records, one slide is written at a time and the reviewer is off, as in the replay. Discard a session in which a writer was asked again. Then copy the file and the plan, and write the baseline from a first replay.
 
 ## Limits and the audit
 

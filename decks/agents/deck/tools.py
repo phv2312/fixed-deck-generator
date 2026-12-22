@@ -108,7 +108,7 @@ async def status(
     return them with their sources.
     """
     context = ctx.context
-    if knowledge_query is not None:
+    if knowledge_query:
         memory = await context.repos.memory.get()
         return KnowledgeFound(entries=memory.search(knowledge_query)).model_dump_json()
     tasks = await _runs(context).state(context.repos.project_id)

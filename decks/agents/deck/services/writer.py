@@ -183,7 +183,7 @@ class SlideWriter:
         Code cannot tell such a reply from a broken slide, so the decision model does. When it
         does not know, the writer is asked again.
         """
-        if self._decisions is None or "<section" in reply.lower():
+        if self._decisions is None or not reply.strip() or "<section" in reply.lower():
             return
         if budget_check is not None:
             await budget_check()

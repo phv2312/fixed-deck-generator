@@ -99,3 +99,16 @@ async def test_the_old_name_of_the_reviewer_switch_still_turns_it_off(
     monkeypatch.delenv("DECKS_CRITIC_ENABLED")
     Path(".env").write_text("DECKS_CRITIC_ENABLED=false\n")
     assert not Settings().reviewer_enabled
+
+
+@pytest.mark.parametrize(("tape", "reviewed"), [(None, True), ("tape.jsonl", False)])
+async def test_a_recorded_session_is_written_as_the_replay_reads_it(  # FR-29
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, tape: str | None, *, reviewed: bool
+) -> None:
+    if tape:
+        monkeypatch.setenv("DECKS_TAPE_FILE", tape)
+
+    async with Container(Settings()) as container:
+        writer = container.slide_writer
+
+    assert (writer._reviewer is not None) is reviewed

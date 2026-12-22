@@ -152,14 +152,16 @@ class Container:
 
         settings, azure = self._settings, self._settings.azure
         others = [d for d in (azure.easy_deployment, azure.hard_deployment) if d]
+        # A replay reads the tape in order and has no reviewer, so record a session that way.
+        taping = settings.tape_file is not None
         return SlideWriter(
             build_slide_writer_agent(),
             self.prompts,
             self.checker,
-            self.reviewer if settings.reviewer_enabled else None,
+            self.reviewer if settings.reviewer_enabled and not taping else None,
             self._taped(self.run_config, "writer"),
             max_attempts=settings.writer_max_attempts,
-            concurrency=settings.writer_concurrency,
+            concurrency=1 if taping else settings.writer_concurrency,
             deployments=Deployments(
                 normal=azure.deployment, easy=azure.easy_deployment, hard=azure.hard_deployment
             ),
