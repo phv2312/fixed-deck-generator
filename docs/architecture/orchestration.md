@@ -82,7 +82,7 @@ A task can wait for other slides (`blocked_by`). A link that makes a cycle is re
 
 A report has a status: `finished`, `needs_human`, `waiting_for`, `failed` or `needs_orchestrator`. A writer can answer with a report as JSON in place of a slide. A JSON reply that does not fit the schema is an error of that try, and the task does not change. All other reports come from the code: errors that remain give `needs_orchestrator`, and a failure gives `failed`.
 
-A task that cannot go on is **held**. A slide that the deck does not have gets a plain slide. A slide that the deck has stays, but a full run replaces it.
+A task that cannot go on is **held**. A slide that the deck does not have gets a plain slide. A slide that the deck has stays. A full run replaces it, unless the user edited it.
 
 | Hold | Cause |
 |---|---|

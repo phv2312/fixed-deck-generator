@@ -29,7 +29,6 @@ class Deck(BaseModel):
 
     @property
     def edited_ids(self) -> list[str]:
-        """The slides that the user changed by hand."""
         return [s.id for s in self.slides if s.edited]
 
     def position_after(self, after_id: str | None) -> int | None:

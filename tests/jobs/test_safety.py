@@ -373,3 +373,67 @@ async def test_a_rebuild_leaves_the_slides_that_the_user_edited(
     rewritten = (await project.deck.get()).slide("p2")
     assert rewritten is not None and rewritten.html == NEW
     assert rewritten.edited  # it still holds the work of the user: a rebuild leaves it
+
+
+async def edit_by_hand(repos: Repos, slide_id: str) -> Slide:
+    """The user changes a slide and saves it."""
+    deck = await repos.deck.get()
+    index = deck.index_of(slide_id)
+    assert index is not None
+    mine = Slide(id=slide_id, html=SECTION.replace(">T<", ">mine<"), edited=True)
+    await repos.deck.commit(deck.with_slide(index, mine))
+    return mine
+
+
+async def test_a_rewrite_that_fails_during_a_rebuild_leaves_the_edited_slide(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    release = asyncio.Event()
+
+    async def fail_p2(brief: SlideBrief) -> WrittenSlide:
+        if brief.slide_id != "p2":
+            await release.wait()
+        return await failing_p2(brief)
+
+    await project.deck.save(deck_of("p1", "p2", "p3"))
+    mine = await edit_by_hand(project, "p2")
+    jobs = make_jobs(stores, repositories, fake_writer(fail_p2))
+    await spawn(jobs)
+    await spawn(jobs, SpawnOrder(slide_ids=["p2"], instruction="shorter", request=REQUEST))
+    release.set()
+    await finished(jobs)
+
+    assert (await project.deck.get()).slide("p2") == mine
+
+
+async def test_a_retry_leaves_a_slide_that_was_edited_after_the_failure(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    await project.deck.save(deck_of("p1", "p2", "p3"))
+    writer = fake_writer(failing_p2)
+    jobs = make_jobs(stores, repositories, writer)
+    await spawn(jobs, SpawnOrder(slide_ids=["p2"], instruction="shorter"))
+    await finished(jobs)
+    mine = await edit_by_hand(project, "p2")
+    calls = len(asked(writer))
+
+    await jobs.retry("demo")
+    run = await finished(jobs)
+
+    assert (await project.deck.get()).slide("p2") == mine
+    assert len(asked(writer)) == calls and run.held == []
+
+
+async def test_a_rebuild_forgets_the_hold_of_a_slide_that_the_user_fixed(
+    stores: JobStores, repositories: ProjectRepositories, project: Repos
+) -> None:
+    jobs = make_jobs(stores, repositories, fake_writer(failing_p2))
+    await spawn(jobs)
+    await finished(jobs)
+    mine = await edit_by_hand(project, "p2")
+
+    await spawn(jobs)
+    run = await finished(jobs)
+
+    assert run.held == []
+    assert (await project.deck.get()).slide("p2") == mine

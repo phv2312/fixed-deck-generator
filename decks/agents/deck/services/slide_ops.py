@@ -36,6 +36,7 @@ class SlideOps:
         title: str,
         purpose: str,
         content: ContentBlock | None = None,
+        edited: bool = False,
     ) -> OpsResult:
         """Add a slide with ``html`` after ``after_id``, or at the end when it is ``None``."""
         deck = await self._deck.get()
@@ -50,7 +51,7 @@ class SlideOps:
                 content=content or ContentBlock(),
                 added=True,
             )
-            slide = Slide(id=draft.id, html=html)
+            slide = Slide(id=draft.id, html=html, edited=edited)
             slides = [*deck.slides[:position], slide, *deck.slides[position:]]
             revision = await self._deck.commit(deck.with_slides(slides))
         return OpsResult(revision, slide.id, [s.id for s in slides])
@@ -71,6 +72,7 @@ class SlideOps:
             title=draft.title,
             purpose=draft.purpose,
             content=draft.content,  # a later rewrite of the whole deck draws the copy from it
+            edited=source.edited,
         )
 
     async def remove(self, slide_id: str) -> OpsResult:

@@ -99,3 +99,13 @@ async def test_move_after_itself_or_an_unknown_slide_fails(ops: SlideOps) -> Non
         await ops.move("p1", "p1")
     with pytest.raises(SlideNotFoundError):
         await ops.move("p9", None)
+
+
+async def test_a_copy_of_an_edited_slide_is_edited_too(ops: SlideOps, repos: Repos) -> None:
+    deck = await repos.deck.get()
+    mine = deck.slides[1].model_copy(update={"edited": True})
+    await repos.deck.save(deck.with_slide(1, mine))
+
+    await ops.duplicate("p2")
+
+    assert (await repos.deck.get()).edited_ids == ["p2", "p3"]

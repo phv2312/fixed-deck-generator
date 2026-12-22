@@ -240,13 +240,17 @@ class Run(BaseModel):
 
         A held slide that was changed by hand, or removed, stays as ``deck`` has it.
         """
-        shown = {s.id: s.html for s in deck.slides}
         for task in self.slides:
             task.merged = True
             if task.hold is None:
                 continue
-            if task.made and shown.get(task.slide_id) != task.made.html:
+            shown = deck.slide(task.slide_id)
+            html = shown.html if shown else None
+            fixed = shown is not None and shown.edited and html != task.current
+            if task.made and html != task.made.html:
                 task.hold = None
+            elif not task.made and fixed:  # nothing was made: the slide of the user takes its place
+                task.made, task.hold = shown, None
             else:
                 task.requeue()
         self.status, self.base, self.kept, self.tokens = "running", deck, [], 0

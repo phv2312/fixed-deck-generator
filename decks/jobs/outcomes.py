@@ -36,8 +36,9 @@ class TaskOutcomes:
         """Hold the slide. One that the deck does not have yet gets a plain slide."""
         task.hold = code
         task.report = report or Report(status="failed", reason=reason)
-        in_deck = self._run.base is not None and self._run.base.slide(draft.id) is not None
-        task.made = DeckGenerator.stand_in(draft) if self._run.full or not in_deck else None
+        there = self._run.base.slide(draft.id) if self._run.base else None
+        stays = there is not None and (there.edited or not self._run.full)
+        task.made = None if stays else DeckGenerator.stand_in(draft)
 
     async def report(self, task: SlideTask) -> None:
         assert task.report is not None

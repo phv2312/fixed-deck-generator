@@ -143,7 +143,7 @@ A background run stores the tokens of each slide while a turn can run, so `Usage
 
 ## Traces
 
-`TraceLog` takes the place of the trace exporter of the SDK. It writes one `agent_step` log line for each agent run, model call, tool call and handoff: the name, the time, the tokens and the error. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
+`TraceLog` takes the place of the trace exporter of the SDK. It writes one `agent_step` log line for each agent run, model call and tool call: the time, the error, the name of an agent or tool, and the tokens of a model call. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
 
 ## Uploaded pictures
 

@@ -2,11 +2,19 @@ from datetime import datetime
 from typing import Any
 
 import structlog
-from agents import Span, Trace, TracingProcessor
+from agents import (
+    AgentSpanData,
+    FunctionSpanData,
+    GenerationSpanData,
+    ResponseSpanData,
+    Span,
+    Trace,
+    TracingProcessor,
+)
 
 logger = structlog.get_logger()
 
-STEPS = ("agent", "function", "generation", "response", "handoff")
+STEPS = AgentSpanData | FunctionSpanData | GenerationSpanData | ResponseSpanData
 
 
 class TraceLog(TracingProcessor):
@@ -17,15 +25,16 @@ class TraceLog(TracingProcessor):
 
     def on_span_end(self, span: Span[Any]) -> None:
         data = span.span_data
-        if data.type not in STEPS or not span.started_at or not span.ended_at:
+        if not isinstance(data, STEPS) or not span.started_at or not span.ended_at:
             return
         took = datetime.fromisoformat(span.ended_at) - datetime.fromisoformat(span.started_at)
-        usage = getattr(data, "usage", None) or {}
+        model_call = isinstance(data, GenerationSpanData | ResponseSpanData)
+        usage = (data.usage if model_call else None) or {}
         logger.info(
             "agent_step",
             trace_id=span.trace_id,
             kind=data.type,
-            name=getattr(data, "name", None),
+            name=data.name if isinstance(data, AgentSpanData | FunctionSpanData) else None,
             ms=round(took.total_seconds() * 1000),
             input_tokens=usage.get("input_tokens"),
             output_tokens=usage.get("output_tokens"),
