@@ -1,4 +1,3 @@
-/** User-facing text of the shared layer. Each string lives here. */
 export const SHARED_TEXTS = {
   loading: "Đang tải",
   retry: "Thử lại",

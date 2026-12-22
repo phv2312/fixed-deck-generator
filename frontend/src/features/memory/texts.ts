@@ -1,4 +1,3 @@
-/** User-facing text of the memory feature. Each string lives here. */
 export const MEMORY_TEXTS = {
   open: "Ghi nhớ",
   title: "Quy tắc và kiến thức của bộ slide",

@@ -1,9 +1,3 @@
-"""What the application needs from a backend that runs agents.
-
-An agent is an ``Agent`` of the OpenAI Agents SDK, and a conversation is a list of its input
-items, as ``chat.json`` holds them. Every backend reads and writes these two shapes.
-"""
-
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass

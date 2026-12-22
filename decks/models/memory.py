@@ -1,5 +1,3 @@
-"""What a project keeps about the wishes and the facts of the user."""
-
 import re
 from typing import Annotated
 

@@ -1,5 +1,3 @@
-"""Which deployment writes a slide: its type gives its difficulty, the difficulty a deployment."""
-
 from dataclasses import dataclass
 from typing import Literal
 

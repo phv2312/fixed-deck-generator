@@ -1,4 +1,3 @@
-/** User-facing text of the pages layer. Each string lives here. */
 export const PAGE_TEXTS = {
   backToDecks: "Tất cả bộ slide",
   unknownProject: "Không tìm thấy bộ slide",

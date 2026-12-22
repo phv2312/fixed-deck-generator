@@ -1,10 +1,3 @@
-"""Do what the orchestrator or the user asked the writers to do.
-
-A command is a message of the inbox first, and it is acked when it is done, so a restart does
-not lose it. To add a command: a kind in ``Command``, a handler here and a method in
-``DeckJobs``.
-"""
-
 from decks.agents.deck.services.generator import DeckGenerator
 from decks.exceptions import AppError
 from decks.jobs.models import JOBS, ORCHESTRATOR, Command, Run

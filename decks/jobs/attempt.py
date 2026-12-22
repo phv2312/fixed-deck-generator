@@ -1,5 +1,3 @@
-"""One writer on one slide of a run: brief it, write, and keep the slide or hold it."""
-
 import asyncio
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager

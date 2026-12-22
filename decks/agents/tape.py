@@ -1,9 +1,3 @@
-"""Record what a model answered in a real session, so that an eval can play it back.
-
-A tape has one JSON line for each model call: the role of the model, the message of the user
-that the call answers, if it got one, and the output. The replay is in ``tests/evals/``.
-"""
-
 import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path

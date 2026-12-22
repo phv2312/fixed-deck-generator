@@ -1,5 +1,3 @@
-"""The Claude engine with a scripted ``query``: it stands in for the CLI and calls the tools."""
-
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from typing import Any

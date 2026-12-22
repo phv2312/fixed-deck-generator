@@ -1,5 +1,3 @@
-"""What the writers must not undo: a cancel, a hand edit and the words of the user."""
-
 import asyncio
 
 import httpx

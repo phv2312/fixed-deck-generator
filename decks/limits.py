@@ -1,9 +1,3 @@
-"""Every cap of the application, with the reason for its value.
-
-A constant that bounds work, cost, time or size lives here and nowhere else. ``Settings`` can
-change some of them; their value here is the default. ``decks/audit.py`` lists them.
-"""
-
 from dataclasses import dataclass
 
 

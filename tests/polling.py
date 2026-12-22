@@ -1,5 +1,3 @@
-"""The one place where a test waits for code that gives no signal."""
-
 import asyncio
 import inspect
 from collections.abc import Awaitable, Callable

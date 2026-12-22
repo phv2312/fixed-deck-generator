@@ -1,10 +1,3 @@
-"""Play a recorded session again. Only the model is the tape: the rest is the code of the app.
-
-A session is a folder with ``plan.json`` (the approved plan), ``tape.jsonl`` (see
-``decks/agents/tape.py``) and ``baseline.json``. Each message of the user is sent when the work
-before it is done. The slides are not measured: Chrome is not a part of this eval.
-"""
-
 import asyncio
 import json
 from collections import Counter, defaultdict

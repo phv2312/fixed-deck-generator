@@ -1,5 +1,3 @@
-"""A small model call for a question that the code cannot decide, with a closed set of answers."""
-
 import asyncio
 from collections.abc import Sequence
 

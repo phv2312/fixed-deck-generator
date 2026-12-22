@@ -1,8 +1,3 @@
-"""List the caps and the holds.
-
-uv run python -m decks.audit
-"""
-
 from decks import limits
 from decks.jobs.models import HoldCode
 

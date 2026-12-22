@@ -1,9 +1,3 @@
-"""Items of the OpenAI Agents SDK as the content of one Claude user message.
-
-The Claude Agent SDK takes no earlier assistant or tool turns, so the conversation before the
-new input goes into the message as a record.
-"""
-
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Self, cast
