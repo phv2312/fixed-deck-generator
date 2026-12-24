@@ -14,6 +14,7 @@ from pydantic_ai_harness.sub_agents import DelegationReports, DelegationTasks
 
 from decks import limits
 from decks.agents.context import ProjectContext
+from decks.agents.deck.services.writer_tasks import WriterTasks
 from decks.agents.events import ClientEvents
 from decks.agents.exceptions import AgentsError, ModelRunError
 from decks.agents.models import (
@@ -113,8 +114,7 @@ class ProjectRunner:
             emit(UsageUpdated.of(stored))
 
     async def _run_turn(self, query: str, context: ProjectContext, emit: Emit) -> None:
-        repos = context.repos
-        phase = (await repos.plan.get()).phase(await repos.project.phase())
+        phase = await WriterTasks(self._tasks_of_writers).phase(context.repos)
         agent = self.agent_for(phase)
         emit(RunStarted(agent=agent.name or "", phase=phase))
         output = await self._run_agent(agent, query, context, emit)

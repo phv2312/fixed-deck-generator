@@ -31,9 +31,8 @@ class DeckDocs:
     )
     ADD: ClassVar[RouteDoc] = RouteDoc(
         "Add a slide",
-        "Add a slide at `index`: a plain one, a copy of the slide before it, or one that the AI "
-        "writes from an instruction. The plan gets a matching slide. A chat turn in progress "
-        "blocks the change. The AI mode uses model tokens.",
+        "Add a slide at `index`: a plain one, or a copy of the slide before it. The plan gets a "
+        "matching slide. A chat turn in progress blocks the change.",
     )
     REMOVE: ClassVar[RouteDoc] = RouteDoc(
         "Delete a slide",

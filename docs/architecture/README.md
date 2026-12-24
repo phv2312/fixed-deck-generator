@@ -9,7 +9,7 @@ This folder shows how the system is built. Read it before you change more than o
 | [deck-generation.md](deck-generation.md) | How a writer makes one slide of the plan. |
 | [orchestration.md](orchestration.md) | How the deck agent directs the writers in the background. |
 | [review.md](review.md) | The reviewer of the slides. |
-| [routing.md](routing.md) | Which model each agent uses, standing directives, knowledge and the limits. |
+| [routing.md](routing.md) | Which model each agent uses, standing directives and the limits. |
 | [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose

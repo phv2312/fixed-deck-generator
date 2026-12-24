@@ -36,16 +36,10 @@ class PlanResponse(BaseModel):
     approved: bool = Field(description="Whether the user approved the plan.")
     can_approve: bool = Field(description="Whether the plan is complete and not yet approved.")
     theme: str = Field(description="Theme name.")
-    meta: dict[str, str] = Field(
-        description="Facts that the interview collected, such as audience."
-    )
+    audience: str = Field(description="Who the deck is for. Empty before the interview asks.")
     slides: list[PlanSlideResponse] = Field(description="The planned slides, in order.")
-    missing: list[str] = Field(description="What the plan still lacks: meta keys or `slides`.")
-    variety: list[str] = Field(
-        description=(
-            "Notes on what the plan still needs before the writer can use it. The name is kept "
-            "for existing clients."
-        )
+    missing: list[str] = Field(
+        description="What the plan still lacks: `audience`, `theme` or `slides`."
     )
     pending_question: QuestionResponse | None = Field(
         description="The question that waits for an answer, or null."
@@ -60,9 +54,8 @@ class PlanResponse(BaseModel):
             approved=plan.approved,
             can_approve=snapshot.can_approve,
             theme=plan.effective_theme,
-            meta=plan.meta,
+            audience=plan.audience,
             slides=[PlanSlideResponse.from_draft(d) for d in plan.slides],
             missing=plan.missing,
-            variety=snapshot.issues,
             pending_question=QuestionResponse.from_question(question) if question else None,
         )

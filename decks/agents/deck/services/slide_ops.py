@@ -1,23 +1,15 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 
-from decks.agents.deck.services.placeholder import SlidePlaceholder
 from decks.agents.exceptions import LastSlideError
 from decks.models.plan import ContentBlock, Plan
 from decks.models.slides import Deck, Slide
 from decks.repos import DeckRepository, PlanRepository
 from decks.repos.exceptions import SlideNotFoundError
+from decks.slides.models import SlideHtml
 
 BLANK_TITLE = "New slide"
 BLANK_PURPOSE = "Added by hand"
-
-
-@dataclass(frozen=True)
-class OpsResult:
-    revision: int
-    slide_id: str
-    slide_ids: list[str]
 
 
 # The caller must hold the write lock of the project.
@@ -37,7 +29,7 @@ class SlideOps:
         purpose: str,
         content: ContentBlock | None = None,
         edited: bool = False,
-    ) -> OpsResult:
+    ) -> str:
         """Add a slide with ``html`` after ``after_id``, or at the end when it is ``None``."""
         deck = await self._deck.get()
         position = deck.position_after(after_id)
@@ -53,15 +45,15 @@ class SlideOps:
             )
             slide = Slide(id=draft.id, html=html, edited=edited)
             slides = [*deck.slides[:position], slide, *deck.slides[position:]]
-            revision = await self._deck.commit(deck.with_slides(slides))
-        return OpsResult(revision, slide.id, [s.id for s in slides])
+            await self._deck.commit(deck.with_slides(slides))
+        return slide.id
 
-    async def add_blank(self, after_id: str | None) -> OpsResult:
-        html = SlidePlaceholder.html(BLANK_TITLE)
+    async def add_blank(self, after_id: str | None) -> str:
+        html = SlideHtml.placeholder(BLANK_TITLE).text
         return await self.insert(html, after_id=after_id, title=BLANK_TITLE, purpose=BLANK_PURPOSE)
 
-    async def duplicate(self, slide_id: str) -> OpsResult:
-        """Add a copy of the slide right after it."""
+    async def duplicate(self, slide_id: str) -> str:
+        """Add a copy of the slide right after it and return its id."""
         plan = await self._plan.get()
         draft, source = plan.slide(slide_id), (await self._deck.get()).slide(slide_id)
         if draft is None or source is None:
@@ -75,7 +67,7 @@ class SlideOps:
             edited=source.edited,
         )
 
-    async def remove(self, slide_id: str) -> OpsResult:
+    async def remove(self, slide_id: str) -> None:
         deck = await self._deck.get()
         slides = [s for s in deck.slides if s.id != slide_id]
         if len(slides) == len(deck.slides):
@@ -84,10 +76,9 @@ class SlideOps:
             raise LastSlideError(slide_id)
         async with self._restoring(deck):
             await self._plan.remove_slide(slide_id)
-            revision = await self._deck.commit(deck.with_slides(slides))
-        return OpsResult(revision, slide_id, [s.id for s in slides])
+            await self._deck.commit(deck.with_slides(slides))
 
-    async def move(self, slide_id: str, after_id: str | None) -> OpsResult:
+    async def move(self, slide_id: str, after_id: str | None) -> None:
         """Move the slide after ``after_id``, or to the start when it is ``None``."""
         deck = await self._deck.get()
         slide = deck.slide(slide_id)
@@ -98,8 +89,7 @@ class SlideOps:
         slides = [*rest[:at], slide, *rest[at:]]
         async with self._restoring(deck):
             await self._plan.move_slide(slide_id, after_id)
-            revision = await self._deck.commit(deck.with_slides(slides))
-        return OpsResult(revision, slide_id, [s.id for s in slides])
+            await self._deck.commit(deck.with_slides(slides))
 
     @asynccontextmanager
     async def _restoring(self, deck: Deck) -> AsyncGenerator[None]:

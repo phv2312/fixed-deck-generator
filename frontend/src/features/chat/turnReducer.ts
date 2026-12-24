@@ -4,7 +4,6 @@ import type { StreamEvent, ToolCall } from "@/features/chat/types";
 export interface LiveTurn {
   text: string;
   tools: ToolCall[];
-  status: string | null;
 }
 
 export interface TurnState {
@@ -22,7 +21,7 @@ export type TurnAction =
 
 export const INITIAL_TURN: TurnState = { pending: null, live: null, errorCode: null };
 
-const EMPTY_LIVE: LiveTurn = { text: "", tools: [], status: null };
+const EMPTY_LIVE: LiveTurn = { text: "", tools: [] };
 
 function finishTool(tools: ToolCall[], name: string, ok: boolean): ToolCall[] {
   const at = tools.findLastIndex((tool) => tool.name === name && tool.status === "running");
@@ -31,7 +30,7 @@ function finishTool(tools: ToolCall[], name: string, ok: boolean): ToolCall[] {
 }
 
 function startTool(tools: ToolCall[], name: string): ToolCall[] {
-  const tool: ToolCall = { id: `live-${tools.length}`, name, status: "running", duration_ms: null };
+  const tool: ToolCall = { id: `live-${tools.length}`, name, status: "running" };
   return [...tools, tool];
 }
 
@@ -39,8 +38,6 @@ function applyEvent(live: LiveTurn, event: StreamEvent): LiveTurn {
   switch (event.type) {
     case "token":
       return { ...live, text: live.text + event.text };
-    case "status":
-      return { ...live, status: event.message };
     case "tool_started":
       return { ...live, tools: startTool(live.tools, event.name) };
     case "tool_finished":

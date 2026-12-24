@@ -28,7 +28,7 @@ async function request(projectId: string, op: EditOp, baseRevision: number): Pro
     case "save":
       return apiRequest(`${slides}/${op.slide}`, { method: "PUT", body: { html: op.html, base_revision } });
     case "add":
-      return apiRequest(slides, { method: "POST", body: { mode: op.mode, index: op.index, instruction: op.instruction, base_revision } });
+      return apiRequest(slides, { method: "POST", body: { mode: op.mode, index: op.index, base_revision } });
     case "move":
       return apiRequest(`${slides}/${op.slide}/move`, { method: "POST", body: { to: op.to, base_revision } });
     case "remove":

@@ -32,7 +32,12 @@ class LayoutMeasurer:
         )
 
     async def measure(self, slides: list[SlideHtml], theme: ThemeName) -> list[list[Issue]]:
-        """The layout issues of each slide, in the order of ``slides``."""
+        """The layout issues of each slide, in the order of ``slides``.
+
+        Chrome lays out all slides in one page.
+        """
+        if not slides:
+            return []
         page = self._pages.render(slides, theme, title="measure", script=self._script)
         dom = await self._chrome.dump_dom(page)
         match = _RESULT.search(dom)

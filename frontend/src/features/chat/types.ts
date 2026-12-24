@@ -4,7 +4,6 @@ export interface ToolCall {
   id: string;
   name: string;
   status: ToolStatus;
-  duration_ms: number | null;
 }
 
 export interface Question {
@@ -35,14 +34,12 @@ export interface Upload {
 
 export interface ChatHistory {
   messages: ChatMessage[];
-  running: boolean;
   pending_question: Question | null;
 }
 
 /** The events of a chat turn. See `StreamEvent` in decks/agents/models.py. */
 export type StreamEvent =
   | { type: "run_started"; agent: string; phase: string }
-  | { type: "status"; message: string }
   | { type: "token"; text: string }
   | { type: "tool_started"; name: string }
   | { type: "tool_finished"; name: string; ok: boolean }

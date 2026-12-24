@@ -36,8 +36,7 @@ export const EDITOR_TEXTS = {
   },
   add: {
     title: "Thêm slide",
-    modes: { blank: "Slide trống", duplicate: "Nhân đôi slide liền trước", ai: "Để AI soạn slide" },
-    instruction: "AI cần soạn nội dung gì?",
+    modes: { blank: "Slide trống", duplicate: "Nhân đôi slide liền trước" },
     submit: "Thêm", working: "Đang thêm slide",
     failed: "Chưa thêm được slide. Hãy thử lại.",
   },

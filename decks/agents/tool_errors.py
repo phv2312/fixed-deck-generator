@@ -2,7 +2,6 @@ import structlog
 from pydantic import ValidationError
 
 from decks.agents.exceptions import AgentsError
-from decks.models.exceptions import ModelError
 from decks.repos.exceptions import RepositoryError
 from decks.slides.exceptions import SlidesError
 
@@ -14,12 +13,12 @@ def failure_text(error: Exception) -> str:
     """What the model reads about ``error``, so that it can correct the call.
 
     These errors come from the input of the model, so the model gets their message: an
-    ``AgentsError``, a ``RepositoryError``, a ``ModelError``, a ``SlidesError``, and a
+    ``AgentsError``, a ``RepositoryError``, a ``SlidesError``, and a
     ``ValidationError`` of the arguments or of a model that the tool builds (each message,
     without the input values). Any other error is logged, and the model gets a generic text,
     because its message can hold paths or other internal data.
     """
-    if isinstance(error, AgentsError | RepositoryError | ModelError | SlidesError):
+    if isinstance(error, AgentsError | RepositoryError | SlidesError):
         return str(error)
     if isinstance(error, ValidationError):
         return validation_text(error)

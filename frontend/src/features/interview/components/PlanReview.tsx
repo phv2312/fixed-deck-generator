@@ -18,20 +18,16 @@ interface PlanReviewProps {
   onRequestChanges: (text: string) => void;
 }
 
-function humanize(key: string): string {
-  const words = key.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 function PlanFacts({ plan }: { plan: Plan }): React.JSX.Element {
-  const facts = Object.entries(plan.meta);
+  const texts = INTERVIEW_TEXTS.plan;
+  const facts = [[texts.theme, plan.theme], [texts.audience, plan.audience]].filter(([, value]) => value);
   return (
     <div className="flex flex-col gap-2">
       <Typography variant="h3" component="h3">
         {INTERVIEW_TEXTS.plan.metaHeading}
       </Typography>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-        {[[INTERVIEW_TEXTS.plan.theme, plan.theme], ...facts.map(([key, value]) => [humanize(key), value])].map(([label, value]) => (
+        {facts.map(([label, value]) => (
           <div key={label} className="contents">
             <Typography component="dt" variant="body2" color="text.secondary">
               {label}
@@ -51,7 +47,7 @@ export function PlanReview(props: PlanReviewProps): React.JSX.Element {
   const { plan, disabled, approving, approveError, onApprove, onRequestChanges } = props;
   const [changing, setChanging] = useState(false);
   const [text, setText] = useState("");
-  const notes = [...(plan.missing.length > 0 ? [INTERVIEW_TEXTS.plan.missing(plan.missing)] : []), ...plan.variety];
+  const notes = plan.missing.length > 0 ? [INTERVIEW_TEXTS.plan.missing(plan.missing)] : [];
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">

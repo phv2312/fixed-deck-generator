@@ -20,6 +20,7 @@ export const INTERVIEW_TEXTS = {
     metaHeading: "Những gì trợ lý đã biết",
     slidesHeading: "Các slide",
     theme: "Giao diện",
+    audience: "Người xem",
     noSummary: "Chưa có tóm tắt.",
     missing: (items: string[]): string => `Còn thiếu: ${items.join(", ")}.`,
     approve: "Duyệt kế hoạch",

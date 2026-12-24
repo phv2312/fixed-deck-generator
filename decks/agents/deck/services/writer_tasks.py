@@ -3,6 +3,9 @@ import asyncio
 import structlog
 from pydantic_ai_harness.sub_agents import DelegationTasks
 
+from decks.models.build import Phase
+from decks.repos import Repos
+
 logger = structlog.get_logger()
 
 
@@ -15,6 +18,11 @@ class WriterTasks:
     def running(self, project_id: str) -> int:
         return self._tasks.running_count(project_id)
 
+    async def phase(self, repos: Repos) -> Phase:
+        plan = await repos.plan.get()
+        deck = await repos.deck.find()
+        return plan.phase(deck, writing=self.running(repos.project_id) > 0)
+
     async def stop(self, project_id: str) -> None:
         """Cancel every writer of the project, all at once, so that none goes on meanwhile."""
         running = [
@@ -26,8 +34,6 @@ class WriterTasks:
             *(self._tasks.cancel(task_id) for task_id in running), return_exceptions=True
         )
         for result in results:
-            # The harness waits 10 seconds. Claude Code can take longer to close: the writer
-            # is cancelled, and ends a moment later.
             if isinstance(result, RuntimeError):
                 logger.warning("writer_still_stopping", error=str(result))
             elif isinstance(result, BaseException):

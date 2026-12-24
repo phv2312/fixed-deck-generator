@@ -55,7 +55,7 @@ This part uses the model.
 
    ![The menu of a thumbnail](./images/05-slide-menu.png)
 
-2. Select **Thêm slide phía sau**. Select **Slide trống**, **Nhân đôi slide liền trước** or **Để AI soạn slide**. Select **Thêm**.
+2. Select **Thêm slide phía sau**. Select **Slide trống** or **Nhân đôi slide liền trước**. Select **Thêm**.
 
    ![The add slide dialog](./images/05-add-slide.png)
 

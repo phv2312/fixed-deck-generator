@@ -3,8 +3,8 @@ from pydantic_ai.models import Model
 
 from decks.agents.capabilities import TURN_CAPABILITIES
 from decks.agents.context import ProjectContext
+from decks.agents.interview.models import PlanView
 from decks.agents.interview.prompts import InterviewPrompts
-from decks.agents.interview.services.advisor import PlanAdvisor
 from decks.agents.interview.tools import INTERVIEW_TOOLS, ask_user_question
 from decks.agents.models import Question
 from decks.agents.upload.prompts import UploadPrompts
@@ -20,8 +20,7 @@ def build_interview_agent(model: Model) -> Agent[ProjectContext, str | Question]
     async def instructions(ctx: RunContext[ProjectContext]) -> str:
         repos = ctx.deps.repos
         plan = await repos.plan.get()
-        phase = plan.phase(await repos.project.phase())
-        state = PlanAdvisor().view(plan, phase).model_dump_json(indent=2)
+        state = PlanView.of(plan).model_dump_json(indent=2)
         uploads = UploadPrompts().listing(await repos.assets.uploads())
         return prompts.interview(state=state, uploads=uploads)
 

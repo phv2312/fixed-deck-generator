@@ -1,4 +1,4 @@
-from decks.agents.interview.services.advisor import PlanAdvisor
+from decks.agents.deck.services.writer_tasks import WriterTasks
 from decks.agents.interview.services.interview import InterviewService
 from decks.agents.runner import INTERVIEW_PHASES
 from decks.api.chat.models import ChatTranscript
@@ -8,8 +8,9 @@ from decks.repos import ProjectRepositories, Repos
 
 
 class PlanService:
-    def __init__(self, repositories: ProjectRepositories) -> None:
+    def __init__(self, repositories: ProjectRepositories, tasks: WriterTasks) -> None:
         self._repositories = repositories
+        self._tasks = tasks
 
     async def get(self, project_id: str) -> PlanSnapshot:
         repos = await self._repositories.for_project(project_id)
@@ -17,8 +18,7 @@ class PlanService:
 
     async def approve(self, project_id: str) -> PlanSnapshot:
         repos = await self._repositories.for_project(project_id)
-        plan = await repos.plan.get()
-        phase = plan.phase(await repos.project.phase())
+        phase = await self._tasks.phase(repos)
         if phase not in INTERVIEW_PHASES:
             raise PlanLockedError(project_id, phase)
         await InterviewService(repos.plan).approve()
@@ -26,11 +26,10 @@ class PlanService:
 
     async def _snapshot(self, repos: Repos) -> PlanSnapshot:
         plan = await repos.plan.get()
-        phase = plan.phase(await repos.project.phase())
+        phase = await self._tasks.phase(repos)
         transcript = await ChatTranscript.load(repos)
         return PlanSnapshot(
             plan=plan,
             phase=phase,
-            issues=[f"slide {i.slide_id}: {i.fix}" for i in PlanAdvisor().issues(plan)],
             pending_question=transcript.pending_question if phase in INTERVIEW_PHASES else None,
         )

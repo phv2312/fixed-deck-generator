@@ -39,7 +39,7 @@ async def test_claude_plans_builds_and_edits_a_deck(tmp_path: Path) -> None:
         assert len(deck["slides"]) == 2
         run = (await client.get(f"{project}/run")).json()
         slides = [SlideHtml.parse(slide["html"]) for slide in run["slides"]]
-        found = await app.state.container.checker.check_all(slides, "green")
+        found = await app.state.container.checker.measure(slides, "green")
         assert found == [[], []]
 
         edited = await client.post(

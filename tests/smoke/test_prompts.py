@@ -1,6 +1,5 @@
 from decks.agents.deck.models import SlideBrief
 from decks.agents.deck.prompts import DeckPrompts
-from decks.agents.deck.services.examples import FewShotLibrary
 from decks.agents.element.prompts import ElementPrompts
 from decks.agents.interview.prompts import InterviewPrompts
 from decks.agents.upload.prompts import UploadPrompts
@@ -16,7 +15,7 @@ def test_every_template_renders() -> None:
     rendered = [
         InterviewPrompts().interview(state="{}", uploads="none"),
         deck.deck(uploads="none"),
-        deck.writer(FewShotLibrary().load()),
+        deck.writer(),
         deck.slide(SlideBrief.of(plan, slide, [])),
         deck.retry([Issue(code="c", message="m")]),
         deck.reviewer,

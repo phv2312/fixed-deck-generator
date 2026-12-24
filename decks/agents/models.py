@@ -13,14 +13,11 @@ class SlideIssue(BaseModel):
 
     slide_id: str
     code: str
-    severity: Literal["error", "warning"]
     message: str
 
     @classmethod
     def of(cls, slide_id: str, issue: Issue) -> "SlideIssue":
-        return cls(
-            slide_id=slide_id, code=issue.code, severity=issue.severity, message=issue.message
-        )
+        return cls(slide_id=slide_id, code=issue.code, message=issue.message)
 
 
 class Question(BaseModel):
@@ -42,13 +39,6 @@ class RunStarted(_Event):
     type: Literal["run_started"] = "run_started"
     agent: str
     phase: Phase
-
-
-class Status(_Event):
-    """A short progress message."""
-
-    type: Literal["status"] = "status"
-    message: str
 
 
 class Token(_Event):
@@ -138,7 +128,6 @@ class Done(_Event):
 
 type StreamEvent = Annotated[
     RunStarted
-    | Status
     | Token
     | ToolStarted
     | ToolFinished

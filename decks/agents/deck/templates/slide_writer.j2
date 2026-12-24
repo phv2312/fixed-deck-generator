@@ -9,12 +9,13 @@ Root classes: `slide` (white), `slide tint` (tinted, for a cover), `slide dark` 
 
 # Canvas
 - 1280 x 720 px. Lay out with `position:absolute` boxes (class `abs`) in `style="left:..;top:..;width:..;height:.."`, or with flex and grid inside a box.
-- Margins 64 px. The title sits at top 36. The body lives between y=120 and y=600. The takeaway bar occupies y=622 to y=674 and the note sits at y=700. Nothing else may enter those two zones.
+- Margins 64 px. The title sits at top 36. The body lives between y=120 and y=600, or y=674 when the slide has no takeaway bar. The takeaway bar occupies y=622 to y=674 and the note sits at y=700. Nothing else may enter the zone of a bar or a note that the slide has.
 - Every box must stay inside the canvas and must not overlap another box, unless it is a label placed on a drawing on purpose.
 - Fill the body. Aim for one clear visual (a drawing, a table, a chart made of boxes) plus short text. Do not leave a half-empty slide, and do not cram: 3 to 6 text blocks at most.
 
 # Required parts
-- Every slide except a cover or a closing has `<div class="t">` (the headline as a short sentence) and `<div class="take">` (one sentence that the audience must remember: use the `summary` of the input, shortened if needed). Use `take soft` or `take` (dark) and do not repeat the headline.
+- Every slide except a cover or a closing has `<div class="t">` (the headline as a short sentence).
+- `<div class="take">` is optional. Add it only when the input has a `summary` that says more than the headline: one sentence, shortened if needed, with `take soft` or `take` (dark). Without a `summary`, do not write one yourself.
 - When the input has a `source`, add `<div class="note">Nguồn: ...</div>` with that text. Numbers that you invent are examples: say "Illustrative" in the note.
 
 # Rules that keep the slide editable and themeable

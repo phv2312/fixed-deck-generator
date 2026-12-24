@@ -1,13 +1,12 @@
 from typing import Annotated, Literal, Self
 
 from fastapi import Path
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from decks.limits import ELEMENT_HTML_CHARS, INSTRUCTION_CHARS, SLIDE_HTML_CHARS
 from decks.models.slides import Deck
 from decks.models.theme import ThemeName
 
-AI_NEEDS_INSTRUCTION = "mode ai needs an instruction"
 SlideIndex = Annotated[int, Path(ge=0, description="Slide position, counted from 0.")]
 BaseRevision = Annotated[
     int,
@@ -81,23 +80,13 @@ class SlideAdd(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    mode: Literal["blank", "duplicate", "ai"] = Field(
+    mode: Literal["blank", "duplicate"] = Field(
         description=(
-            "`blank` adds a plain slide, `duplicate` copies the slide before the new position, "
-            "`ai` writes a slide from `instruction`."
+            "`blank` adds a plain slide, `duplicate` copies the slide before the new position."
         )
     )
     index: int = Field(ge=0, description="Where the new slide goes, counted from 0.")
-    instruction: Text | None = Field(
-        default=None, description="What the slide must say. Required for `ai`, ignored otherwise."
-    )
     base_revision: BaseRevision
-
-    @model_validator(mode="after")
-    def _ai_needs_an_instruction(self) -> Self:
-        if self.mode == "ai" and self.instruction is None:
-            raise ValueError(AI_NEEDS_INSTRUCTION)
-        return self
 
 
 class SlideMove(BaseModel):

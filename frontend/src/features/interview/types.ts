@@ -19,9 +19,8 @@ export interface Plan {
   approved: boolean;
   can_approve: boolean;
   theme: string;
-  meta: Record<string, string>;
+  audience: string;
   slides: PlanSlide[];
   missing: string[];
-  variety: string[];
   pending_question: Question | null;
 }

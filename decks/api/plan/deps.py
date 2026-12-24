@@ -7,7 +7,7 @@ from decks.api.plan.services import PlanService
 
 
 async def get_plan_service(container: ContainerDep) -> PlanService:
-    return PlanService(container.repositories)
+    return PlanService(container.repositories, container.writer_tasks)
 
 
 PlanServiceDep = Annotated[PlanService, Depends(get_plan_service)]

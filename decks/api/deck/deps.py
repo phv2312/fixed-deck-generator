@@ -11,8 +11,7 @@ async def get_deck_service(container: ContainerDep) -> DeckService:
         container.repositories,
         element_ai=container.element_ai,
         pages=container.pages,
-        writer=container.writer_agent,
-        checker=container.checker,
+        tasks=container.writer_tasks,
     )
 
 

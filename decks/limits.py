@@ -12,7 +12,6 @@ TURN_MODEL_CALLS = Cap(20, "a turn that needs more model calls is going in circl
 TURN_SHUTDOWN_SECONDS = Cap(10, "time for a cancelled turn to store its usage and history")
 HISTORY_ITEMS = Cap(20, "older chat items cost tokens in every call and rarely matter")
 OLD_TOOL_OUTPUT_CHARS = Cap(1_000, "a tool output of an earlier turn is only context")
-PLAN_CHECKS = Cap(3, "the first final_check and two revisions; more does not end")
 
 # One answer of a model
 SINGLE_ANSWER_TURNS = Cap(1, "a writer, reviewer, element or picture call is one answer")
@@ -24,7 +23,6 @@ DESCRIBE_SECONDS = Cap(20.0, "an upload must not wait longer for its description
 # Claude through Pydantic AI
 CLAUDE_TOOL_OUTPUT_CHARS = Cap(45_000, "Claude Code loses a tool output of 50,000 characters")
 CLAUDE_OUTPUT_TOKENS = Cap(32_000, "a slide or a turn must not be cut off; the default is 16,384")
-CLAUDE_CACHE_SECONDS = Cap(300.0, "Pydantic AI asks Claude for a cache of five minutes")
 
 # Pictures for the reviewer
 REVIEW_PICTURE_WIDTH = Cap(960, "a slide of 1280 px stays readable, and the picture costs less")
@@ -49,11 +47,6 @@ ALT_CHARS = Cap(300, "the description of a picture goes into prompts")
 NAME_CHARS = Cap(100, "the name of a picture goes into prompts")
 DIRECTIVES = Cap(20, "standing directives go to every writer call")
 DIRECTIVE_CHARS = Cap(300, "a directive is one rule, not a document")
-KNOWLEDGE_ENTRIES = Cap(500, "one JSON file that is read for each search")
-KNOWLEDGE_CHARS = Cap(2_000, "an entry is one fact; a search returns several")
-SOURCE_CHARS = Cap(300, "a source is a name or a link")
-KNOWLEDGE_RESULTS = Cap(5, "a search result goes into the history of the deck agent")
-AI_SLIDE_TITLE_CHARS = Cap(60, "a plan title is one short line")
 
 # Requests of the HTTP API
 PAGE_SIZE = Cap(100, "a list response stays small")
