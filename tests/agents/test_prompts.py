@@ -87,15 +87,12 @@ def test_slide_prompt_marks_first_last_and_picture() -> None:
     assert "1. One — open" in last
 
 
-def test_a_rewrite_brief_carries_the_html_and_the_request() -> None:
+def test_a_rewrite_brief_carries_the_html() -> None:
     plan = make_plan()
-    brief = SlideBrief.of(
-        plan, plan.slides[0], [], instruction="make it red", current_html="<section>x</section>"
-    )
+    brief = SlideBrief.of(plan, plan.slides[0], [], current_html="<section>x</section>")
     prompt = DeckPrompts().slide(brief)
 
     assert "<section>x</section>" in prompt
-    assert "Change request: make it red" in prompt
     assert "never use `<img>`" in prompt
 
 

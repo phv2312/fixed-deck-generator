@@ -22,8 +22,8 @@ sequenceDiagram
     C->>A: read the plan
     C->>A: approve the plan
     C->>A: chat message that asks for the deck
-    A-->>C: events, the turn starts a run
-    loop while the run is running
+    A-->>C: events, the turn starts writers
+    loop while writers run
         C->>A: read the run
     end
     C->>A: read the deck and the slide pages
@@ -43,7 +43,7 @@ Each feature is one folder in `decks/api/`.
 | `plan/` | Read and approve the plan. |
 | `memory/` | Read the standing directives and the knowledge of a project, and change them. |
 | `deck/` | Read the deck and the page of a slide. Show a slide that is not saved. Save, add, delete and move slides. Edit an element with AI. |
-| `runs/` | Read, cancel and retry the background run of the writers. List and answer the questions for the user. |
+| `runs/` | Read how many writers run and what they wrote, and stop them. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
 | `usage/` | Read the token usage of a project, and change its budget. |
 
@@ -80,7 +80,7 @@ sequenceDiagram
     end
 ```
 
-A chat turn holds the lock until its stream ends. A turn that the orchestrator starts holds it too, so a write request then gets 409. A background run takes it only to save the deck. `orchestrating` of the run is true during such a turn. See [one chat turn](agent-layer.md#one-chat-turn). The locks are in the memory of one process. Thus run one worker.
+A chat turn holds the lock until its stream ends. The writers go on after it. They take only the deck lock, to save. See [one chat turn](agent-layer.md#one-chat-turn). The locks are in the memory of one process. Thus run one worker.
 
 ## Errors
 
@@ -150,7 +150,7 @@ sequenceDiagram
 - The `iframe` has `sandbox="allow-same-origin"` and no scripts. The editor reads and changes its DOM from outside.
 - The editor sends the `<section>` of the slide, without the page number. The server also removes a page number that it finds.
 - Each save sends one slide. A client sends saves one after the other, each with the latest revision, and it undoes a change that the server refuses.
-- **Preview.** `POST …/slides/preview` takes the `html` of one section, as a task of the run has it, and a page `number`. It returns the same page as the slide page, in the theme of the plan. The server saves nothing. It takes no project lock, so it works while a chat turn runs. The task holds no pictures and no stylesheet. The page has them.
+- **Preview.** `POST …/slides/preview` takes the `html` of one section, as the run has it, and a page `number`. It returns the same page as the slide page, in the theme of the plan. The server saves nothing. It takes no project lock, so it works while a chat turn runs. The run holds no pictures and no stylesheet. The page has them.
 - **AI edit.** `POST …/slides/{index}/ai-edit` takes the `outer_html` of one element and an instruction. It returns the new `outer_html`. The server saves nothing. The client puts the fragment in the DOM and saves the slide with `PUT`. The call needs a project that has tokens left (409 `TokenBudgetExceededError`).
 
 ## Security guards

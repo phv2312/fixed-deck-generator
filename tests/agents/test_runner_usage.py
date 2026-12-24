@@ -4,7 +4,7 @@ from decks.agents.models import StreamEvent, UsageUpdated
 from decks.agents.runner import ProjectRunner
 from decks.repos import Repos
 from tests.agents.conftest import make_runner, stream_turn
-from tests.agents.scripted import ScriptedModel, assistant_message, function_call
+from tests.agents.scripted import ScriptedModel, function_call
 
 PER_CALL = RequestUsage(input_tokens=100, cache_read_tokens=40, output_tokens=20)
 
@@ -21,7 +21,7 @@ async def test_a_turn_stores_its_tokens_and_sends_the_usage_before_done(repos: R
     model = ScriptedModel(
         [
             [function_call("set_meta", {"keys": ["audience"], "values": ["board"]}, call_id="c1")],
-            [assistant_message("Noted.")],
+            "Noted.",
         ],
         usage=PER_CALL,
     )
@@ -38,7 +38,7 @@ async def test_a_turn_stores_its_tokens_and_sends_the_usage_before_done(repos: R
 
 async def test_tokens_add_up_across_turns(repos: Repos) -> None:
     for _ in range(2):
-        model = ScriptedModel([[assistant_message("Hi.")]], usage=PER_CALL)
+        model = ScriptedModel(["Hi."], usage=PER_CALL)
         await _collect(_runner(model), repos)
     assert (await repos.usage.get()).used.total == 160
 

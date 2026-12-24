@@ -16,7 +16,7 @@ from decks.api.uploads.services import UploadService
 from decks.container import Container
 from decks.models.usage import TokenUsage
 from decks.settings import Settings
-from tests.agents.scripted import ScriptedEngine
+from tests.agents.scripted import ScriptedModel
 
 
 def picture(fmt: str = "PNG", size: tuple[int, int] = (40, 20), **save: object) -> bytes:
@@ -27,7 +27,7 @@ def picture(fmt: str = "PNG", size: tuple[int, int] = (40, 20), **save: object) 
 
 def use_model(app: FastAPI, *replies: str) -> None:
     container: Container = app.state.container
-    describer = ImageDescriber(build_describe_agent(), ScriptedEngine(replies))
+    describer = ImageDescriber(build_describe_agent(ScriptedModel(replies)))
     app.dependency_overrides[get_upload_service] = lambda: UploadService(
         container.repositories,
         describer,

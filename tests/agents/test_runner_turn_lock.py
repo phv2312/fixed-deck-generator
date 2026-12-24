@@ -4,7 +4,7 @@ from structlog.testing import capture_logs
 
 from decks.agents.context import ProjectContext
 from decks.agents.models import Token
-from decks.agents.runner import ProjectRunner
+from decks.agents.runner import Emit, ProjectRunner
 from decks.repos import Repos
 from tests.agents.conftest import make_runner, stream_turn
 from tests.agents.scripted import ScriptedModel
@@ -16,7 +16,7 @@ class LeakyError(Exception):
 
 
 class BrokenRunner(ProjectRunner):
-    async def _run_turn(self, query: str, context: ProjectContext) -> None:
+    async def _run_turn(self, query: str, context: ProjectContext, emit: Emit) -> None:
         raise LeakyError
 
 
@@ -33,8 +33,8 @@ async def test_defect_gives_a_generic_error_event(repos: Repos) -> None:
 class SlowCleanupRunner(ProjectRunner):
     cleaned = False
 
-    async def _run_turn(self, query: str, context: ProjectContext) -> None:
-        await context.sink.emit(Token(text="a"))
+    async def _run_turn(self, query: str, context: ProjectContext, emit: Emit) -> None:
+        emit(Token(text="a"))
         try:
             await asyncio.Event().wait()
         finally:

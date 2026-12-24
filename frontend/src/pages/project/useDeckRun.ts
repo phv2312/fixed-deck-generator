@@ -6,16 +6,16 @@ import { refreshDeck } from "@/features/deck-editor";
 import { refreshPlan } from "@/features/interview";
 import { invalidateProjects } from "@/features/projects";
 import type { Phase } from "@/features/projects";
-import { isBusy, refreshQuestions, useRun, type Run } from "@/features/runs";
+import { useRun, type Run } from "@/features/runs";
 import { refreshUsage } from "@/features/usage";
 
 interface DeckRun {
-  run: Run | null | undefined;
+  run: Run | undefined;
   /** Read the project and its deck again: the run changed them. */
   refresh: () => void;
 }
 
-/** The run of a project. When its writers or the deck agent finish, the views of the project are read again. */
+/** The writers of a project. Each time one finishes, the views of the project are read again. */
 export function useDeckRun(projectId: string, phase: Phase): DeckRun {
   const client = useQueryClient();
   const building = phase === "generating";
@@ -26,16 +26,15 @@ export function useDeckRun(projectId: string, phase: Phase): DeckRun {
     void refreshDeck(client, projectId);
     void refreshUsage(client, projectId);
     void refreshChat(client, projectId);
-    void refreshQuestions(client, projectId);
   }, [client, projectId]);
-  const busy = isBusy(run);
-  const wasBusy = useRef(false);
+  const running = run?.running ?? 0;
+  const before = useRef(0);
   useEffect(() => {
     // A build can end between two reads, so the phase tells too.
-    if (!busy && (wasBusy.current || (building && run != null))) {
+    if (running < before.current || (building && run != null && running === 0)) {
       refresh();
     }
-    wasBusy.current = busy;
-  }, [busy, building, run, dataUpdatedAt, refresh]);
+    before.current = running;
+  }, [running, building, run, dataUpdatedAt, refresh]);
   return { run, refresh };
 }

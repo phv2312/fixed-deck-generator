@@ -75,7 +75,7 @@ Use UTC as the default time zone: `datetime.now(tz=UTC)`.
 Make each parameter with a default value keyword-only. Ruff checks only the boolean parameters.
 
 ```python
-def create(repos: Repos, *, sink: EventSink | None = None) -> Context: ...
+def create(repos: Repos, *, clock: Clock | None = None) -> Context: ...
 ```
 
 ## Naming

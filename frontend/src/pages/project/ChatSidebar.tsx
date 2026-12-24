@@ -1,7 +1,6 @@
 import Box from "@mui/material/Box";
 
 import { ChatPanel, type ChatTurn } from "@/features/chat";
-import { RUN_TEXTS, useRun } from "@/features/runs";
 import { USAGE_TEXTS, UsageMeter, useUsage } from "@/features/usage";
 
 interface ChatSidebarProps {
@@ -15,8 +14,6 @@ interface ChatSidebarProps {
 /** The chat as a side column on a wide screen, and below the workspace on a narrow screen. */
 export function ChatSidebar({ projectId, turn, unavailable, open }: ChatSidebarProps): React.JSX.Element {
   const exhausted = useUsage(projectId).data?.exceeded ?? false;
-  const orchestrating = useRun(projectId, false).data?.orchestrating ?? false;
-  const waiting = orchestrating ? RUN_TEXTS.orchestrating : null;
   return (
     <Box
       component="aside"
@@ -38,7 +35,7 @@ export function ChatSidebar({ projectId, turn, unavailable, open }: ChatSidebarP
         turn={turn}
         unavailable={unavailable}
         meter={<UsageMeter projectId={projectId} />}
-        blockedText={exhausted ? USAGE_TEXTS.blocked : waiting}
+        blockedText={exhausted ? USAGE_TEXTS.blocked : null}
       />
     </Box>
   );

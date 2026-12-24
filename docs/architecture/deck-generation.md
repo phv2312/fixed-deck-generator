@@ -2,51 +2,42 @@
 
 # Deck generation
 
-The writers turn an approved plan into `deck.json`: the model writes one HTML slide for each plan slide. The background runs that start them are in [orchestration](orchestration.md). The code of one slide is in `decks/agents/deck/services/`.
+The writers turn an approved plan into `deck.json`: the model writes one HTML slide for each plan slide. [Orchestration](orchestration.md) says who starts them.
 
-## How it works
+## The writer of one slide
 
-1. A plan that is incomplete or not approved is refused.
-2. A run makes one `SlideBrief` for each slide: the slide, the outline, the audience, the theme, the pictures, the messages of the user and the takeaways of the slides that it waited for.
-3. `DeckGenerator.write` gives the brief to the `SlideWriter`. The slides are written in parallel.
-4. The run merges the slides into the deck with the next revision.
-
-## The writer loop for one slide
-
-`SlideWriter.write` tries up to `writer_max_attempts` times (default 3). Each try is one model answer.
+The writer is an agent with one tool, `read_brief`, and one output, `save_slide`. Saving the slide is how its run ends.
 
 ```mermaid
 sequenceDiagram
-    participant W as SlideWriter
-    participant M as Writer agent
+    participant W as Writer agent
+    participant S as SlideWriting
     participant K as SlideChecker
     participant C as SlideReviewer
+    W->>S: read_brief(slide id)
+    S-->>W: plan slide, outline, theme, pictures, directives, current HTML
     loop until no error, or the tries end
-        W->>M: brief, or the issues of the last try
-        M-->>W: reply with a section
-        W->>W: SlideHtml.parse
-        W->>K: Chrome measure
-        K-->>W: issues
+        W->>S: save_slide(slide id, html)
+        S->>K: Chrome measure
         opt no error and the reviewer is on
-            W->>C: PNG and brief of the slide
-            C-->>W: findings
+            S->>C: PNG and brief of the slide
         end
+        S-->>W: the issues, as a retry
     end
+    S->>S: put the slide into deck.json
 ```
 
 | Step | Cost | Runs when |
 |---|---|---|
-| `SlideHtml.parse` | None | Always. A reply with no `<section>` is an `error` issue. A JSON report ends the tries: see [reports](orchestration.md#reports). |
+| `SlideHtml.parse` | None | Always. HTML with no `<section>` goes back to the writer. |
 | Picture check (`SlideBrief.picture_issues`) | None | Always. The slide must show its picture. |
 | `LayoutMeasurer` | Chrome | Always. |
 | `SlideReviewer` | One model call with an image | The earlier steps found no error, and `reviewer_enabled` is true. |
 
-- Each `fix` finding of the reviewer is an `error` issue. See [review](review.md).
-- A try with an `error` issue gets the issues in the next message, in the same conversation.
-- The writer keeps the try with the fewest errors. When the tries end, it returns that try with its issues.
-- When no try gave a section, `SlideNotWrittenError` is raised. The run then holds the slide and uses a plain slide (`SlidePlaceholder`) with the plan title and takeaway.
-- A reviewer that fails gives no review. The slide stays.
-- A gate limits the slides that the writer makes at once to `writer_concurrency` (default 4), across all callers.
+- Each `fix` finding of the [reviewer](review.md) is an `error` issue.
+- A slide with errors goes back to the writer, up to `writer_max_attempts` (3) tries. The last try is saved with its problems: a slide with a flaw beats no slide.
+- A save holds the deck lock of the project (`DeckRepository.lock`), which the editor also takes. The slides keep the order of the plan.
+- A transient error of the model service is tried again (`RetryOnModelErrors`, `WRITER_MODEL_TRIES`).
 
 ## The prompts
 
@@ -55,19 +46,19 @@ sequenceDiagram
 | `slide_writer.j2` | The contract of the slide, the colors by meaning, and the examples. |
 | `slide_brief.j2` | The request for one slide. |
 | `slide_retry.j2` | The issues of the last try. |
-| `slide_reviewer.j2`, `slide_review.j2`, `slide_review_again.j2` | The instructions of the reviewer, its first request and its later requests. |
+| `slide_reviewer.j2`, `slide_review.j2` | The instructions of the reviewer and its request. |
 | `deck.j2` | The instructions of the deck agent. |
 
 The examples are in `decks/agents/deck/fewshot/`. Each has a `.json` input and a `.html` output.
 
-## Without a run
+## A slide that the user adds with AI
 
-`DeckGenerator.rewrite(plan, slide_id, instruction, directives=...)` writes one slide in the request. Only the "add a slide with AI" action of the editor uses it. `DeckChecks.set_theme` changes the theme of the plan and the deck and checks every slide. No model writes: slides name colors only by CSS variables.
+The editor inserts a plain slide and runs one writer in the request. When the writer fails, the slide is removed again. `DeckChecks.set_theme` changes the theme of the plan and the deck and checks every slide. No model writes: slides name colors only by CSS variables.
 
 ## Token budget
 
-In a chat turn, the tokens go to the `UsageMeter` of the turn. A run stores them after each slide. Before each model call, the budget check runs. See [token budget](agent-layer.md#token-budget).
+A writer stores the tokens of each model call, and checks the budget before the next one. See [token budget](agent-layer.md#token-budget).
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4), `DECKS_REVIEWER_ENABLED` (true, see [review](review.md#when-there-is-no-review)) and the model of the reviewer, `DECKS_CLAUDE_REVIEWER_MODEL` or `AZURE_OPENAI_REVIEWER_DEPLOYMENT` (the model of the writer). See [routing](routing.md) for the deployments by difficulty.
+`DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4), `DECKS_REVIEWER_ENABLED` (true, see [review](review.md#when-there-is-no-review)). See [models](routing.md#models) for the model of the reviewer.

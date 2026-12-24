@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from pydantic_ai.messages import ToolReturnPart
 
 from decks.agents.context import ProjectContext
 from decks.agents.exceptions import NoSlidesError
@@ -10,7 +11,7 @@ from decks.agents.interview.services.interview import InterviewService
 from decks.models.plan import ContentBlock, PlannedSlideInput
 from decks.repos import Repos
 from tests.agents.conftest import make_context
-from tests.agents.scripted import ScriptedModel, assistant_message, function_call, run_turn
+from tests.agents.scripted import ScriptedModel, function_call
 
 REQUIRED = ["audience", "slide_count", "theme"]
 VALUES = ["board", "3", "green"]
@@ -102,14 +103,15 @@ async def test_final_check_tool_counts_the_checks_of_the_turn(ctx: ProjectContex
     await interview.set_metas(REQUIRED, VALUES)
     await interview.add_slides([_slide("A"), _slide("B"), _slide("C")], after_id=None)
     calls = [[function_call("final_check", {}, call_id=f"c{i}")] for i in range(3)]
-    script = ScriptedModel([*calls, [assistant_message("done")]])
+    script = ScriptedModel([*calls, "done"])
 
-    await run_turn(script, build_interview_agent(), "check", ctx)
+    await build_interview_agent(script).run("check", deps=ctx)
 
     assert ctx.plan_checks == 3
     remaining = [
-        json.loads(item["output"])["checks_remaining"]
-        for item in script.calls[-1].input
-        if item.get("type") == "function_call_output"
+        json.loads(str(part.content))["checks_remaining"]
+        for message in script.calls[-1]
+        for part in message.parts
+        if isinstance(part, ToolReturnPart)
     ]
     assert remaining == [2, 1, 0]
