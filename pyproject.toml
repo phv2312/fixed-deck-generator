@@ -25,7 +25,6 @@ dev = [
     "pre-commit>=4.0.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
-    "pytest-mock>=3.17.0",
     "ruff>=0.17.5",
     "ty>=0.0.104",
 ]
@@ -61,6 +60,8 @@ pythonpath = ["."]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+addopts = ["-m", "not live"]
+markers = ["live: calls a real model; run with -m live"]
 
 [tool.importlinter]
 root_package = "decks"

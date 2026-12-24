@@ -28,6 +28,6 @@ A fact with a required source, in `memory.json`. `POST …/knowledge` needs `tex
 
 ## Limits and the audit
 
-`decks/limits.py` holds every cap as `Cap(value, reason)`. `tests/test_limits.py` fails on a cap with no reason, and on a number that bounds something outside this module. `Settings` takes its defaults from it.
+`decks/limits.py` holds every cap as `Cap(value, reason)`. `Settings` takes its defaults from it.
 
 `uv run python -m decks.audit` prints the caps.

@@ -17,6 +17,10 @@ Read the rule file for your task before you write code. The rule files are the s
 
 The areas and the non-negotiable rules are in [docs/rules/README.md](./docs/rules/README.md).
 
+## Tests (NON-NEGOTIABLE)
+
+Read [docs/rules/common/testing.md](./docs/rules/common/testing.md). Do not write a new test unless the user asks for it. This overrides every other rule that asks for a test.
+
 ## Project documents
 
 Read these documents to learn how the system works. Do this before you change more than one module.

@@ -40,4 +40,4 @@ entry point  →  runner, services  →  factories, tools  →  services  →  r
 
 Run the checks of the [Python rules](../python/README.md). `uv run lint-imports` checks the import rules above. Also check this item:
 
-- No automated test calls a real model. Use `ScriptedModel` of `tests/agents/scripted.py`.
+- No automated test calls a real model. Use `ScriptedModel` of `tests/smoke/scripted.py`. The tests of `tests/live/` are the exception: they run only with `-m live`.
