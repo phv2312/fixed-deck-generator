@@ -5,14 +5,13 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from pytest_mock import MockerFixture
 
-from decks.agents.deck.models import Finding, Review, WrittenSlide
-from decks.agents.deck.services.writer import SlideWriter
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import ElementEditFailedError
 from decks.container import Container
 from decks.models.usage import TokenUsage
 from decks.repos import Repos
-from decks.slides.models import SlideHtml
+from tests.agents.conftest import make_checker
+from tests.agents.scripted import FunctionCall, Reply, ScriptedModel, function_call
 from tests.api.deck.conftest import section
 
 
@@ -74,13 +73,24 @@ async def test_add_needs_a_generated_deck(client: AsyncClient, base: str, repos:
     assert (response.status_code, response.json()["code"]) == (409, "DeckNotReadyError")
 
 
+def use_writer(app: FastAPI, *replies: Reply) -> ScriptedModel:
+    model = ScriptedModel(replies)
+    app.state.container.__dict__["model"] = model
+    app.state.container.__dict__["reviewer"] = None
+    checker = app.state.container.__dict__["checker"] = make_checker()
+    assert checker is app.state.container.checker
+    return model
+
+
+def saves(slide_id: str, html: str) -> list[FunctionCall]:
+    arguments = {"slide_id": slide_id, "html": html}
+    return [function_call("save_slide", arguments, call_id="s1")]
+
+
 async def test_add_ai_writes_the_slide_from_the_instruction(
-    client: AsyncClient, app: FastAPI, base: str, repos: Repos, mocker: MockerFixture
+    client: AsyncClient, app: FastAPI, base: str, repos: Repos
 ) -> None:
-    writer = mocker.create_autospec(SlideWriter, instance=True)
-    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=section("Written"))))
-    container: Container = app.state.container
-    container.__dict__["slide_writer"] = writer
+    model = use_writer(app, saves("p3", section("Written")))
     response = await client.post(
         base + "/slides",
         json={"mode": "ai", "index": 1, "instruction": "Explain sharding", "base_revision": 1},
@@ -88,56 +98,28 @@ async def test_add_ai_writes_the_slide_from_the_instruction(
     assert response.status_code == 200
     deck = await repos.deck.get()
     assert [s.id for s in deck.slides][1] == "p3"
-    assert deck.slides[1].html == section("Written")
-    assert writer.write.await_args.args[0].instruction == "Explain sharding"
+    assert "Written" in deck.slides[1].html
+    assert "Explain sharding" in str(model.calls[0])
     plan = await repos.plan.get()
     assert plan.slides[1].purpose == "Explain sharding"
 
 
-async def test_a_slide_that_ai_adds_asks_what_only_the_user_can_decide(  # FR-21
-    client: AsyncClient, app: FastAPI, base: str, mocker: MockerFixture
-) -> None:
-    html = section("Written")
-    asking = Finding(kind="ask", where="chart", problem="Which unit?", fix="")
-    review = Review(passed=False, findings=[asking])
-    writer = mocker.create_autospec(SlideWriter, instance=True)
-    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=html), review=review))
-    app.state.container.__dict__["slide_writer"] = writer
-
-    await client.post(
-        base + "/slides",
-        json={"mode": "ai", "index": 1, "instruction": "Explain", "base_revision": 1},
-    )
-
-    asked = await client.get(base.removesuffix("/deck") + "/questions")
-    [question] = asked.json()["questions"]
-    assert (question["slide_id"], "Which unit?" in question["text"]) == ("p3", True)
-
-
 async def test_add_ai_at_the_start_is_written_at_the_start(
-    client: AsyncClient, app: FastAPI, base: str, repos: Repos, mocker: MockerFixture
+    client: AsyncClient, app: FastAPI, base: str, repos: Repos
 ) -> None:
-    writer = mocker.create_autospec(SlideWriter, instance=True)
-    writer.write = AsyncMock(return_value=WrittenSlide(html=SlideHtml(text=section("Written"))))
-    container: Container = app.state.container
-    container.__dict__["slide_writer"] = writer
+    use_writer(app, saves("p3", section("Written")))
     response = await client.post(
         base + "/slides",
         json={"mode": "ai", "index": 0, "instruction": "Intro", "base_revision": 1},
     )
     assert response.status_code == 200
-    brief = writer.write.await_args.args[0]
-    assert (brief.number, brief.is_first, brief.is_last) == (1, False, False)
-    assert (await repos.deck.get()).slides[0].html == section("Written")
+    assert "Written" in (await repos.deck.get()).slides[0].html
 
 
 async def test_add_ai_restores_the_deck_when_the_writer_fails(
-    client: AsyncClient, app: FastAPI, base: str, repos: Repos, mocker: MockerFixture
+    client: AsyncClient, app: FastAPI, base: str, repos: Repos
 ) -> None:
-    writer = mocker.create_autospec(SlideWriter, instance=True)
-    writer.write = AsyncMock(side_effect=RuntimeError("boom"))
-    container: Container = app.state.container
-    container.__dict__["slide_writer"] = writer
+    use_writer(app, RuntimeError("boom"))
     with pytest.raises(RuntimeError):
         await client.post(
             base + "/slides",

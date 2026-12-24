@@ -1,7 +1,7 @@
 import json
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide
@@ -54,45 +54,6 @@ class OutlineItem(BaseModel):
     purpose: str
 
 
-type ReportStatus = Literal[
-    "finished", "needs_human", "waiting_for", "failed", "needs_orchestrator"
-]
-
-
-class Report(BaseModel):
-    """What became of one slide task. A writer may answer with one instead of a ``<section>``."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    status: ReportStatus
-    reason: str = ""  # for ``needs_human`` it is the question
-    slide_ids: list[str] = Field(default_factory=list)  # the slides to wait for
-
-    @model_validator(mode="after")
-    def _complete(self) -> Self:
-        if self.status == "waiting_for" and not self.slide_ids:
-            missing = "slide_ids"
-        elif self.status != "finished" and not self.reason:
-            missing = "reason"
-        else:
-            return self
-        message = f"{self.status} needs {missing}"
-        raise ValueError(message)
-
-    @classmethod
-    def of_reply(cls, reply: str) -> "Report | None":
-        """The report that ``reply`` holds, or ``None`` when it is not a JSON object.
-
-        Raise ``ValidationError`` for a JSON object that is not a report.
-        """
-        text = reply.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
-        try:
-            data = json.loads(text)
-        except ValueError:
-            return None
-        return cls.model_validate(data) if isinstance(data, dict) else None
-
-
 type SlideType = Literal["cover", "closing", "picture", "chart", "table", "diagram", "text"]
 
 
@@ -112,10 +73,7 @@ class SlideBrief(BaseModel):
     pictures: list[str] = Field(description="File names of every picture the slide may show.")
     is_first: bool
     is_last: bool
-    instruction: str = Field(default="", description="A change request for a rewrite.")
     current_html: str = Field(default="", description="The slide to change, for a rewrite.")
-    messages: list[str] = Field(default_factory=list, description="Words of the user, verbatim.")
-    takeaways: list[str] = Field(default_factory=list, description="Of the slides it waits for.")
     directives: list[str] = Field(default_factory=list, description="Rules for every slide.")
 
     @classmethod
@@ -125,10 +83,7 @@ class SlideBrief(BaseModel):
         slide: PlannedSlide,
         uploads: list[UploadManifest],
         *,
-        instruction: str = "",
         current_html: str = "",
-        messages: list[str] | None = None,
-        takeaways: list[str] | None = None,
         directives: list[str] | None = None,
     ) -> Self:
         """The brief of ``slide``. ``uploads`` are the pictures of the project."""
@@ -159,10 +114,7 @@ class SlideBrief(BaseModel):
             pictures=names,
             is_first=is_first,
             is_last=is_last,
-            instruction=instruction,
             current_html=current_html,
-            messages=messages or [],
-            takeaways=takeaways or [],
             directives=directives or [],
         )
 
@@ -182,11 +134,9 @@ class SlideBrief(BaseModel):
 
     @property
     def review_text(self) -> str:
-        """What the reviewer judges the slide against: the plan, the change and the user's words."""
+        """What the reviewer judges the slide against: the plan and the rules of the user."""
         rules = [f"Rule of the user for every slide: {d}" for d in self.directives]
-        said = [f"The user said, which counts more than the plan: {m}" for m in self.messages]
-        parts = [self.request, self.instruction, *rules, *said]
-        return "\n\n".join(part for part in parts if part)
+        return "\n\n".join([self.request, *rules])
 
     @property
     def picture_names(self) -> set[str]:
@@ -228,24 +178,6 @@ class FewShot(BaseModel):
     name: str
     input: str
     html: str
-
-
-class WrittenSlide(BaseModel):
-    """The slide that the writer kept, the issues that remain and the tries it took."""
-
-    html: SlideHtml
-    issues: list[Issue] = Field(default_factory=list)
-    review: Review | None = None  # of the reviewer, for this HTML
-    attempts: int = 1
-    route: str = ""  # why its try used the deployment that it used
-
-    @property
-    def errors(self) -> list[Issue]:
-        return [i for i in self.issues if i.is_error]
-
-    @property
-    def ok(self) -> bool:
-        return not self.errors
 
 
 class CheckReport(BaseModel):

@@ -4,13 +4,22 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from httpx import AsyncClient
+from pydantic_ai.messages import ModelMessage
 
 from decks.agents.models import Done, QuestionEvent, RunStarted, StreamEvent, Token
 from decks.api.chat import router as chat
 from decks.api.chat.deps import get_runner
-from tests.api.chat.conftest import QUESTION_ARGS, SVG, ScriptedRunner, assistant, call, output
+from tests.api.chat.conftest import (
+    QUESTION_ARGS,
+    SVG,
+    ScriptedRunner,
+    assistant,
+    call,
+    output,
+    user,
+)
 
-WriteChat = Callable[[str, list[dict[str, object]]], Awaitable[None]]
+WriteChat = Callable[[str, list[ModelMessage]], Awaitable[None]]
 
 
 def parse_sse(text: str) -> list[tuple[str, str]]:
@@ -64,7 +73,7 @@ async def test_history_lists_messages_tool_calls_and_the_pending_question(
     await write_chat(
         project,
         [
-            {"role": "user", "content": "Make a deck"},
+            user("Make a deck"),
             call("c1", "make_picture", {"svg": SVG}),
             output("c1", "saved"),
             call("c2", "ask_user_question", QUESTION_ARGS),
@@ -90,10 +99,10 @@ async def test_history_clears_the_question_after_the_answer(
     await write_chat(
         project,
         [
-            {"role": "user", "content": "Make a deck"},
+            user("Make a deck"),
             call("c1", "ask_user_question", QUESTION_ARGS),
             output("c1", "q"),
-            {"role": "user", "content": "Students"},
+            user("Students"),
             assistant("Thanks."),
         ],
     )

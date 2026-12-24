@@ -1,6 +1,8 @@
 from pathlib import Path
 
 import pytest
+from pydantic_ai import Conversation
+from pydantic_ai.messages import ModelRequest
 
 from decks.models.plan import Plan
 from decks.repos import ModelRepository, Repos
@@ -46,15 +48,17 @@ async def test_corrupt_artifact(tmp_path: Path) -> None:
         await ModelRepository(Plan, LocalStorage(tmp_path), "plan.json").load()
 
 
-async def test_chat_session(repos: Repos) -> None:
-    chat = repos.chat
-    await chat.add_items([{"role": "user", "content": "a"}, {"role": "user", "content": "b"}])
-    assert len(await chat.get_items()) == 2
-    assert await chat.get_items(limit=1) == [{"role": "user", "content": "b"}]
-    assert await chat.pop_item() == {"role": "user", "content": "b"}
-    await chat.clear_session()
-    assert await chat.get_items() == []
-    assert await chat.pop_item() is None
+async def test_the_conversation_keeps_its_messages(repos: Repos) -> None:
+    store = repos.conversation
+    conversation = Conversation(
+        conversation_id="demo", messages=[ModelRequest.user_text_prompt("a")]
+    )
+    await store.save(conversation, scope="demo")
+
+    loaded = await store.load("demo")
+
+    assert loaded is not None
+    assert loaded.messages == conversation.messages
 
 
 async def test_ids_modified_at_and_delete(tmp_path: Path) -> None:

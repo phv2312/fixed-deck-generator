@@ -1,9 +1,17 @@
-import json
 from collections.abc import AsyncIterator
 
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
 
 from decks.agents import ProjectContext
 from decks.agents.models import StreamEvent
@@ -32,27 +40,20 @@ class ScriptedRunner:
             yield event
 
 
-def call(call_id: str, name: str, arguments: dict[str, object]) -> dict[str, object]:
-    return {
-        "type": "function_call",
-        "call_id": call_id,
-        "name": name,
-        "arguments": json.dumps(arguments),
-        "id": f"fc_{call_id}",
-    }
+def user(text: str) -> ModelMessage:
+    return ModelRequest(parts=[UserPromptPart(text)])
 
 
-def output(call_id: str, text: str) -> dict[str, object]:
-    return {"type": "function_call_output", "call_id": call_id, "output": text}
+def call(call_id: str, name: str, arguments: dict[str, object] | str) -> ModelMessage:
+    return ModelResponse(parts=[ToolCallPart(name, arguments, tool_call_id=call_id)])
 
 
-def assistant(text: str) -> dict[str, object]:
-    return {
-        "type": "message",
-        "role": "assistant",
-        "id": "msg_1",
-        "content": [{"type": "output_text", "text": text, "annotations": []}],
-    }
+def output(call_id: str, text: str) -> ModelMessage:
+    return ModelRequest(parts=[ToolReturnPart("tool", text, tool_call_id=call_id)])
+
+
+def assistant(text: str) -> ModelMessage:
+    return ModelResponse(parts=[TextPart(text)])
 
 
 @pytest.fixture

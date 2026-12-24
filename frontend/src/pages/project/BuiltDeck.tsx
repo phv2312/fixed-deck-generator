@@ -6,12 +6,10 @@ interface BuiltDeckProps {
   projectId: string;
   locked: boolean;
   chatToggle: React.ReactNode;
-  /** The review of an added slide can leave a question for the user. */
-  onAsked: () => void;
 }
 
 /** The deck editor with the dialog that adds slides to it. */
-export function BuiltDeck({ projectId, locked, chatToggle, onAsked }: BuiltDeckProps): React.JSX.Element {
+export function BuiltDeck({ projectId, locked, chatToggle }: BuiltDeckProps): React.JSX.Element {
   const [insert, setInsert] = useState<{ afterId: string | null } | null>(null);
   const [added, setAdded] = useState<{ id: string } | null>(null);
   const deck = useDeck(projectId).data;
@@ -28,7 +26,6 @@ export function BuiltDeck({ projectId, locked, chatToggle, onAsked }: BuiltDeckP
           onAdded={(slideId) => {
             setAdded({ id: slideId });
             setInsert(null);
-            onAsked();
           }}
         />
       ) : null}

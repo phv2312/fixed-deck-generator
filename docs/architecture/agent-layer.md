@@ -2,7 +2,7 @@
 
 # Agent layer
 
-The agent layer turns a chat into a plan, and then a plan into a deck. The agents and their tools are written with the OpenAI Agents SDK. An [engine](#engines) runs them on Claude or on Azure OpenAI. The code is in `decks/agents/`.
+The agent layer turns a chat into a plan, and then a plan into a deck. The agents are Pydantic AI agents. They run on Claude or on Azure OpenAI. The code is in `decks/agents/`.
 
 ## How it works
 
@@ -26,13 +26,10 @@ flowchart LR
     Runner --> Deck[Deck agent]
     Interview -->|writes| Plan[(plan.json)]
     Plan -->|read by| Deck
-    Deck -->|spawn_writer, steer, close| Jobs[DeckJobs]
-    Jobs -->|reports| Deck
-    Jobs --> Gen[DeckGenerator]
-    Deck -->|set_theme, status| Gen
-    Gen --> Writer[SlideWriter]
+    Deck -->|delegate_task, message_task| Writer[Slide writers]
+    Writer -->|reports| Deck
     Writer -.-> Reviewer[SlideReviewer]
-    Gen -->|writes| Built[(deck.json)]
+    Writer -->|save_slide| Built[(deck.json)]
 ```
 
 ### Changes outside the chat
@@ -44,8 +41,9 @@ flowchart LR
     API[HTTP API] -->|save a slide| Built[(deck.json)]
     API -->|AI edit of an element| Element[ElementAiEditor]
     API -->|add, copy, remove, move| Ops[SlideOps]
-    API -->|add a slide with AI| Writer[SlideWriter]
-    Writer --> Ops
+    API -->|add a slide with AI| Writer[Slide writer]
+    API --> Ops
+    Writer --> Built
     Element -.->|new HTML to the client| API
     Ops --> Built
     Ops --> Plan[(plan.json)]
@@ -83,14 +81,14 @@ If the turn fails, the client gets an error event, and then `Done`.
 | `interviewing` | The plan still misses something. | Interview | The plan is complete: `review`. |
 | `review` | The plan is complete. | Interview | The user approves: `approved`. |
 | `approved` | The user approved the plan. | Deck | The user asks for the deck. |
-| `generating` | A background run writes every slide. | Deck | Success: `generated`. Failure or cancel: `generated` with a deck, else `approved`. |
+| `generating` | Writers add slides that the deck lacks. | Deck | The last writer ends: `generated` with a deck, else `approved`. |
 | `generated` | The deck is ready. | Deck | The deck agent repairs or edits it. |
 
-The phase is not one field that each step writes. Until the build starts, the caller derives it with `Plan.phase(stored)`, where `stored` comes from `ProjectRepository.phase()`: `draft` before the first edit, then `interviewing` or `review` by what is missing, and `approved` when the plan is approved. Only the build writes a phase, `generating` or `generated`, to `state.json`. A plan edit does not touch the state, so the plan has no dependency on it.
+The phase is not one field that each step writes. Until the build starts, the caller derives it with `Plan.phase(stored)`, where `stored` comes from `ProjectRepository.phase()`: `draft` before the first edit, then `interviewing` or `review` by what is missing, and `approved` when the plan is approved. Only the writers write a phase, `generating` or `generated`, to `state.json`. A plan edit does not touch the state, so the plan has no dependency on it.
 
 The user approves with a button of the client, not with a chat message. The API call is `POST …/plan/approve`.
 
-After the approval, the deck agent has no plan tool. It directs the writers: it can generate the deck, rewrite slides, add new slides, change the theme, read the state and ask the user. In `generated`, the user can still add a blank slide, copy a slide, remove a slide, or move a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved. A new slide that the user asks AI to write uses the `SlideWriter`. Before the deck agent adds slides, it asks the user in the chat for what is missing and shows the new slides. A chat message is enough here because the phase and the approval do not change. A run that is cancelled removes the new plan slides that the deck does not have.
+After the approval, the deck agent has one plan tool, `add_plan_slides`. It directs the writers: it can generate the deck, rewrite slides, add new slides, change the theme and read the state. In `generated`, the user can also add a blank slide, copy a slide, remove a slide, or move a slide. `SlideOps` does this without a model. It changes the plan and the deck, and the plan stays approved. Before the deck agent adds slides, it asks the user in the chat for what is missing and shows the new slides.
 
 ## Where to look
 
@@ -98,9 +96,10 @@ After the approval, the deck agent has no plan tool. It directs the writers: it 
 |---|---|---|
 | `ProjectRunner` | Runs one chat turn and streams its events. | `agents/runner.py` |
 | Interview agent | Asks questions and edits the plan. | `agents/interview/` |
-| Deck agent | Directs the writers. Tools: `spawn_writer`, `steer`, `set_theme`, `status`, `ask_user`, `close`. | `agents/deck/` |
-| `DeckJobs`, `Orchestrator` | Run the writers in the background, and wake the deck agent for their reports. | `jobs/` |
-| `DeckGenerator`, `SlideWriter`, `SlideReviewer` | Write and review the slides. | `agents/deck/services/` |
+| Deck agent | Directs the writers. Tools: `add_plan_slides`, `set_theme`, `status`, and those of [orchestration](orchestration.md#tools). | `agents/deck/` |
+| `SlideWriting`, `SlideReviewer` | Check, review and save the slide of a writer. | `agents/deck/services/` |
+| Capabilities | Logs, tool failures, run failures, events, history trimming, budget and phase. | `agents/capabilities.py`, `agents/deck/capabilities.py` |
+| Models | Builds the Claude and Azure models. | `agents/llm.py` |
 | `DeckChecks` | Checks the slides of a deck and changes its theme. | `agents/deck/services/deck_checks.py` |
 | `SlideOps` | Adds, copies, removes and moves slides. | `agents/deck/services/slide_ops.py` |
 | `ElementAiEditor` | Changes one element with an instruction. | `agents/element/` |
@@ -120,62 +119,49 @@ One folder holds one project.
 | `state.json` | The phase of a build (`generating`, `generated`). |
 | `plan.json` | The plan. |
 | `deck.json` | The theme, the revision (a number that grows with each change), and the id and HTML of each slide. |
-| `chat.json` | The full chat history. A turn loads only the newest part. |
+| `conversation.json` | The chat, as the conversation store of Pydantic AI keeps it. A turn loads only the newest part. |
 | `usage.json` | The tokens that the project used, and its budget. |
 | `memory.json` | The standing directives and the knowledge. |
 | `assets/` | Uploads of the user (`u<n>`). |
 
-## Engines
+## Models and runs
 
-`AgentEngine` (`agents/engine/`) runs a model. `DECKS_AGENT_BACKEND` selects one of two, and the `Container` builds it. The services and the runner get an engine and do not know which one it is.
+`DECKS_AGENT_BACKEND` selects the model service: `claude` (default), with a Claude subscription, or `openai`, with Azure OpenAI. The `Container` builds the models and gives them to the agent factories. No other code knows the service.
 
-| Engine | `DECKS_AGENT_BACKEND` | Runs on |
-|---|---|---|
-| `ClaudeEngine` | `claude` (default) | The Claude Agent SDK, with a Claude subscription. |
-| `OpenAIEngine` | `openai` | The `Runner` of the OpenAI Agents SDK, with Azure OpenAI. |
+A run that fails raises `ModelRunError` for a permanent failure and `ModelUnavailableError` for one that can pass. `RunErrors` converts the errors of Pydantic AI. A missing Claude CLI is permanent.
 
-An engine does two things. `ask` gets one answer from an agent without tools: a writer, the reviewer, the element editor, a description or the decision model. `stream` runs a chat turn with tools and gives its events.
+In a chat turn:
 
-`ClaudeEngine` differs in these points:
-
-- It offers the `FunctionTool`s of the agent to the model through an MCP server inside the process. The tools get the same run context. The model has no other tool, and it reads no settings of the machine.
-- `chat.json` keeps the same items with both engines. Claude gets the older items as one text record in the message.
-- It builds the instructions of an agent once for each turn, not before each model call. The interview agent then sees the plan of the start of the turn there, and the changes in the results of its tools.
-- Claude keeps a prompt cached for one hour. When the cache of a writer model is cold, `SlideWriter` lets one slide run first, so that the others read the cache and do not each write it (`PromptCacheWarmup`).
-- It turns off the session title that the Claude CLI asks another model for.
-- It counts tokens from the stream of each model call. Input read from the cache is in `cached_input`. A write to the cache is normal input.
+- A tool raises the errors of the app. `ToolFailures` gives their text to the model, which can then correct the call. The model gets only a generic text for another error.
+- The tools of one answer run one after the other, so two edits of the plan do not lose one change.
+- `ask_user_question` is an output tool of the interview agent, so it ends the turn.
+- The conversation is stored at the end of the run, also when the run fails.
+- A turn loads the newest `DECKS_HISTORY_LIMIT` entries, and `TrimOldOutputs` shortens the tool outputs of earlier turns in what the model gets.
+- On Claude, a tool output is cut at 45,000 characters.
+- The state of the deck is a state of the agent (`@agent.state`). The model gets it once, then only when it changed.
 
 ## Token budget
 
-Each project has a budget of tokens. It counts the output, and the input that the model did not read from its cache. The default is `DECKS_TOKEN_BUDGET` (512,000), and the API can change it for one project. `ProjectUsage` in `usage.json` holds the budget and the tokens used. `cached_input` is a part of the input that the model read from its cache. It is shown, and it does not count against the budget, the run cap or the task cap.
+Each project has a budget of tokens. It counts the output, and the input that the model did not read from its cache. The default is `DECKS_TOKEN_BUDGET` (512,000), and the API can change it for one project. `ProjectUsage` in `usage.json` holds the budget and the tokens used. `cached_input` is a part of the input that the model read from its cache. It is shown, and it does not count against the budget.
 
 | Work | Where the tokens are counted | When they are stored |
 |---|---|---|
-| A chat turn | `ProjectRunner`, from the usage that the engine reports. | At the end of the turn, also when it failed or the client left. |
-| A turn that the orchestrator starts | As a chat turn. | At the end of the turn. |
-| A writer of a run | One `UsageMeter` for each slide. The writer and the reviewer add their usage to it. | After each slide. |
-| An AI edit of an element, and a slide that AI adds | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
+| A chat turn | `ProjectRunner`, from the usage of the conversation. | At the end of the turn, also when it failed or the client left. |
+| A writer and its reviewer | `ProjectBudget` and `SlideWriting`. | After each model call. |
+| An AI edit of an element | `DeckService`, with a `UsageMeter`. | At the end of the edit, also when it failed. |
 | The description of an upload | `UploadService`, with a `UsageMeter`. | At the end of the upload. |
 
-The check is hard. A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. Inside a turn, `ProjectContext.ensure_budget` counts the stored tokens, the tokens of the finished SDK runs of this turn, and the main SDK run so far. `spawn_writer` calls it, and the writer and the reviewer call it again before each model call. The error then goes to the model as a tool failure, so the turn itself goes on: the model can still answer, but it cannot build. An upload still works, with the file name as `alt`.
-
-The background runs of all projects are in one SQLite file, `runs.db`, next to the project folders. See [orchestration](orchestration.md#store).
-
-A background run stores the tokens of each slide while a turn can run, so `UsageRepository` has its own lock for each project. A turn that used tokens sends a `usage` event before `done`.
+A project at its budget gets 409 `TokenBudgetExceededError` before a chat turn and before an AI edit. A writer also checks before each model call. A writer stores tokens while a turn can run, so `UsageRepository` has its own lock for each project. A turn that used tokens sends a `usage` event before `done`.
 
 ## Traces
 
-`TraceLog` takes the place of the trace exporter of the SDK. It writes one `agent_step` log line for each agent run, model call and tool call: the time, the error, the name of an agent or tool, and the tokens of a model call. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
-
-With `ClaudeEngine`, there is no line for an agent run. A chat turn, and each `ask`, has one model line with the tokens of all its model calls. Each tool call has its own line.
+`StepLogging` writes one `agent_step` log line for each model call and each tool call: the time, the error, the name of the agent or tool, and the tokens of a model call. The lines of one run have the same `trace_id`. No content is logged, and no trace leaves the process.
 
 ## Uploaded pictures
 
 A user uploads a picture and mentions it in a message, for example `@u1`. The instructions of the interview agent and the deck agent list each upload: its id, path, size, and description. The agent cannot see the picture itself.
 
 The interview agent can set the picture of a plan slide (`content.image`). The writer gets the list of the pictures of the project. A slide shows a picture as `<img src="assets/u1.png">`. `SlideBrief.picture_issues` reports an error when a slide must show a picture and does not.
-
-A rebuild writes the slides of the deck again, but it leaves each slide that the user edited by hand (`Slide.edited`, see [orchestration](orchestration.md#what-the-writers-must-not-undo)). The code enforces this. The prompt also tells the agent to ask the user before a rebuild.
 
 The description of a picture comes from a model that read an untrusted file. Thus it is one short line, and the prompt says that it is data.
 
@@ -195,10 +181,10 @@ This is not a chat turn. It has no chat history and no phase. The client sends t
 | Rule | Reason |
 |---|---|
 | Only the start of the app creates the `Container`. | One owner closes the clients. |
-| Set the model only in the `Container`, not in an agent. | An agent that a tool starts then uses the same model. |
+| Choose the model only in the `Container`. A factory gets it as an argument. | A test can give every agent a scripted model. |
 | Lock the project before you call `ProjectRunner`. The runner does not lock. Over HTTP, `lock_project` does it. | Two turns must not write at the same time. |
 | A stream always ends with `Done`. An error is an event. | The client has one way to finish. |
-| Change `deck.json` only with `DeckRepository.commit`. | Each change gets the next revision number. |
+| Change `deck.json` only with `DeckRepository.commit`, under `DeckRepository.lock`. | Each change gets the next revision number, and a writer does not lose it. |
 | `SlideOps` changes the plan and the deck together. If a step fails, it restores both. | The two must not disagree. |
 
 ## Read more

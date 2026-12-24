@@ -1,10 +1,11 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from pydantic_ai import Conversation
+from pydantic_ai.messages import ModelMessage
 
 from decks.api.main import create_app
 from decks.container import Container
@@ -46,12 +47,12 @@ def deck() -> Deck:
 
 
 @pytest.fixture
-def write_chat(app: FastAPI) -> Callable[[str, list[dict[str, object]]], Awaitable[None]]:
+def write_chat(app: FastAPI) -> Callable[[str, list[ModelMessage]], Awaitable[None]]:
     container: Container = app.state.container
 
-    async def write(project_id: str, items: list[dict[str, object]]) -> None:
-        await (await container.repositories.for_project(project_id)).chat.add_items(
-            cast(Any, items)
-        )
+    async def write(project_id: str, messages: list[ModelMessage]) -> None:
+        repos = await container.repositories.for_project(project_id)
+        conversation = Conversation(conversation_id=project_id, messages=messages)
+        await repos.conversation.save(conversation, scope=project_id)
 
     return write

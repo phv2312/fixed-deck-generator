@@ -2,141 +2,64 @@
 
 # Orchestration
 
-The deck agent directs the writers. It does not write slides. The writers work in the background, and they report back to it. The code is in `decks/jobs/` and `decks/agents/deck/`.
+The deck agent directs the writers. It does not write slides. Each writer is a sub-agent that works in the background and saves its slide. [Pydantic AI Harness](https://github.com/pydantic/pydantic-ai-harness) runs them: the app has no queue and no job store of its own.
 
 ## Who does what
 
 | Role | Does | Does not |
 |---|---|---|
-| User | Asks, approves, answers, steers, cancels. | |
-| Deck agent (orchestrator) | Starts, steers and closes writers. Sets the theme. Asks the user. | Write or change slide HTML. |
-| Writer | Writes one slide, or reports why it cannot. | Change `deck.json`. |
-| `DeckJobs` | Runs the writers, merges their slides, watches them. It is what the rest of the app calls. | Call the model itself. |
+| User | Asks, approves, adds wishes, stops. | |
+| Deck agent | Starts, steers and stops writers. Adds plan slides, sets the theme, reads the deck. | Write or change slide HTML. |
+| Writer | Writes one slide and saves it into `deck.json`. | Talk to the user. |
 
-The deck agent has these tools and no other: `spawn_writer`, `steer`, `set_theme`, `status`, `ask_user`, `close`.
+## Tools
 
-The code of the jobs is in `decks/jobs/`. Each class has one job:
+| Tool | From | Job |
+|---|---|---|
+| `delegate_task` | Harness `SubAgents` | Start one writer for one slide. |
+| `message_task` | Harness | Pass the words of the user to a writer that runs. |
+| `cancel_task`, `check_task`, `list_tasks` | Harness | Stop or read a writer. |
+| `add_plan_slides` | App | Add slides to the plan, before their writers start. |
+| `set_theme` | App | Change the theme and check every slide. |
+| `status` | App | The layout problems, the HTML of one slide, or the stored knowledge. |
 
-| Class | Job |
-|---|---|
-| `DeckJobs` | What the app calls: spawn, steer, close, cancel, ask, state, reports. |
-| `OrderCheck` | Refuses an order that cannot work, or that would undo the work of the user. |
-| `CommandRunner` | Applies `spawn`, `steer`, `close` and `cancel` from the inbox. |
-| `WorkerPool` | One `RunWorker` for each project, and the ticker that finds silent writers. |
-| `RunWorker` | Starts a writer for each ready slide. |
-| `SlideAttempt` | Writes one slide, and holds it when that fails. |
-| `TaskOutcomes` | Records a held slide, and tells the orchestrator or the user. |
-| `DeckMerge` | Puts the slides of a run into the deck. |
-
-To add a command: a kind in `Command`, a handler in `CommandRunner` and a method in `DeckJobs`.
-
-## Work and results
-
-Each command and each report is a row of the inbox (`messages` in `runs.db`) before anything acts on it. A reader acks a message after it handled it, so a message can come two times. The key of a message drops a second copy, and a run keeps the keys of the commands that it took.
+## One write of the deck
 
 ```mermaid
 sequenceDiagram
-    participant A as Deck agent
-    participant J as DeckJobs
+    participant U as User
+    participant D as Deck agent
     participant W as Writers
-    participant O as Orchestrator
-    A->>J: spawn_writer (stored, then done)
-    A-->>A: the turn ends
-    J->>W: one task for each slide
-    W-->>J: slide, or a report
-    J->>J: merge into deck.json
-    J->>O: reports wait in the inbox
-    O->>A: a turn without a user message
-    A->>J: spawn_writer, ask_user or close
+    participant F as deck.json
+    U->>D: write the deck
+    D->>W: delegate_task, one for each slide
+    D-->>U: the slides are being written (the turn ends)
+    U->>D: add this to slide 4
+    D->>W: message_task
+    W->>F: save_slide
+    U->>D: next message
+    W-->>D: reports of the writers that ended
 ```
 
-## Runs and tasks
+- `DelegationTasks` in the `Container` owns the writers. It stays open as long as the app, so a writer goes on after the turn that started it.
+- A task that is not done after half a second goes to the background. Then the turn ends and the user can send the next message.
+- Writer reports reach the deck agent with the **next message of the user**. Nothing wakes the deck agent by itself.
+- At most `DECKS_WRITER_CONCURRENCY` (4) writers call the model at once. The others wait in line (`max_concurrency` of the writer agent).
+- Each writer counts its own model calls (at most `WRITER_TURNS`) and may run for `WRITER_SECONDS`.
 
-A **run** holds one task for each slide that it writes. A task is `queued`, `writing`, `reviewing`, `done` or `held`. A project has one running run. A command that comes during the run adds tasks to it, or queues tasks again. A new run keeps the held tasks of the last one, so that a retry still finds them.
+## Phase
 
-A full run writes every slide, and the project is in the phase `generating`. A run that writes some slides leaves the phase as it is, so the user can go on with the editor. Each slide that is written is stored with the run. After a restart, the run writes only the missing slides.
+The phase is `generating` while writers run and the deck lacks a plan slide. The last writer that ends, also by a stop or a failure, puts it back to `generated` with a deck, else `approved`. `GeneratingPhase` does this.
 
-A run merges its slides into the deck at its end, under the project lock:
+## Stop and restart
 
-- A slide that the user changed during the run stays, and a question tells the user.
-- A deleted slide stays deleted. The order follows the plan.
-- When the theme changed during the run, every slide is checked in the new theme.
+- `POST …/run/cancel` stops the writers of one project, all at once. The saved slides stay. On Claude, the call can take about 10 seconds, because Claude Code is slow to close.
+- The writers are in the memory of one process. A restart loses them. At the start, a project that was left `generating` goes back to rest.
 
-### Whose turn it is
+## What the writers may overwrite
 
-`Run.turn` reads the ordered rule table `TURN_RULES`. The first rule that matches wins, and the task records its name.
-
-| Rule | Matches | Turn of |
-|---|---|---|
-| `asks-the-user` | Held with a question. | user |
-| `held` | Held. | deck agent |
-| `written` | The slide is made. | nobody |
-| `blocked` | It waits for a slide that is not settled. | the other slide |
-| `ready` | All other tasks. | writer |
-
-### Task graph
-
-A task can wait for other slides (`blocked_by`). A link that makes a cycle is refused. In a full run, the closing slide waits for the content slides. A writer can also ask to wait. The brief of a task that waited has the takeaway of each of those slides.
-
-### Reports
-
-A report has a status: `finished`, `needs_human`, `waiting_for`, `failed` or `needs_orchestrator`. A writer can answer with a report as JSON in place of a slide. A JSON reply that does not fit the schema is an error of that try, and the task does not change. All other reports come from the code: errors that remain give `needs_orchestrator`, and a failure gives `failed`.
-
-A task that cannot go on is **held**. A slide that the deck does not have gets a plain slide. A slide that the deck has stays. A full run replaces it, unless the user edited it.
-
-| Hold | Cause |
-|---|---|
-| `provider` | The model service failed for `DECKS_PROVIDER_RETRY_SECONDS`. |
-| `budget` | The project, the run or the slide used its tokens. The user gets a question. |
-| `crashed` | The process stopped three times while it wrote the slide. |
-| `report` | The writer reported `failed`, `needs_orchestrator` or a wait that cannot work. |
-| `question` | Only the user can decide. |
-| `stalled` | The writer went silent two times. |
-| `error` | Any other failure. The server log has it. |
-
-When the same errors stay three times in a row, the user gets a question and the deck agent is not asked again.
-
-### Silent writers
-
-A writer sends a heartbeat before and after each model call and render. One ticker reads them with an injected clock. A writer that is silent for 2 minutes is cancelled. The first time, it starts again. The second time, the deck agent gets a report. The third time, the user gets a question.
-
-## What the writers must not undo
-
-- A cancel stops the writers, and drops the reports, the words for writers and the questions that wait. After it, only a message of the user starts writers again.
-- A turn without a user message cannot draw every slide of an existing deck again.
-- A slide that the user edited by hand is written again only when the user asks, and the order names it and says what to change. An order that names every slide is a rebuild and leaves it too. An answer in the question panel is not such a request. `steer` that names no slide, or every slide of the run, leaves a slide that the user edited by hand, and says so.
-- A change that is asked after a hand edit starts from the edited slide.
-- While a full run goes on, a second full order is refused. `steer` passes the words on.
-- A command that fails is dropped, so that it cannot block the next one. The deck agent gets a report when the failure was not expected.
-
-## Steering and questions
-
-- `steer` passes on the words of the user as they are. They wait in the inbox of each slide. A running writer does not get them during its call: the slide is written once more. With `restart`, the call stops at once.
-- The brief of a slide has the request for the deck and each later message for that slide, word for word.
-- `ask_user`, a writer report, an `ask` finding of the [reviewer](review.md) and a budget stop store a question. The questions of a slide close when the slide is written again or closed. `GET …/questions` lists them. `POST …/questions/{id}/answer` gives the answer to the next writer of the slide and to the deck agent.
-
-## The orchestrator turn
-
-The reports wake the deck agent for a turn without a user message: when the run ends, or at once for a silent writer and for an answer of the user. A report that comes while writers run waits until then. The turn takes the project lock, as a chat turn does. The deck agent wakes at most `ORCHESTRATOR_WAKES` (3) times on its own. A message or an answer of the user resets the count. A failed turn keeps the reports.
-
-## What the deck agent reads
-
-Each turn of the deck agent starts with a developer message with the state of the deck: one line for the deck and one for each slide, then the new reports. The first message has all lines. A later one has only the lines that changed. `DeckState` reads what the model saw from the history. When the full state is no longer in the loaded history, it is sent again.
-
-## Store
-
-`runs.db` in the projects folder holds the runs, the inbox, the questions and the wake count. This differs from two [backend rules](../rules/backend/README.md): the store uses `sqlite3` of the standard library, not SQLAlchemy and Alembic, and the jobs do not use Temporal. The app is one process.
+A writer saves over the slide with its id, also over a hand edit. The instructions tell the deck agent to write a written slide again only when the user asks, and to warn about hand edits. Code does not enforce it.
 
 ## Loops
 
-`CallTally` counts the tool calls of the deck agent since the user last spoke. The same call (same name and same arguments) that fails 3 times, or works 10 times, is one report in the inbox of the orchestrator, and it wakes the deck agent. The report comes once for each loop. See [routing](routing.md#loops-and-the-replay-eval).
-
-## Settings
-
-Every cap has its value and its reason in `decks/limits.py`.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `DECKS_RUN_TOKEN_BUDGET` | 512,000 | Tokens of one run. |
-| `DECKS_TASK_TOKEN_BUDGET` | 150,000 | Tokens of one slide in a run. |
-| `DECKS_PROVIDER_RETRY_SECONDS` | 1800 | Wait for a failing model service. |
+`DetectLoops` of the harness stops the deck agent when it repeats the same tool call.

@@ -1,19 +1,18 @@
 from pathlib import Path
 
 import pytest
-from agents import RunConfig
-from agents.testing import ScriptedModel, assistant_message, function_call
 
 from decks.agents.models import StreamEvent
 from decks.agents.runner import ProjectRunner
 from decks.repos import Repos
 from decks.repos.exceptions import ProjectNotFoundError
 from tests.agents.conftest import make_runner, stream_turn
+from tests.agents.scripted import ScriptedModel, function_call
 from tests.conftest import make_repositories
 
 
 def _runner(model: ScriptedModel) -> ProjectRunner:
-    return make_runner(RunConfig(model=model, tracing_disabled=True))
+    return make_runner(model)
 
 
 async def _collect(runner: ProjectRunner, repos: Repos, query: str) -> list[StreamEvent]:
@@ -24,7 +23,7 @@ async def test_run_streams_events_and_saves_chat(repos: Repos) -> None:
     model = ScriptedModel(
         [
             [function_call("set_meta", {"keys": ["audience"], "values": ["board"]}, call_id="c2")],
-            [assistant_message("Noted. How many slides?")],
+            "Noted. How many slides?",
         ]
     )
     runner = _runner(model)
@@ -35,7 +34,7 @@ async def test_run_streams_events_and_saves_chat(repos: Repos) -> None:
     assert types[-1] == "done"
     tokens = [e.text for e in events if e.type == "token"]
     assert "How many slides?" in "".join(tokens)
-    assert len(await repos.chat.get_items()) > 0
+    assert await repos.conversation.load(repos.project_id) is not None
 
 
 async def test_unknown_project_is_rejected_before_the_turn(tmp_path: Path) -> None:

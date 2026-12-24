@@ -1,16 +1,14 @@
+from pydantic_ai.messages import ModelResponse, ThinkingPart
+
 from decks.api.chat.models import ChatTranscript
-from tests.api.chat.conftest import QUESTION_ARGS, assistant, call, output
-
-
-def user(text: str) -> dict[str, object]:
-    return {"role": "user", "content": text}
+from tests.api.chat.conftest import QUESTION_ARGS, assistant, call, output, user
 
 
 def test_groups_items_into_messages() -> None:
     transcript = ChatTranscript(
         [
             user("hi"),
-            {"type": "reasoning", "id": "r1", "summary": []},
+            ModelResponse(parts=[ThinkingPart("hm")]),
             call("c1", "set_meta", {"key": "audience"}),
             output("c1", "ok"),
             assistant("Done."),
@@ -51,6 +49,6 @@ def test_question_is_pending_until_the_user_answers() -> None:
 
 
 def test_bad_arguments_do_not_break_the_transcript() -> None:
-    broken = {"type": "function_call", "call_id": "c1", "name": "x", "arguments": "{oops"}
+    broken = call("c1", "x", "{oops")
     (tool,) = ChatTranscript([user("go"), broken]).messages[1].tool_calls
     assert tool.name == "x"

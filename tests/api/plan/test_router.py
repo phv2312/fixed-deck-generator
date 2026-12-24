@@ -4,13 +4,14 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from httpx import AsyncClient
+from pydantic_ai.messages import ModelMessage
 
 from decks.api.plan import router as plan_router
 from decks.models.build import Phase
 from decks.models.plan import ContentBlock, Plan, PlannedSlide
-from tests.api.chat.conftest import QUESTION_ARGS, call, output
+from tests.api.chat.conftest import QUESTION_ARGS, call, output, user
 
-WriteChat = Callable[[str, list[dict[str, object]]], Awaitable[None]]
+WriteChat = Callable[[str, list[ModelMessage]], Awaitable[None]]
 
 
 async def create(client: AsyncClient) -> str:
@@ -73,7 +74,7 @@ async def test_plan_shows_the_pending_question(
     await write_chat(
         project,
         [
-            {"role": "user", "content": "go"},
+            user("go"),
             call("c1", "ask_user_question", QUESTION_ARGS),
             output("c1", "q"),
         ],

@@ -8,16 +8,10 @@ Goal: for the operator of the server. Find which steps ran, how long they took, 
 
 1. Look at the terminal of the API after a chat turn.
 
-2. Find the lines `agent_step`. Each line is one step of an agent, a model or a tool:
+2. Find the lines `agent_step`. Each line is one model call or one tool call:
 
    ```text
-   agent_step  kind=agent  name=slide-reviewer  ms=4563  input_tokens=None  output_tokens=None  error=None  trace_id=trace_17e4...
-   ```
-
-3. Find the lines `writer_routed`. Each line says which model writes a slide, and why:
-
-   ```text
-   writer_routed  slide_id=p3  reason='closing slide is easy: deployment <name> (the only writer deployment, so every level uses it)'
+   agent_step  kind=model  agent=slide-reviewer  name=slide-reviewer  ms=4563  input_tokens=5120  output_tokens=210  error=None  trace_id=17e4...
    ```
 
 The log has no text of your slides or messages.
@@ -30,22 +24,9 @@ The log has no text of your slides or messages.
    uv run python -m decks.audit
    ```
 
-2. Read the two parts: each cap with its reason, and each hold with its way forward.
-
-## Run the replay test
-
-1. Run:
-
-   ```bash
-   uv run pytest tests/evals -q
-   ```
-
-2. The test plays a recorded session again with the real code. The recording is the model, so no call goes out.
-
-To record a new session, see [routing and evals](../architecture/routing.md).
+2. Read each cap with its reason.
 
 ## Check
 
 - Each chat turn gives `agent_step` lines.
 - The audit ends without an error.
-- The replay tests pass. A failure means that the code now does more wasted work than the recorded session, or makes another number of model calls.

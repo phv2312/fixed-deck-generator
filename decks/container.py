@@ -1,43 +1,35 @@
 import asyncio
+import tempfile
 from collections import defaultdict
 from contextlib import AsyncExitStack
-from dataclasses import replace
 from functools import cached_property
+from pathlib import Path
 from typing import Self, assert_never
 
-from agents import (
-    Agent,
-    Model,
-    ModelSettings,
-    OpenAIChatCompletionsModel,
-    OpenAIResponsesModel,
-    RunConfig,
-    set_trace_processors,
-)
-from agents.memory import SessionSettings
 from openai import AsyncAzureOpenAI
-from openai.types.shared import Reasoning
+from pydantic_ai import Agent
+from pydantic_ai.models import Model
+from pydantic_ai.workspaces import LocalWorkspaceBackend, Workspace
+from pydantic_ai_harness.sub_agents import DelegationTasks
 
 from decks.agents.context import ProjectContext
+from decks.agents.deck.factories import (
+    build_deck_agent,
+    build_slide_reviewer_agent,
+    build_writer_agent,
+)
 from decks.agents.deck.prompts import DeckPrompts
 from decks.agents.deck.services.checker import SlideChecker
-from decks.agents.deck.services.decision import DecisionModel
 from decks.agents.deck.services.reviewer import SlideReviewer
-from decks.agents.deck.services.routing import Deployments
-from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.deck.services.writing import SlideWriting
+from decks.agents.element.factories import build_element_agent
 from decks.agents.element.services import ElementAiEditor
-from decks.agents.engine import AgentEngine
-from decks.agents.engine.claude_engine import ClaudeEngine, ClaudeModel
-from decks.agents.engine.openai_engine import OpenAIEngine
-from decks.agents.history import HistoryTrimmer
+from decks.agents.interview.factories import build_interview_agent
+from decks.agents.llm import AgentModels
+from decks.agents.models import Question
 from decks.agents.runner import ProjectRunner
-from decks.agents.tape import RecordingModel, Role
-from decks.agents.trace_log import TraceLog
+from decks.agents.upload.factories import build_describe_agent
 from decks.agents.upload.services import ImageDescriber
-from decks.jobs.attempt import RunLimits
-from decks.jobs.orchestrator import Orchestrator
-from decks.jobs.repos import JobStores
-from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories
 from decks.settings import AgentBackend, AzureOpenAISettings, Settings
 from decks.slides.chrome import Chrome
@@ -53,6 +45,8 @@ class Container:
         self._stack = AsyncExitStack()
 
     async def __aenter__(self) -> Self:
+        await self._stack.enter_async_context(self.tasks.opened())
+        await self.recover()
         return self
 
     async def __aexit__(self, *exc: object) -> None:
@@ -78,85 +72,31 @@ class Container:
         return client
 
     @cached_property
-    def openai_model(self) -> OpenAIResponsesModel | OpenAIChatCompletionsModel:
-        return self._model(self.azure.deployment)
-
-    def _model(self, deployment: str) -> OpenAIResponsesModel | OpenAIChatCompletionsModel:
-        if self.azure.api == "responses":
-            return OpenAIResponsesModel(model=deployment, openai_client=self.azure_client)
-        return OpenAIChatCompletionsModel(model=deployment, openai_client=self.azure_client)
+    def model(self) -> Model:
+        """The model of every agent but the reviewer."""
+        return self._model(None)
 
     @cached_property
-    def run_config(self) -> RunConfig:
-        azure = self.azure
-        model_settings = (
-            ModelSettings(reasoning=Reasoning(effort=azure.reasoning_effort))
-            if azure.reasoning_effort is not None
-            else None
-        )
-        # Before any run: it takes the place of the exporter of the SDK, which sends to OpenAI.
-        set_trace_processors([TraceLog()])
-        return RunConfig(
-            model=self.openai_model,
-            model_settings=model_settings,
-            trace_include_sensitive_data=False,
-            session_settings=SessionSettings(limit=self._settings.history_limit),
-            call_model_input_filter=HistoryTrimmer(),
-        )
-
-    def _taped(self, run_config: RunConfig, role: Role) -> RunConfig:
-        """``run_config`` that records its answers, when a tape is asked for."""
-        path = self._settings.tape_file
-        if path is None:
-            return run_config
-        assert isinstance(run_config.model, Model)  # made by _model
-        return replace(run_config, model=RecordingModel(run_config.model, role, path))
-
-    @cached_property
-    def engine(self) -> AgentEngine:
-        return self._engine()
-
-    @cached_property
-    def deck_engine(self) -> AgentEngine:
-        return self._engine(role="deck")
-
-    @property
-    def models(self) -> Deployments:
-        """The models of the writers: the deployments of Azure, or the models of Claude."""
+    def reviewer_model(self) -> Model:
         match self._settings.agent_backend:
             case AgentBackend.OPENAI:
-                azure = self.azure
-                return Deployments(
-                    normal=azure.deployment, easy=azure.easy_deployment, hard=azure.hard_deployment
+                name = self.azure.reviewer_deployment
+            case AgentBackend.CLAUDE:
+                name = self._settings.claude.reviewer_model
+            case _:
+                assert_never(self._settings.agent_backend)
+        return self.model if name is None else self._model(name)
+
+    def _model(self, name: str | None) -> Model:
+        """The model ``name`` of the chosen backend, or its normal model."""
+        match self._settings.agent_backend:
+            case AgentBackend.OPENAI:
+                return AgentModels().azure(
+                    self.azure_client, self.azure, name or self.azure.deployment
                 )
             case AgentBackend.CLAUDE:
                 claude = self._settings.claude
-                return Deployments(
-                    normal=claude.model, easy=claude.easy_model, hard=claude.hard_model
-                )
-            case _:
-                assert_never(self._settings.agent_backend)
-
-    def _engine(self, model: str | None = None, *, role: Role | None = None) -> AgentEngine:
-        """An engine of the chosen backend for ``model``, or for the normal model.
-
-        ``role`` names what a tape records the answers as.
-        """
-        match self._settings.agent_backend:
-            case AgentBackend.OPENAI:
-                run_config = self.run_config
-                if model is not None:
-                    run_config = replace(run_config, model=self._model(model))
-                if role is not None:
-                    run_config = self._taped(run_config, role)
-                return OpenAIEngine(run_config)
-            case AgentBackend.CLAUDE:
-                # Before any run: it takes the place of the exporter that sends to OpenAI.
-                set_trace_processors([TraceLog()])
-                return ClaudeEngine(
-                    ClaudeModel(model or self.models.normal, self._settings.claude),
-                    history_limit=self._settings.history_limit,
-                )
+                return AgentModels().claude(name or claude.model, claude)
             case _:
                 assert_never(self._settings.agent_backend)
 
@@ -166,7 +106,9 @@ class Container:
 
     @cached_property
     def chrome(self) -> Chrome:
-        return Chrome()
+        folder = tempfile.TemporaryDirectory(prefix="decks-chrome-")
+        self._stack.callback(folder.cleanup)
+        return Chrome(Workspace(LocalWorkspaceBackend(Path(folder.name))))
 
     @cached_property
     def pages(self) -> DeckPages:
@@ -178,71 +120,38 @@ class Container:
 
     @cached_property
     def reviewer(self) -> SlideReviewer:
-        from decks.agents.deck.factories import build_slide_reviewer_agent
-
-        renderer = SlideRenderer(self.chrome, self.pages)
-        match self._settings.agent_backend:
-            case AgentBackend.OPENAI:
-                model = self.azure.reviewer_deployment
-            case AgentBackend.CLAUDE:
-                model = self._settings.claude.reviewer_model
-            case _:
-                assert_never(self._settings.agent_backend)
-        engine = self.engine if model is None else self._engine(model)
-        return SlideReviewer(build_slide_reviewer_agent(), renderer, self.prompts, engine)
-
-    @cached_property
-    def decisions(self) -> DecisionModel:
-        from decks.agents.deck.factories import build_decision_agent
-
-        easy = self.models.easy
-        engine = self.engine if easy is None else self._engine(easy)
-        return DecisionModel(build_decision_agent(), self.prompts, engine)
-
-    @cached_property
-    def slide_writer(self) -> SlideWriter:
-        from decks.agents.deck.factories import build_slide_writer_agent
-
-        settings, models = self._settings, self.models
-        others = [m for m in (models.easy, models.hard) if m]
-        # A replay reads the tape in order and has no reviewer, so record a session that way.
-        taping = settings.tape_file is not None
-        return SlideWriter(
-            build_slide_writer_agent(),
+        return SlideReviewer(
+            build_slide_reviewer_agent(self.reviewer_model),
+            SlideRenderer(self.chrome, self.pages),
             self.prompts,
-            self.checker,
-            self.reviewer if settings.reviewer_enabled and not taping else None,
-            self._engine(role="writer"),
-            max_attempts=settings.writer_max_attempts,
-            concurrency=1 if taping else settings.writer_concurrency,
-            deployments=models,
-            engines={m: self._engine(m, role="writer") for m in others},
-            decisions=self.decisions,
         )
 
     @cached_property
-    def interview_agent(self) -> Agent[ProjectContext]:
-        from decks.agents.interview.factories import build_interview_agent
-
-        return build_interview_agent()
+    def writer_agent(self) -> Agent[ProjectContext, str]:
+        settings = self._settings
+        reviewer = self.reviewer if settings.reviewer_enabled else None
+        return build_writer_agent(
+            self.model,
+            SlideWriting(reviewer, self.prompts),
+            attempts=settings.writer_max_attempts,
+            concurrency=settings.writer_concurrency,
+        )
 
     @cached_property
-    def deck_agent(self) -> Agent[ProjectContext]:
-        from decks.agents.deck.factories import build_deck_agent
+    def interview_agent(self) -> Agent[ProjectContext, str | Question]:
+        return build_interview_agent(self.model)
 
-        return build_deck_agent()
+    @cached_property
+    def deck_agent(self) -> Agent[ProjectContext, str]:
+        return build_deck_agent(self.model, self.writer_agent)
 
     @cached_property
     def element_ai(self) -> ElementAiEditor:
-        from decks.agents.element.factories import build_element_agent
-
-        return ElementAiEditor(build_element_agent(), self.engine)
+        return ElementAiEditor(build_element_agent(self.model))
 
     @cached_property
     def image_describer(self) -> ImageDescriber:
-        from decks.agents.upload.factories import build_describe_agent
-
-        return ImageDescriber(build_describe_agent(), self.engine)
+        return ImageDescriber(build_describe_agent(self.model))
 
     @property
     def settings(self) -> Settings:
@@ -263,45 +172,23 @@ class Container:
         return defaultdict(asyncio.Lock)
 
     @cached_property
-    def job_stores(self) -> JobStores:
-        return JobStores.at(self._settings.projects_root / "runs.db")
-
-    @cached_property
-    def jobs(self) -> DeckJobs:
-        settings = self._settings
-        jobs = DeckJobs(
-            self.job_stores,
-            self.repositories,
-            self.slide_writer,
-            self.project_locks,
-            limits=RunLimits(
-                retry_seconds=settings.provider_retry_seconds,
-                run_tokens=settings.run_token_budget,
-                task_tokens=settings.task_token_budget,
-            ),
-            wake=lambda project_id: self.orchestrator.schedule(project_id),
-        )
-        self._stack.push_async_callback(jobs.shutdown)
-        return jobs
-
-    @cached_property
-    def orchestrator(self) -> Orchestrator:
-        orchestrator = Orchestrator(
-            self.runner,
-            self.jobs,
-            self.job_stores.inbox,
-            self.repositories,
-            writer=self.slide_writer,
-            locks=self.project_locks,
-        )
-        self._stack.push_async_callback(orchestrator.shutdown)
-        return orchestrator
+    def tasks(self) -> DelegationTasks:
+        """The writers that run or ran, in the memory of this process: run one worker."""
+        return DelegationTasks()
 
     @cached_property
     def runner(self) -> ProjectRunner:
         return ProjectRunner(
             self.interview_agent,
             self.deck_agent,
-            engine=self.deck_engine,
+            tasks=self.tasks,
+            history_limit=self._settings.history_limit,
             max_turns=self._settings.max_turns,
         )
+
+    async def recover(self) -> None:
+        """Put back to rest the projects whose writers a stopped process took with it."""
+        for project_id in await self.repositories.ids():
+            repos = await self.repositories.for_project(project_id)
+            if await repos.project.phase() == "generating":
+                await repos.project.set_phase(await repos.deck.resting_phase())

@@ -6,7 +6,7 @@
 
 ![Demo: create a deck, answer the interview, approve the plan, and watch the slides appear](docs/images/demo.gif)
 
-Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a plan. A slide writer agent then writes the HTML of each slide, with its own layout and diagrams. Rules and headless Chrome check each slide, and a reviewer judges it. You can then edit a slide in the browser, by hand or with an instruction in plain words.
+Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a plan. Slide writer agents then write the HTML of each slide, with its own layout and diagrams. Rules and headless Chrome check each slide, and a reviewer judges it. You can then edit a slide in the browser, by hand or with an instruction in plain words.
 
 ## Quick start
 
@@ -51,7 +51,7 @@ uv run python -m scripts.run_deck path/to/plan.json
 ## Contributing
 
 1. Read [CLAUDE.md](CLAUDE.md) and the rule file for your task in [docs/rules/](docs/rules/).
-2. Make your change. Add or update tests. Mirror the source layout in `tests/`.
+2. Make your change. Tests are optional. A test mirrors the source layout in `tests/`.
 3. Update the matching document in `docs/`.
 4. Run all checks. All of them must pass. GitHub Actions runs the same checks (`pre-commit` and
    `pytest`) on every push to `main` and every pull request to `main`:

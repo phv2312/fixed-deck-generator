@@ -11,10 +11,10 @@ Do these in order. They use one deck.
 | [1. Create a deck](./01-create-a-deck.md) | Make an empty deck from the start page. | No |
 | [2. Go from an idea to an approved plan](./02-idea-to-plan.md) | Tell the assistant what you want, change the plan, approve it. | Yes |
 | [3. Build the deck in the background](./03-build.md) | Watch the progress, reload, stop a write. | Yes |
-| [4. Add requests while the slides are written](./04-add-requests.md) | Change a slide that is in work, answer questions. | Yes |
+| [4. Add requests while the slides are written](./04-add-requests.md) | Change a slide that is in work. | Yes |
 | [5. Edit slides](./05-edit-slides.md) | Edit by hand, ask the AI, add and move slides. | Only the AI steps |
-| [6. Rebuild and keep your edits](./06-rebuild.md) | Build the deck again. Your hand edits stay. | Yes |
-| [7. Token budget and retry](./07-budget-and-retry.md) | Reach the budget, raise it, write a held slide again. | Yes |
+| [6. Write the deck again](./06-rebuild.md) | Write every slide again. | Yes |
+| [7. Token budget](./07-budget-and-retry.md) | Reach the budget and raise it. | Yes |
 
 ## Optional
 
@@ -28,7 +28,7 @@ Do these in order. They use one deck.
 
 | Scenario | What you do | Needs the LLM |
 |---|---|---|
-| [11. See what the system did](./11-see-what-happened.md) | Read the step log, run the audit, run the replay test. | No |
+| [11. See what the system did](./11-see-what-happened.md) | Read the step log, run the audit. | No |
 
 ## Before you start
 

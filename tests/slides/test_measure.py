@@ -15,55 +15,55 @@ def slide(body: str) -> SlideHtml:
     return SlideHtml(text=frame.format(body))
 
 
-async def issues(*slides: SlideHtml) -> list[set[str]]:
-    found = await LayoutMeasurer(Chrome(), DeckPages()).measure(list(slides), "green")
+async def issues(chrome: Chrome, *slides: SlideHtml) -> list[set[str]]:
+    found = await LayoutMeasurer(chrome, DeckPages()).measure(list(slides), "green")
     return [{i.code for i in one} for one in found]
 
 
-async def test_a_clean_slide_has_no_layout_issue() -> None:
+async def test_a_clean_slide_has_no_layout_issue(chrome: Chrome) -> None:
     box = BOX.format(top=140, w=300, h=40)
-    assert await issues(slide(f'<div class="abs" {box}>fine</div>')) == [set()]
+    assert await issues(chrome, slide(f'<div class="abs" {box}>fine</div>')) == [set()]
 
 
-async def test_text_that_outgrows_its_box_is_reported() -> None:
+async def test_text_that_outgrows_its_box_is_reported(chrome: Chrome) -> None:
     long = "word " * 200
     box = BOX.format(top=130, w=300, h=60)
-    [found] = await issues(slide(f'<div class="abs" {box}>{long}</div>'))
+    [found] = await issues(chrome, slide(f'<div class="abs" {box}>{long}</div>'))
     assert "overflow" in found
 
 
-async def test_content_in_the_takeaway_zone_is_reported() -> None:
+async def test_content_in_the_takeaway_zone_is_reported(chrome: Chrome) -> None:
     box = BOX.format(top=590, w=300, h=40)
-    [found] = await issues(slide(f'<div class="abs" {box}>low</div>'))
+    [found] = await issues(chrome, slide(f'<div class="abs" {box}>low</div>'))
     assert "takeaway-zone" in found
 
 
-async def test_overlapping_texts_are_reported() -> None:
+async def test_overlapping_texts_are_reported(chrome: Chrome) -> None:
     a = BOX.format(top=140, w=300, h=40)
     b = BOX.format(top=150, w=300, h=40)
     [found] = await issues(
-        slide(f'<div class="abs" {a}>first</div><div class="abs" {b}>second</div>')
+        chrome, slide(f'<div class="abs" {a}>first</div><div class="abs" {b}>second</div>')
     )
     assert "text-overlap" in found
 
 
-async def test_the_slides_of_one_page_are_measured_apart() -> None:
+async def test_the_slides_of_one_page_are_measured_apart(chrome: Chrome) -> None:
     box = BOX.format(top=590, w=300, h=40)
     bad = slide(f'<div class="abs" {box}>low</div>')
     good = slide("")
-    first, second = await issues(good, bad)
+    first, second = await issues(chrome, good, bad)
     assert first == set()
     assert "takeaway-zone" in second
 
 
-async def test_a_second_or_nested_slide_element_is_not_counted_as_a_slide() -> None:
+async def test_a_second_or_nested_slide_element_is_not_counted_as_a_slide(chrome: Chrome) -> None:
     nested = slide('<div class="slide">inner</div>')
     twice = SlideHtml(text=slide("").text * 2)
 
     box = BOX.format(top=590, w=300, h=40)
     low = slide(f'<div class="abs" {box}>low</div>')
 
-    *_, last = await issues(nested, twice, low)
+    *_, last = await issues(chrome, nested, twice, low)
 
     assert "takeaway-zone" in last
 
@@ -74,8 +74,8 @@ def overlay(path: str) -> SlideHtml:
     return slide(svg.format(path))
 
 
-async def test_a_full_page_drawing_is_judged_by_what_it_draws() -> None:
-    clear, low = await issues(overlay("M100 300 L400 300"), overlay("M100 300 L400 660"))
+async def test_a_full_page_drawing_is_judged_by_what_it_draws(chrome: Chrome) -> None:
+    clear, low = await issues(chrome, overlay("M100 300 L400 300"), overlay("M100 300 L400 660"))
 
     assert clear == set()
     assert "takeaway-zone" in low

@@ -1,15 +1,12 @@
 import inspect
-from dataclasses import replace
 from io import BytesIO
 
 import pytest
-from agents.testing import ScriptedModel, assistant_message
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from httpx import AsyncClient, Response
 from PIL import Image
 
-from decks.agents.engine.openai_engine import OpenAIEngine
 from decks.agents.upload.factories import build_describe_agent
 from decks.agents.upload.services import ImageDescriber
 from decks.api.uploads import router as uploads_router
@@ -19,6 +16,7 @@ from decks.api.uploads.services import UploadService
 from decks.container import Container
 from decks.models.usage import TokenUsage
 from decks.settings import Settings
+from tests.agents.scripted import ScriptedModel
 
 
 def picture(fmt: str = "PNG", size: tuple[int, int] = (40, 20), **save: object) -> bytes:
@@ -29,9 +27,7 @@ def picture(fmt: str = "PNG", size: tuple[int, int] = (40, 20), **save: object) 
 
 def use_model(app: FastAPI, *replies: str) -> None:
     container: Container = app.state.container
-    model = ScriptedModel([[assistant_message(reply)] for reply in replies])
-    config = replace(container.run_config, model=model, tracing_disabled=True)
-    describer = ImageDescriber(build_describe_agent(), OpenAIEngine(config))
+    describer = ImageDescriber(build_describe_agent(ScriptedModel(replies)))
     app.dependency_overrides[get_upload_service] = lambda: UploadService(
         container.repositories,
         describer,

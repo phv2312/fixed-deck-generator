@@ -1,14 +1,9 @@
 from pathlib import Path
 
 import pytest
-from agents import OpenAIResponsesModel
-from pydantic import ValidationError
 
-from decks.agents.engine.claude_engine import ClaudeEngine
-from decks.agents.engine.openai_engine import OpenAIEngine
-from decks.agents.trace_log import TraceLog
 from decks.container import Container
-from decks.settings import AgentBackend, Settings
+from decks.settings import Settings
 from decks.slides.chrome import Chrome
 
 
@@ -24,20 +19,14 @@ def settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Settings:
     return Settings()
 
 
-async def test_reasoning_effort_default_is_unset(settings: Settings) -> None:
-    async with Container(settings) as container:
-        assert container.run_config.model_settings is None
-
-
-async def test_reasoning_effort_reaches_run_config(
+async def test_reasoning_effort_reaches_the_model_only_when_set(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    async with Container(settings) as container:
+        assert "openai_reasoning_effort" not in (container.model.settings or {})
     monkeypatch.setenv("AZURE_OPENAI_REASONING_EFFORT", "none")
     async with Container(Settings()) as container:
-        model_settings = container.run_config.model_settings
-    assert model_settings is not None
-    assert model_settings.reasoning is not None
-    assert model_settings.reasoning.effort == "none"
+        assert container.model.settings == {"openai_reasoning_effort": "none"}
 
 
 async def test_close_closes_the_azure_client(settings: Settings) -> None:
@@ -64,10 +53,10 @@ async def test_the_slide_services_are_shared(
 ) -> None:
     monkeypatch.setattr(Chrome, "find", staticmethod(lambda: "/bin/chrome"))
     async with Container(settings) as container:
-        assert container.slide_writer is container.slide_writer
+        assert container.writer_agent is container.writer_agent
         assert container.chrome is container.chrome
         assert container.element_ai is container.element_ai
-        assert container.slide_writer.checker is container.checker
+        assert container.tasks is container.tasks
 
 
 async def test_the_writer_settings_have_defaults_and_read_the_environment(
@@ -86,16 +75,11 @@ async def test_the_writer_settings_have_defaults_and_read_the_environment(
 async def test_the_reviewer_uses_its_own_deployment_or_the_one_of_the_writer(  # FR-19
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(Chrome, "find", staticmethod(lambda: "/bin/chrome"))
     async with Container(settings) as container:
-        assert container.reviewer._engine is container.engine
+        assert container.reviewer_model is container.model
     monkeypatch.setenv("AZURE_OPENAI_REVIEWER_DEPLOYMENT", "judge")
     async with Container(Settings()) as container:
-        engine = container.reviewer._engine
-        assert isinstance(engine, OpenAIEngine)
-        model = engine._run_config.model
-        assert isinstance(model, OpenAIResponsesModel)
-        assert (model.model, container.openai_model.model) == ("judge", "gpt")
+        assert (container.reviewer_model.model_name, container.model.model_name) == ("judge", "gpt")
 
 
 @pytest.fixture
@@ -109,26 +93,19 @@ def claude(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> pytest.Monkey
 
 
 async def test_claude_is_the_default_and_needs_no_azure(claude: pytest.MonkeyPatch) -> None:
-    claude.setenv("DECKS_CLAUDE_HARD_MODEL", "opus")
     async with Container(Settings()) as container:
-        engines = [container.engine, container.deck_engine, container.reviewer._engine]
-        assert all(isinstance(e, ClaudeEngine) for e in engines)
-        assert (container.models.normal, container.models.hard) == ("sonnet", "opus")
-        assert container.slide_writer is not None and container.runner is not None
+        assert container.model.model_name == "sonnet"
+        assert container.writer_agent is not None and container.runner is not None
     assert "azure_client" not in vars(container)
 
 
-@pytest.mark.parametrize("backend", list(AgentBackend))
-async def test_each_backend_has_an_engine(settings: Settings, backend: AgentBackend) -> None:
-    chosen = settings.model_copy(update={"agent_backend": backend})
-    async with Container(chosen) as container:
-        assert container.engine.KEY is backend
-
-
-def test_a_tape_needs_the_openai_backend(claude: pytest.MonkeyPatch) -> None:
-    claude.setenv("DECKS_TAPE_FILE", "tape.jsonl")
-    with pytest.raises(ValidationError, match="DECKS_TAPE_FILE"):
-        Settings()
+async def test_a_project_left_generating_goes_back_to_rest(settings: Settings) -> None:
+    async with Container(settings) as container:
+        repos = await container.repositories.create("p", "Demo")
+        await repos.project.set_phase("generating")
+    async with Container(settings) as container:
+        repos = await container.repositories.for_project("p")
+        assert await repos.project.phase() == "approved"
 
 
 async def test_the_old_name_of_the_reviewer_switch_still_turns_it_off(
@@ -139,30 +116,3 @@ async def test_the_old_name_of_the_reviewer_switch_still_turns_it_off(
     monkeypatch.delenv("DECKS_CRITIC_ENABLED")
     Path(".env").write_text("DECKS_CRITIC_ENABLED=false\n")
     assert not Settings().reviewer_enabled
-
-
-@pytest.mark.parametrize(("tape", "reviewed"), [(None, True), ("tape.jsonl", False)])
-async def test_a_recorded_session_is_written_as_the_replay_reads_it(  # FR-29
-    settings: Settings, monkeypatch: pytest.MonkeyPatch, tape: str | None, *, reviewed: bool
-) -> None:
-    if tape:
-        monkeypatch.setenv("DECKS_TAPE_FILE", tape)
-
-    async with Container(Settings()) as container:
-        writer = container.slide_writer
-
-    assert (writer._reviewer is not None) is reviewed
-
-
-async def test_traces_are_logged_here_and_sent_nowhere(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    processors: list[object] = []
-    monkeypatch.setattr("decks.container.set_trace_processors", processors.extend)
-
-    async with Container(settings) as container:
-        run_config = container.run_config
-
-    assert [type(p) for p in processors] == [TraceLog]  # no exporter of the SDK is left
-    assert not run_config.tracing_disabled
-    assert not run_config.trace_include_sensitive_data

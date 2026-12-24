@@ -6,7 +6,6 @@ import { BuildChecklist } from "@/features/interview";
 import type { Phase } from "@/features/projects";
 import { CancelRunButton, isBusy, RunNotice, runProgress } from "@/features/runs";
 import { BuiltDeck } from "@/pages/project/BuiltDeck";
-import { QuestionBox } from "@/pages/project/QuestionBox";
 import { useDeckRun } from "@/pages/project/useDeckRun";
 import { PAGE_TEXTS } from "@/pages/texts";
 
@@ -36,18 +35,12 @@ function Building({ projectId, progress, chatToggle }: { projectId: string; prog
 export function DeckPane({ projectId, phase, locked, chatToggle }: DeckPaneProps): React.JSX.Element {
   const texts = PAGE_TEXTS.deck;
   const { run, refresh } = useDeckRun(projectId, phase);
-  const busy = locked || (run?.orchestrating ?? false);
-  const notice = (
-    <>
-      <RunNotice projectId={projectId} run={run} locked={busy} onRetried={refresh} />
-      <QuestionBox projectId={projectId} locked={busy} poll={isBusy(run)} onAnswered={refresh} />
-    </>
-  );
+  const notice = <RunNotice projectId={projectId} run={run} onCancelled={refresh} />;
   if (phase === "generated") {
     return (
       <div className="flex h-full min-h-0 flex-col gap-2">
         {notice}
-        <div className="min-h-0 flex-1"><BuiltDeck projectId={projectId} locked={busy} chatToggle={chatToggle} onAsked={refresh} /></div>
+        <div className="min-h-0 flex-1"><BuiltDeck projectId={projectId} locked={locked} chatToggle={chatToggle} /></div>
       </div>
     );
   }
@@ -60,11 +53,11 @@ export function DeckPane({ projectId, phase, locked, chatToggle }: DeckPaneProps
       </div>
     );
   }
-  const running = run?.status === "running";
+  const running = isBusy(run);
   return (
     <Building
       projectId={projectId}
-      progress={running ? runProgress(run) : null}
+      progress={run && running ? runProgress(run) : null}
       chatToggle={running ? <>{chatToggle}<CancelRunButton projectId={projectId} onDone={refresh} /></> : chatToggle}
     />
   );

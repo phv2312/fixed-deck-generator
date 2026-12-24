@@ -10,7 +10,7 @@ from decks.models.memory import ProjectMemory
 from decks.models.usage import ProjectUsage
 from decks.repos.assets import AssetRepository
 from decks.repos.base import ModelRepository
-from decks.repos.chat import ChatRepository
+from decks.repos.conversation import ConversationRepository
 from decks.repos.deck import DeckRepository
 from decks.repos.exceptions import ProjectNotFoundError
 from decks.repos.memory import MemoryRepository
@@ -34,7 +34,7 @@ class Repos:
     project: ProjectRepository
     plan: PlanRepository
     deck: DeckRepository
-    chat: ChatRepository
+    conversation: ConversationRepository
     assets: AssetRepository
     usage: UsageRepository
     memory: MemoryRepository
@@ -53,6 +53,7 @@ class ProjectRepositories:
         self._token_budget = token_budget
         self._usage_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._memory_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._deck_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def for_project(self, project_id: str, *, must_exist: bool = True) -> Repos:
         if not project_id or project_id.startswith(".") or {"/", "\\"} & set(project_id):
@@ -68,8 +69,8 @@ class ProjectRepositories:
                 ModelRepository(BuildState, storage, STATE_FILE),
             ),
             plan=PlanRepository(storage, PLAN_FILE),
-            deck=DeckRepository(storage, DECK_FILE),
-            chat=ChatRepository(project_id, storage),
+            deck=DeckRepository(storage, DECK_FILE, self._deck_locks[project_id]),
+            conversation=ConversationRepository(storage),
             assets=AssetRepository(storage),
             usage=UsageRepository(
                 project_id,
@@ -112,7 +113,7 @@ class ProjectRepositories:
 
 __all__ = [
     "AssetRepository",
-    "ChatRepository",
+    "ConversationRepository",
     "DeckRepository",
     "MemoryRepository",
     "ModelRepository",

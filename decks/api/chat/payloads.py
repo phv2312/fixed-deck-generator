@@ -31,7 +31,7 @@ class ToolCallResponse(BaseModel):
         description="`done` when the call has an output. Without one: `running` during a turn, "
         "else `error` (the turn stopped before the call finished)."
     )
-    duration_ms: int | None = Field(description="Run time in ms. Null: chat.json does not keep it.")
+    duration_ms: int | None = Field(description="Run time in ms. Null: the chat does not keep it.")
 
     @classmethod
     def from_call(cls, call: ToolCall) -> Self:

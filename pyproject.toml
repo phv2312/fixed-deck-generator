@@ -6,12 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "anyio>=4.16",
-    "claude-agent-sdk>=0.2.202",
     "fastapi>=0.165.0",
     "jinja2>=3.1.6",
-    "openai-agents>=0.25.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.3",
+    "pydantic-ai-harness==1.0.0",
+    "pydantic-ai-slim[claude-agent,openai]==2.84.0",
     "pydantic-settings>=2.16.3",
     "python-multipart>=0.0.34",
     "structlog>=26.1.0",
@@ -84,7 +84,7 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Models and errors do not import the agents SDK"
+name = "Models and errors do not import Pydantic AI"
 type = "forbidden"
 source_modules = [
     "decks.exceptions",
@@ -95,7 +95,18 @@ source_modules = [
     "decks.agents.exceptions",
     "decks.repos.exceptions",
 ]
-forbidden_modules = ["agents"]
+forbidden_modules = ["pydantic_ai"]
+
+[[tool.importlinter.contracts]]
+name = "The domain does not import Pydantic AI"
+type = "forbidden"
+source_modules = [
+    "decks.models",
+    "decks.storages",
+    "decks.limits",
+    "decks.settings",
+]
+forbidden_modules = ["pydantic_ai", "pydantic_ai_harness"]
 
 [[tool.importlinter.contracts]]
 name = "The run context is a leaf of the agent layer"
@@ -103,7 +114,6 @@ type = "forbidden"
 source_modules = ["decks.agents.context"]
 forbidden_modules = [
     "decks.agents.deck",
-    "decks.agents.engine",
     "decks.agents.interview",
     "decks.agents.element",
 ]
@@ -118,7 +128,7 @@ forbidden_modules = ["decks.slides", "decks.agents"]
 name = "The slide engine does not import the web layer or the agents"
 type = "forbidden"
 source_modules = ["decks.slides"]
-forbidden_modules = ["decks.api", "decks.agents", "decks.repos", "agents"]
+forbidden_modules = ["decks.api", "decks.agents", "decks.repos"]
 
 [[tool.importlinter.contracts]]
 name = "Core code does not import the web layer"

@@ -1,4 +1,3 @@
-from decks.agents.events import EventSink
 from decks.agents.interview.services.advisor import PlanAdvisor
 from decks.agents.interview.services.interview import InterviewService
 from decks.agents.runner import INTERVIEW_PHASES
@@ -22,13 +21,13 @@ class PlanService:
         phase = plan.phase(await repos.project.phase())
         if phase not in INTERVIEW_PHASES:
             raise PlanLockedError(project_id, phase)
-        await InterviewService(repos.plan, EventSink()).approve()
+        await InterviewService(repos.plan).approve()
         return await self._snapshot(repos)
 
     async def _snapshot(self, repos: Repos) -> PlanSnapshot:
         plan = await repos.plan.get()
         phase = plan.phase(await repos.project.phase())
-        transcript = ChatTranscript(await repos.chat.get_items())
+        transcript = await ChatTranscript.load(repos)
         return PlanSnapshot(
             plan=plan,
             phase=phase,
