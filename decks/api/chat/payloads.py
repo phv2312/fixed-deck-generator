@@ -27,15 +27,11 @@ class ToolCallResponse(BaseModel):
 
     id: str = Field(description="Id of the tool call.")
     name: str = Field(description="Name of the tool.")
-    status: ToolStatus = Field(
-        description="`done` when the call has an output. Without one: `running` during a turn, "
-        "else `error` (the turn stopped before the call finished)."
-    )
-    duration_ms: int | None = Field(description="Run time in ms. Null: the chat does not keep it.")
+    status: ToolStatus = Field(description="`done` when the call has an output, else `error`.")
 
     @classmethod
     def from_call(cls, call: ToolCall) -> Self:
-        return cls(id=call.id, name=call.name, status=call.status, duration_ms=call.duration_ms)
+        return cls(id=call.id, name=call.name, status=call.status)
 
 
 class ChatMessageResponse(BaseModel):
@@ -65,7 +61,6 @@ class ChatHistoryResponse(BaseModel):
     """Response body for the chat of a project: the whole transcript, oldest message first."""
 
     messages: list[ChatMessageResponse] = Field(description="The messages, oldest first.")
-    running: bool = Field(description="Whether a chat turn runs now.")
     pending_question: QuestionResponse | None = Field(
         description="The question that waits for an answer, or null."
     )
@@ -75,7 +70,6 @@ class ChatHistoryResponse(BaseModel):
         pending = transcript.pending_question
         return cls(
             messages=[ChatMessageResponse.from_message(m) for m in transcript.messages],
-            running=transcript.running,
             pending_question=QuestionResponse.from_question(pending)
             if pending is not None
             else None,

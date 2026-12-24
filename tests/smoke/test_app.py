@@ -4,10 +4,10 @@ import pytest
 
 from decks.agents.deck.factories import build_writer_agent
 from decks.agents.deck.prompts import DeckPrompts
-from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.writing import SlideWriting
 from decks.container import Container
 from decks.settings import Settings
+from decks.slides.measure import LayoutMeasurer
 from tests.api import chat, running_app, writers_done
 from tests.smoke.scripted import ScriptedModel, tool_call
 
@@ -28,10 +28,7 @@ async def test_a_deck_goes_from_chat_to_slides(settings: Settings) -> None:
     slide = {"purpose": "open", "title": "Hello", "content": {"summary": "A greeting."}}
     model = ScriptedModel(
         [
-            tool_call(
-                "set_meta",
-                {"keys": ["audience", "slide_count", "theme"], "values": ["team", "1", "green"]},
-            ),
+            tool_call("set_meta", {"audience": "team", "theme": "green"}),
             tool_call("add_plan_slides", {"slides": [slide]}),
             "The plan is ready.",
             tool_call("delegate_task", {"agent_name": "slide-writer", "task": "Write slide p1."}),
@@ -39,8 +36,8 @@ async def test_a_deck_goes_from_chat_to_slides(settings: Settings) -> None:
         ]
     )
     writer = ScriptedModel([tool_call("save_slide", {"slide_id": "p1", "html": SECTION})])
-    checker = create_autospec(SlideChecker, instance=True)
-    checker.check_all.side_effect = lambda slides, theme: [[] for _ in slides]
+    checker = create_autospec(LayoutMeasurer, instance=True)
+    checker.measure.side_effect = lambda slides, theme: [[] for _ in slides]
 
     async with running_app(settings) as (app, client):
         vars(app.state.container).update(

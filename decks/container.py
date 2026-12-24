@@ -19,8 +19,8 @@ from decks.agents.deck.factories import (
     build_writer_agent,
 )
 from decks.agents.deck.prompts import DeckPrompts
-from decks.agents.deck.services.checker import SlideChecker
 from decks.agents.deck.services.reviewer import SlideReviewer
+from decks.agents.deck.services.writer_tasks import WriterTasks
 from decks.agents.deck.services.writing import SlideWriting
 from decks.agents.element.factories import build_element_agent
 from decks.agents.element.services import ElementAiEditor
@@ -46,7 +46,6 @@ class Container:
 
     async def __aenter__(self) -> Self:
         await self._stack.enter_async_context(self.tasks.opened())
-        await self.recover()
         return self
 
     async def __aexit__(self, *exc: object) -> None:
@@ -115,8 +114,8 @@ class Container:
         return DeckPages()
 
     @cached_property
-    def checker(self) -> SlideChecker:
-        return SlideChecker(LayoutMeasurer(self.chrome, self.pages))
+    def checker(self) -> LayoutMeasurer:
+        return LayoutMeasurer(self.chrome, self.pages)
 
     @cached_property
     def reviewer(self) -> SlideReviewer:
@@ -177,6 +176,10 @@ class Container:
         return DelegationTasks()
 
     @cached_property
+    def writer_tasks(self) -> WriterTasks:
+        return WriterTasks(self.tasks)
+
+    @cached_property
     def runner(self) -> ProjectRunner:
         return ProjectRunner(
             self.interview_agent,
@@ -185,10 +188,3 @@ class Container:
             history_limit=self._settings.history_limit,
             max_turns=self._settings.max_turns,
         )
-
-    async def recover(self) -> None:
-        """Put back to rest the projects whose writers a stopped process took with it."""
-        for project_id in await self.repositories.ids():
-            repos = await self.repositories.for_project(project_id)
-            if await repos.project.phase() == "generating":
-                await repos.project.set_phase(await repos.deck.resting_phase())

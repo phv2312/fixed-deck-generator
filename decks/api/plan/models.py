@@ -6,11 +6,10 @@ from decks.models.plan import Plan
 
 
 class PlanSnapshot(BaseModel):
-    """The plan of a project, the phase, the plan issues and the question that waits."""
+    """The plan of a project, the phase and the question that waits."""
 
     plan: Plan
     phase: Phase
-    issues: list[str]
     pending_question: Question | None
 
     @property

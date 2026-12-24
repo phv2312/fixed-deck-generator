@@ -2,7 +2,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from decks import limits
@@ -65,11 +65,8 @@ class Settings(BaseSettings):
     writer_max_attempts: int = Field(default=limits.WRITER_ATTEMPTS.value, gt=0)
     # Slides that the writer makes at once
     writer_concurrency: int = Field(default=limits.WRITER_CONCURRENCY.value, gt=0)
-    # A model looks at each slide that is written. `DECKS_CRITIC_ENABLED` is the old name.
-    reviewer_enabled: bool = Field(
-        default=True,
-        validation_alias=AliasChoices("DECKS_REVIEWER_ENABLED", "DECKS_CRITIC_ENABLED"),
-    )
+    # A model looks at each slide that is written.
+    reviewer_enabled: bool = True
     agent_backend: AgentBackend = AgentBackend.CLAUDE
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
     azure: AzureOpenAISettings | None = None  # read only for the openai backend

@@ -12,14 +12,14 @@ The writer is an agent with one tool, `read_brief`, and one output, `save_slide`
 sequenceDiagram
     participant W as Writer agent
     participant S as SlideWriting
-    participant K as SlideChecker
+    participant K as LayoutMeasurer
     participant C as SlideReviewer
     W->>S: read_brief(slide id)
     S-->>W: plan slide, outline, theme, pictures, directives, current HTML
-    loop until no error, or the tries end
+    loop until no issue, or the tries end
         W->>S: save_slide(slide id, html)
         S->>K: Chrome measure
-        opt no error and the reviewer is on
+        opt no issue and the reviewer is on
             S->>C: PNG and brief of the slide
         end
         S-->>W: the issues, as a retry
@@ -32,10 +32,11 @@ sequenceDiagram
 | `SlideHtml.parse` | None | Always. HTML with no `<section>` goes back to the writer. |
 | Picture check (`SlideBrief.picture_issues`) | None | Always. The slide must show its picture. |
 | `LayoutMeasurer` | Chrome | Always. |
-| `SlideReviewer` | One model call with an image | The earlier steps found no error, and `reviewer_enabled` is true. |
+| `SlideReviewer` | One model call with an image | The earlier steps found no issue, and `reviewer_enabled` is true. |
 
-- Each `fix` finding of the [reviewer](review.md) is an `error` issue.
-- A slide with errors goes back to the writer, up to `writer_max_attempts` (3) tries. The last try is saved with its problems: a slide with a flaw beats no slide.
+- Each finding of the [reviewer](review.md) is an issue.
+- A slide with issues goes back to the writer, up to `writer_max_attempts` (3) tries. The last try is saved with its problems: a slide with a flaw beats no slide.
+- When Chrome fails, the slide is saved without a check, and the log says so.
 - A save holds the deck lock of the project (`DeckRepository.lock`), which the editor also takes. The slides keep the order of the plan.
 - A transient error of the model service is tried again (`RetryOnModelErrors`, `WRITER_MODEL_TRIES`).
 

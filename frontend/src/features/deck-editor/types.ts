@@ -19,12 +19,12 @@ export interface RawDeck {
   slides: { id: string }[];
 }
 
-export type AddMode = "blank" | "duplicate" | "ai";
+export type AddMode = "blank" | "duplicate";
 
 /** One edit of the deck. The hook adds the base revision. */
 export type EditOp =
   | { kind: "save"; slide: number; html: string }
-  | { kind: "add"; mode: AddMode; index: number; instruction?: string }
+  | { kind: "add"; mode: AddMode; index: number }
   | { kind: "move"; slide: number; to: number }
   | { kind: "remove"; slide: number };
 

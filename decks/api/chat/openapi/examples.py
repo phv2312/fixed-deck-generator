@@ -34,13 +34,11 @@ class ChatExamples:
                         id="call_1",
                         name="ask_user_question",
                         status="done",
-                        duration_ms=None,
                     )
                 ],
                 question=QUESTION,
             ),
         ],
-        running=False,
         pending_question=QUESTION,
     )
     STREAM: ClassVar[str] = (

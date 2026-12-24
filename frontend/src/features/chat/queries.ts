@@ -3,19 +3,16 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { getChat, getUploads, uploadPicture } from "@/features/chat/api";
 import type { ChatHistory, Upload } from "@/features/chat/types";
 
-const POLL_MS = 2000;
-
 export const chatKeys = {
   history: (projectId: string) => ["chat", projectId, "history"] as const,
   uploads: (projectId: string) => ["chat", projectId, "uploads"] as const,
 };
 
-/** The chat history. It polls while a turn runs that this tab did not start. */
+/** The chat history. */
 export function useChat(projectId: string): ReturnType<typeof useQuery<ChatHistory>> {
   return useQuery({
     queryKey: chatKeys.history(projectId),
     queryFn: ({ signal }) => getChat(projectId, signal),
-    refetchInterval: (query) => (query.state.data?.running ? POLL_MS : false),
   });
 }
 

@@ -1,13 +1,11 @@
 import re
-from typing import Self, get_args
+from typing import Self
 
 from pydantic import BaseModel, Field
 
-from decks.models.build import BUILD_PHASES, Phase
-from decks.models.exceptions import InvalidSlideCountError, InvalidThemeError
+from decks.models.build import Phase
+from decks.models.slides import Deck
 from decks.models.theme import DEFAULT_THEME, ThemeName
-
-REQUIRED_META = ("audience", "slide_count", "theme")
 
 _UPLOAD_PATH = re.compile(r"(?:^|/)assets/(u\d+)\.(?:png|jpg)$")
 
@@ -103,12 +101,12 @@ class PlannedSlideInput(BaseModel):
 
 
 class Plan(BaseModel):
-    """Everything collected before the build: theme, meta facts and slide drafts."""
+    """Everything collected before the build: theme, audience and slide drafts."""
 
     revision: int = 0
     approved: bool = False
     theme: ThemeName | None = None
-    meta: dict[str, str] = Field(default_factory=dict)
+    audience: str = ""
     slides: list[PlannedSlide] = Field(default_factory=list)
 
     @property
@@ -117,9 +115,8 @@ class Plan(BaseModel):
 
     @property
     def meta_gaps(self) -> list[str]:
-        """Required facts that are not set. The theme is a field, not a ``meta`` entry."""
-        values = {**self.meta, "theme": self.theme}
-        return [key for key in REQUIRED_META if not values.get(key)]
+        """Required facts that are not set."""
+        return [name for name in ("audience", "theme") if not getattr(self, name)]
 
     @property
     def missing(self) -> list[str]:
@@ -183,27 +180,12 @@ class Plan(BaseModel):
     def _position(self, slide_id: str) -> int:
         return [s.id for s in self.slides].index(slide_id)
 
-    def phase(self, stored: Phase) -> Phase:
-        """The phase of the project. ``stored`` is the phase that the build wrote."""
-        if stored in BUILD_PHASES:
-            return stored
+    def phase(self, deck: Deck | None = None, *, writing: bool = False) -> Phase:
+        """The phase of the project. ``writing`` says that writers run now."""
         if self.approved:
-            return "approved"
+            if writing and any(deck is None or not deck.slide(s.id) for s in self.slides):
+                return "generating"
+            return "generated" if deck else "approved"
         if self.revision == 0:
             return "draft"
         return "interviewing" if self.missing else "review"
-
-    def add_meta(self, key: str, value: str) -> Self:
-        if key == "theme":
-            allowed = list(get_args(ThemeName))
-            if value not in allowed:
-                raise InvalidThemeError(value, allowed)
-            return self.model_copy(update={"theme": value})
-        if key == "slide_count" and not (value.isdecimal() and int(value) > 0):
-            raise InvalidSlideCountError(value)
-        return self.model_copy(update={"meta": {**self.meta, key: value}})
-
-    def remove_meta(self, key: str) -> Self:
-        if key == "theme":
-            return self.model_copy(update={"theme": None})
-        return self.model_copy(update={"meta": {k: v for k, v in self.meta.items() if k != key}})

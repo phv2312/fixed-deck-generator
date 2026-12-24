@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef } from "react";
 
 import { sendMessage } from "@/features/chat/api";
-import { refreshChat, useChat } from "@/features/chat/queries";
+import { refreshChat } from "@/features/chat/queries";
 import type { StreamEvent } from "@/features/chat/types";
 import { INITIAL_TURN, turnReducer, type TurnState } from "@/features/chat/turnReducer";
 import { ApiError } from "@/shared/api";
@@ -30,7 +30,6 @@ function errorCodeOf(error: unknown): string {
 /** Send chat messages and follow the turn that answers them. */
 export function useChatTurn({ projectId, onEvent, onError }: Options): ChatTurn {
   const client = useQueryClient();
-  const history = useChat(projectId);
   const [state, dispatch] = useReducer(turnReducer, INITIAL_TURN);
   const abort = useRef<AbortController | null>(null);
 
@@ -61,6 +60,6 @@ export function useChatTurn({ projectId, onEvent, onError }: Options): ChatTurn 
     }
   };
 
-  const busy = state.live !== null || (history.data?.running ?? false);
+  const busy = state.live !== null;
   return { ...state, busy, send };
 }

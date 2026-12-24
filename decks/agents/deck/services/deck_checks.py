@@ -23,7 +23,7 @@ class DeckChecks:
 
     async def set_theme(self, theme: ThemeName) -> CheckReport:
         """Set the theme of the plan and the deck, and check every slide in it."""
-        plan = await self._plan.commit((await self._plan.get()).add_meta("theme", theme))
+        plan = await self._plan.commit((await self._plan.get()).model_copy(update={"theme": theme}))
         deck = await self._deck.find()
         if deck is None:
             return CheckReport.of([])
@@ -33,7 +33,7 @@ class DeckChecks:
     async def check(self, slides: list[Slide], theme: ThemeName) -> CheckReport:
         """The layout problems of ``slides``."""
         sections = [SlideHtml(text=s.html) for s in slides]
-        checks = await self._checker.check_all(sections, theme)
+        checks = await self._checker.measure(sections, theme)
         return CheckReport.of(
             [SlideIssue.of(s.id, i) for s, found in zip(slides, checks, strict=True) for i in found]
         )

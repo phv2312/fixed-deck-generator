@@ -26,11 +26,10 @@ flowchart LR
 | Class | Job | Code in `decks/slides/` |
 |---|---|---|
 | `SlideHtml` | Holds one section. Cuts it from a model reply. | `models.py` |
-| `Issue` | One problem: `code`, `message`, `severity` (`error` or `warning`). | `models.py` |
+| `Issue` | One problem: `code` and `message`. | `models.py` |
 | `LayoutMeasurer` | Lays slides out in Chrome and reports the layout problems. | `measure.py` |
 | `SlideRenderer` | Makes a 1280 by 720 PNG of one slide. | `render.py` |
 | `DeckPages` | Makes the full page from sections and a theme. | `pages.py` |
-| `SlideChecker` | Runs the measure. It is in `decks/agents/deck/services/checker.py`. | `../agents/deck/services/checker.py` |
 | `Chrome` | Starts headless Chrome. Finds it with `CHROME_PATH` or on the system. | `chrome.py` |
 
 ## The contract
@@ -42,7 +41,7 @@ The writer prompt (`decks/agents/deck/templates/slide_writer.j2`) tells the mode
 | Root | Exactly one `<section>`, with the class `slide`. `slide tint` is a cover. `slide dark` is a closing. | `SlideHtml.parse` |
 | Canvas | 1280 by 720 px. Boxes use class `abs` and `left`, `top`, `width`, `height` in `style`. A box must stay inside the canvas. | Chrome measure |
 | Zones | The title is `<div class="t">`. The takeaway bar is `<div class="take">`. Nothing else may enter the takeaway zone. | Chrome measure (zone) |
-| Frame | A slide that is not `tint` or `dark` needs a title and a takeaway. A `tint` or `dark` slide has no takeaway. | Prompt |
+| Frame | A slide that is not `tint` or `dark` needs a title. Its takeaway is optional: the writer adds it only when the plan slide has a `summary`. A `tint` or `dark` slide has no takeaway. | Prompt |
 | Colors | Only `var(--token)`. No hex, `rgb()` or `hsl()`. | Prompt |
 | Text | Each text is an HTML element. No `<text>` or `<tspan>` inside `<svg>`. The smallest font is 12 px. | Chrome measure (font size only) |
 | Tables | A real `<table class="k">`. | Prompt |
@@ -66,7 +65,7 @@ flowchart TD
     Reviewer --> Done[Slide is accepted]
 ```
 
-A step runs only when the earlier steps found no error. `SlideChecker` (`decks/agents/deck/services/checker.py`) runs the measure.
+A step runs only when the earlier steps found no error. `LayoutMeasurer` (`decks/slides/measure.py`) runs the measure.
 
 ## Rules that must stay true
 

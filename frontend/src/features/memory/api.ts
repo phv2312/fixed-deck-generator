@@ -10,11 +10,3 @@ export function getMemory(projectId: string, signal?: AbortSignal): Promise<Memo
 export function setDirectives(projectId: string, directives: string[]): Promise<Memory> {
   return apiRequest<Memory>(`${base(projectId)}/directives`, { method: "PUT", body: { directives } });
 }
-
-export function addKnowledge(projectId: string, text: string, source: string): Promise<Memory> {
-  return apiRequest<Memory>(`${base(projectId)}/knowledge`, { method: "POST", body: { text, source } });
-}
-
-export function removeKnowledge(projectId: string, entryId: string): Promise<Memory> {
-  return apiRequest<Memory>(`${base(projectId)}/knowledge/${entryId}`, { method: "DELETE" });
-}

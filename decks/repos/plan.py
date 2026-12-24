@@ -40,18 +40,19 @@ class PlanRepository:
         )
         return draft, await self.commit(plan.with_slides_inserted([draft], after_id))
 
-    async def add_slides(self, slides: list[PlannedSlideInput], *, after_id: str | None) -> Plan:
+    async def add_slides(
+        self, slides: list[PlannedSlideInput], *, after_id: str | None, added: bool = False
+    ) -> tuple[list[str], Plan]:
         plan = await self.get()
         self._require_after(plan, after_id)
-        drafts = plan.drafts_from(slides)
-        return await self.commit(plan.with_slides_inserted(drafts, after_id))
+        drafts = plan.drafts_from(slides, added=added)
+        saved = await self.commit(plan.with_slides_inserted(drafts, after_id))
+        return [draft.id for draft in drafts], saved
 
-    async def update_slide(
-        self, slide_id: str, patch: PlannedSlidePatch
-    ) -> tuple[PlannedSlide, Plan]:
+    async def update_slide(self, slide_id: str, patch: PlannedSlidePatch) -> Plan:
         plan = await self.get()
         changed = self._slide(plan, slide_id).patched(patch)
-        return changed, await self.commit(plan.with_slide_replaced(changed))
+        return await self.commit(plan.with_slide_replaced(changed))
 
     async def remove_slide(self, slide_id: str) -> Plan:
         plan = await self.get()

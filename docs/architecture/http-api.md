@@ -41,7 +41,7 @@ Each feature is one folder in `decks/api/`.
 | `projects/` | List, create, read and delete projects. |
 | `chat/` | Send a message, read the history, read a large tool value. |
 | `plan/` | Read and approve the plan. |
-| `memory/` | Read the standing directives and the knowledge of a project, and change them. |
+| `memory/` | Read the standing directives of a project, and change them. |
 | `deck/` | Read the deck and the page of a slide. Show a slide that is not saved. Save, add, delete and move slides. Edit an element with AI. |
 | `runs/` | Read how many writers run and what they wrote, and stop them. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
@@ -128,7 +128,6 @@ A chat turn holds the lock until its stream ends. The writers go on after it. Th
 - A page with no `<section>` gives 422 `SlideParseError`. Nothing else is checked on a save: the layout needs Chrome, which is slow. A client can save a slide that overflows.
 - Adding, deleting and moving slides need the phase `generated`. Else the API gives 409 `DeckNotReadyError`.
 
-For adding a slide with AI, see [deck generation](deck-generation.md).
 
 ## The editing model
 
@@ -167,7 +166,7 @@ Do not remove these.
 
 ## Memory
 
-`GET …/memory` returns the standing directives and the knowledge of a project. `PUT …/directives` replaces the directives. `POST …/knowledge` adds a fact; `source` is required. `DELETE …/knowledge/{id}` removes it. See [routing](routing.md#standing-directives).
+`GET …/memory` returns the standing directives of a project. `PUT …/directives` replaces them. See [routing](routing.md#standing-directives).
 
 ## Settings
 

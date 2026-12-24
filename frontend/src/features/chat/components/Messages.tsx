@@ -60,7 +60,7 @@ export function LiveMessage({ live }: LiveMessageProps): React.JSX.Element {
         <div role="status" className="flex items-center gap-2">
           <CircularProgress aria-hidden size="1rem" />
           <Typography variant="caption" color="text.secondary">
-            {live.status ?? CHAT_TEXTS.assistantWorking}
+            {CHAT_TEXTS.assistantWorking}
           </Typography>
         </div>
       ) : null}

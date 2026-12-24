@@ -17,7 +17,7 @@ from decks.repos import Repos
 
 QUESTION_TOOL = "ask_user_question"
 
-type ToolStatus = Literal["running", "done", "error"]
+type ToolStatus = Literal["done", "error"]
 type Role = Literal["user", "assistant"]
 
 
@@ -27,9 +27,6 @@ class ToolCall(BaseModel):
     id: str
     name: str
     status: ToolStatus
-    duration_ms: int | None = Field(
-        default=None, description="Not stored in the conversation, so it is always None for now."
-    )
 
 
 class ChatMessage(BaseModel):
@@ -58,11 +55,8 @@ class _RawCall:
         except ValidationError:
             return None
 
-    def to_tool_call(self, *, running: bool) -> ToolCall:
-        if self.finished:
-            status: ToolStatus = "done"
-        else:
-            status = "running" if running else "error"
+    def to_tool_call(self) -> ToolCall:
+        status: ToolStatus = "done" if self.finished else "error"
         return ToolCall(id=self.id, name=self.name, status=status)
 
 
@@ -78,12 +72,12 @@ class _Turn:
         asked = [q for call in self.calls if (q := call.question) is not None]
         return asked[-1] if asked else None
 
-    def to_message(self, *, running: bool) -> ChatMessage:
+    def to_message(self) -> ChatMessage:
         return ChatMessage(
             id=self.id,
             role=self.role,
             text="\n\n".join(self.texts),
-            tool_calls=[call.to_tool_call(running=running) for call in self.calls],
+            tool_calls=[call.to_tool_call() for call in self.calls],
             question=self.question,
         )
 
@@ -95,8 +89,7 @@ class ChatTranscript:
     message. Thinking, state and the reports of the writers are skipped.
     """
 
-    def __init__(self, messages: Sequence[ModelMessage], *, running: bool = False) -> None:
-        self._running = running
+    def __init__(self, messages: Sequence[ModelMessage]) -> None:
         self._turns = self._parse(messages)
 
     @classmethod
@@ -105,16 +98,8 @@ class ChatTranscript:
         return cls(conversation.messages if conversation else [])
 
     @property
-    def running(self) -> bool:
-        return self._running
-
-    @property
     def messages(self) -> list[ChatMessage]:
-        last = len(self._turns) - 1
-        return [
-            turn.to_message(running=self._running and i == last)
-            for i, turn in enumerate(self._turns)
-        ]
+        return [turn.to_message() for turn in self._turns]
 
     @property
     def pending_question(self) -> Question | None:

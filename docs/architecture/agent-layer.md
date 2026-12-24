@@ -41,7 +41,6 @@ flowchart LR
     API[HTTP API] -->|save a slide| Built[(deck.json)]
     API -->|AI edit of an element| Element[ElementAiEditor]
     API -->|add, copy, remove, move| Ops[SlideOps]
-    API -->|add a slide with AI| Writer[Slide writer]
     API --> Ops
     Writer --> Built
     Element -.->|new HTML to the client| API
@@ -84,7 +83,7 @@ If the turn fails, the client gets an error event, and then `Done`.
 | `generating` | Writers add slides that the deck lacks. | Deck | The last writer ends: `generated` with a deck, else `approved`. |
 | `generated` | The deck is ready. | Deck | The deck agent repairs or edits it. |
 
-The phase is not one field that each step writes. Until the build starts, the caller derives it with `Plan.phase(stored)`, where `stored` comes from `ProjectRepository.phase()`: `draft` before the first edit, then `interviewing` or `review` by what is missing, and `approved` when the plan is approved. Only the writers write a phase, `generating` or `generated`, to `state.json`. A plan edit does not touch the state, so the plan has no dependency on it.
+No file holds the phase. `Plan.phase(deck, writing=...)` derives it: `draft` before the first edit, then `interviewing` or `review` by what is missing, and `approved`, `generating` or `generated` after the approval. `WriterTasks.phase` gives it the deck and the running writers.
 
 The user approves with a button of the client, not with a chat message. The API call is `POST …/plan/approve`.
 
@@ -98,7 +97,7 @@ After the approval, the deck agent has one plan tool, `add_plan_slides`. It dire
 | Interview agent | Asks questions and edits the plan. | `agents/interview/` |
 | Deck agent | Directs the writers. Tools: `add_plan_slides`, `set_theme`, `status`, and those of [orchestration](orchestration.md#tools). | `agents/deck/` |
 | `SlideWriting`, `SlideReviewer` | Check, review and save the slide of a writer. | `agents/deck/services/` |
-| Capabilities | Logs, tool failures, run failures, events, history trimming, budget and phase. | `agents/capabilities.py`, `agents/deck/capabilities.py` |
+| Capabilities | Logs, tool failures, run failures, events, history trimming and budget. | `agents/capabilities.py`, `agents/deck/capabilities.py` |
 | Models | Builds the Claude and Azure models. | `agents/llm.py` |
 | `DeckChecks` | Checks the slides of a deck and changes its theme. | `agents/deck/services/deck_checks.py` |
 | `SlideOps` | Adds, copies, removes and moves slides. | `agents/deck/services/slide_ops.py` |
@@ -116,12 +115,11 @@ One folder holds one project.
 | File | Content |
 |---|---|
 | `project.json` | Name and creation time. |
-| `state.json` | The phase of a build (`generating`, `generated`). |
 | `plan.json` | The plan. |
 | `deck.json` | The theme, the revision (a number that grows with each change), and the id and HTML of each slide. |
 | `conversation.json` | The chat, as the conversation store of Pydantic AI keeps it. A turn loads only the newest part. |
 | `usage.json` | The tokens that the project used, and its budget. |
-| `memory.json` | The standing directives and the knowledge. |
+| `memory.json` | The standing directives. |
 | `assets/` | Uploads of the user (`u<n>`). |
 
 ## Models and runs

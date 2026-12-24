@@ -41,11 +41,6 @@ class UsageMeter:
     def total(self) -> TokenUsage:
         return self._total
 
-    def take(self) -> TokenUsage:
-        """The tokens so far. The meter starts again from zero."""
-        total, self._total = self._total, TokenUsage()
-        return total
-
     def add(self, usage: TokenUsage) -> None:
         self._total = self._total.plus(usage)
 

@@ -11,7 +11,7 @@ class PlanExamples:
         approved=False,
         can_approve=True,
         theme="green",
-        meta={"audience": "Sales team", "slide_count": "8", "tone": "plain"},
+        audience="Sales team",
         slides=[
             PlanSlideResponse(
                 id="p1",
@@ -22,7 +22,6 @@ class PlanExamples:
             )
         ],
         missing=[],
-        variety=[],
         pending_question=None,
     )
     ASKING: ClassVar[PlanResponse] = PlanResponse(
@@ -31,10 +30,9 @@ class PlanExamples:
         approved=False,
         can_approve=False,
         theme="green",
-        meta={},
+        audience="",
         slides=[],
-        missing=["audience", "slide_count", "theme", "slides"],
-        variety=[],
+        missing=["audience", "theme", "slides"],
         pending_question=QuestionResponse(
             question="Who is the deck for?",
             options=["Students", "ML engineers"],

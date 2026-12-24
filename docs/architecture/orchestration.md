@@ -21,7 +21,7 @@ The deck agent directs the writers. It does not write slides. Each writer is a s
 | `cancel_task`, `check_task`, `list_tasks` | Harness | Stop or read a writer. |
 | `add_plan_slides` | App | Add slides to the plan, before their writers start. |
 | `set_theme` | App | Change the theme and check every slide. |
-| `status` | App | The layout problems, the HTML of one slide, or the stored knowledge. |
+| `status` | App | The layout problems, or the HTML of one slide. |
 
 ## One write of the deck
 
@@ -49,12 +49,12 @@ sequenceDiagram
 
 ## Phase
 
-The phase is `generating` while writers run and the deck lacks a plan slide. The last writer that ends, also by a stop or a failure, puts it back to `generated` with a deck, else `approved`. `GeneratingPhase` does this.
+The phase is `generating` while writers run and the deck lacks a plan slide. Then it is `generated` with a deck, else `approved`. No file holds it: `WriterTasks.phase` derives it from the plan, the deck and the running writers.
 
 ## Stop and restart
 
 - `POST …/run/cancel` stops the writers of one project, all at once. The saved slides stay. On Claude, the call can take about 10 seconds, because Claude Code is slow to close.
-- The writers are in the memory of one process. A restart loses them. At the start, a project that was left `generating` goes back to rest.
+- The writers are in the memory of one process. A restart loses them. The phase needs no repair, because no file holds it.
 
 ## What the writers may overwrite
 

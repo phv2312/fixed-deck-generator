@@ -8,10 +8,9 @@ from pydantic_ai_harness.sub_agents import SubAgent, SubAgents, TaskControl
 from decks import limits
 from decks.agents.capabilities import ANSWER_CAPABILITIES, TURN_CAPABILITIES
 from decks.agents.context import ProjectContext
-from decks.agents.deck.capabilities import GeneratingPhase, ProjectBudget
+from decks.agents.deck.capabilities import ProjectBudget
 from decks.agents.deck.models import Review
 from decks.agents.deck.prompts import DeckPrompts
-from decks.agents.deck.services.examples import FewShotLibrary
 from decks.agents.deck.services.writing import SlideWriting
 from decks.agents.deck.tools import DECK_TOOLS
 from decks.agents.upload.prompts import UploadPrompts
@@ -31,7 +30,7 @@ def build_writer_agent(
         model,
         name=WRITER_NAME,
         deps_type=ProjectContext,
-        instructions=[DeckPrompts().writer(FewShotLibrary().load()), HOW_TO_ANSWER],
+        instructions=[DeckPrompts().writer(), HOW_TO_ANSWER],
         tools=[writing.read_brief],
         output_type=ToolOutput(writing.save_slide, name="save_slide"),
         retries={"output": attempts - 1},
@@ -39,7 +38,6 @@ def build_writer_agent(
         max_concurrency=concurrency,
         capabilities=[
             *ANSWER_CAPABILITIES,
-            GeneratingPhase(writing),
             ProjectBudget(),
             RetryOnModelErrors(max_attempts=limits.WRITER_MODEL_TRIES.value),
         ],

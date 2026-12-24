@@ -42,11 +42,6 @@ class PlanIncompleteError(PlanError):
 
 
 @dataclass
-class PlanNotApprovedError(PlanError):
-    TEMPLATE = "the plan is not approved"
-
-
-@dataclass
 class DeckError(AgentsError):
     pass
 
@@ -73,21 +68,9 @@ class TurnInProgressError(DeckError):
 
 
 @dataclass
-class MetaLengthMismatchError(PlanError):
-    TEMPLATE = "set_meta got {keys} keys and {values} values; pass lists of equal length"
-    keys: int
-    values: int
-
-
-@dataclass
 class PlanMetaMissingError(PlanError):
-    TEMPLATE = "set these meta keys before you add slides: {missing}"
+    TEMPLATE = "call set_meta for these before you add slides: {missing}"
     missing: list[str]
-
-
-@dataclass
-class NoSlidesError(PlanError):
-    TEMPLATE = "the plan has no slides; call add_plan_slides first"
 
 
 @dataclass

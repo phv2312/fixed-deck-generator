@@ -21,7 +21,7 @@ Do these in order. They use one deck.
 | Scenario | What you do | Needs the LLM |
 |---|---|---|
 | [8. Use your pictures](./08-pictures.md) | Upload a picture and put it on a slide. | Yes |
-| [9. Give rules and knowledge](./09-rules-and-knowledge.md) | Set rules for every slide, and facts with sources. | No |
+| [9. Give rules](./09-rules-and-knowledge.md) | Set rules for every slide. | No |
 | [10. Change the layout and delete a deck](./10-layout-and-delete.md) | Fold the chat, use a narrow window, delete a deck. | No |
 
 ## For the operator

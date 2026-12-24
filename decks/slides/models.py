@@ -1,20 +1,16 @@
 import re
 from collections.abc import Mapping
-from html import unescape
-from typing import Literal, Self
+from html import escape
+from typing import Self
 
 from pydantic import BaseModel, Field
 
 from decks.slides.exceptions import SlideParseError
 
-type Severity = Literal["error", "warning"]
-
 _FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 _SECTION = re.compile(r"<section\b[^>]*>.*</section>", re.DOTALL | re.IGNORECASE)
 _SECTION_END = re.compile(r"</section>\s*$", re.IGNORECASE)
 _META = re.compile(r"<meta\b", re.IGNORECASE)
-_TAKEAWAY = re.compile(r'<div class="take\b[^"]*">(.*?)</div>', re.DOTALL)
-_TAG = re.compile(r"<[^>]+>")
 _PAGE_NUMBER = re.compile(r'<div class="pn">[^<]*</div>')
 _ASSET_SRC = re.compile(r"""src=(["'])assets/([A-Za-z0-9_.-]+)\1""")
 
@@ -24,11 +20,6 @@ class Issue(BaseModel):
 
     code: str
     message: str
-    severity: Severity = "error"
-
-    @property
-    def is_error(self) -> bool:
-        return self.severity == "error"
 
 
 class SlideHtml(BaseModel):
@@ -44,16 +35,15 @@ class SlideHtml(BaseModel):
             raise SlideParseError
         return cls(text=found.group(0))
 
+    @classmethod
+    def placeholder(cls, title: str) -> Self:
+        """A plain slide with ``title``, escaped. No model writes it."""
+        return cls(text=f'<section class="slide"><div class="t">{escape(title)}</div></section>')
+
     @property
     def asset_names(self) -> set[str]:
         """The file names of the project pictures that the slide shows."""
         return {found.group(2) for found in _ASSET_SRC.finditer(self.text)}
-
-    @property
-    def takeaway(self) -> str:
-        """The text of the takeaway bar, or an empty text."""
-        found = _TAKEAWAY.search(self.text)
-        return unescape(_TAG.sub("", found.group(1))).strip() if found else ""
 
     def with_page_number(self, number: int) -> str:
         """The section with the page number box before its closing tag."""

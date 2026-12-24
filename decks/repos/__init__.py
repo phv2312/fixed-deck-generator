@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from decks import limits
-from decks.models.build import BuildState, ProjectInfo
+from decks.models.build import ProjectInfo
 from decks.models.memory import ProjectMemory
 from decks.models.usage import ProjectUsage
 from decks.repos.assets import AssetRepository
@@ -20,7 +20,6 @@ from decks.repos.usage import UsageRepository
 from decks.storages.interface import FileStorage
 
 PROJECT_FILE = "project.json"
-STATE_FILE = "state.json"
 PLAN_FILE = "plan.json"
 DECK_FILE = "deck.json"
 USAGE_FILE = "usage.json"
@@ -52,7 +51,6 @@ class ProjectRepositories:
         self._open_storage = open_storage
         self._token_budget = token_budget
         self._usage_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
-        self._memory_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._deck_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def for_project(self, project_id: str, *, must_exist: bool = True) -> Repos:
@@ -66,7 +64,6 @@ class ProjectRepositories:
             project=ProjectRepository(
                 project_id,
                 ModelRepository(ProjectInfo, storage, PROJECT_FILE),
-                ModelRepository(BuildState, storage, STATE_FILE),
             ),
             plan=PlanRepository(storage, PLAN_FILE),
             deck=DeckRepository(storage, DECK_FILE, self._deck_locks[project_id]),
@@ -78,10 +75,7 @@ class ProjectRepositories:
                 self._token_budget,
                 self._usage_locks[project_id],
             ),
-            memory=MemoryRepository(
-                ModelRepository(ProjectMemory, storage, MEMORY_FILE),
-                self._memory_locks[project_id],
-            ),
+            memory=MemoryRepository(ModelRepository(ProjectMemory, storage, MEMORY_FILE)),
         )
 
     async def create(self, project_id: str, name: str) -> Repos:

@@ -1,7 +1,7 @@
 import json
-from typing import Literal, Self
+from typing import Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide
@@ -9,41 +9,19 @@ from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue, SlideHtml
 
-type FindingKind = Literal["fix", "ask", "note"]
-
 
 class Finding(BaseModel):
-    """One thing that the reviewer found on a slide."""
+    """One defect that the reviewer found on a slide and that the writer can repair."""
 
-    kind: FindingKind = Field(
-        description="`fix`: the writer can repair it. `ask`: only the user can decide. "
-        "`note`: worth telling, but the slide can be shown as it is."
-    )
     where: str = Field(description="The element, named by its text.")
-    problem: str = Field(description="What is wrong. For `ask`, the question to the user.")
-    fix: str = Field(description="A concrete change in layout terms. Empty when there is none.")
-
-    @property
-    def blocking(self) -> bool:
-        return self.kind != "note"
+    problem: str = Field(description="What is wrong.")
+    fix: str = Field(description="A concrete change in layout terms.")
 
 
 class Review(BaseModel):
     """The answer of the reviewer about one slide."""
 
-    passed: bool = Field(description="True only when no finding is `fix` or `ask`.")
     findings: list[Finding] = Field(description="At most 5, the worst first. Empty when good.")
-
-    @property
-    def blocking(self) -> list[Finding]:
-        return [f for f in self.findings if f.blocking]
-
-    @model_validator(mode="after")
-    def _consistent(self) -> Self:
-        if self.passed == bool(self.blocking):
-            message = "a slide passes exactly when it has no `fix` and no `ask` finding"
-            raise ValueError(message)
-        return self
 
 
 class OutlineItem(BaseModel):
@@ -54,14 +32,10 @@ class OutlineItem(BaseModel):
     purpose: str
 
 
-type SlideType = Literal["cover", "closing", "picture", "chart", "table", "diagram", "text"]
-
-
 class SlideBrief(BaseModel):
     """What the writer prompt says about the one slide to write."""
 
     slide_id: str
-    slide_type: SlideType = "text"
     number: int
     total: int
     audience: str
@@ -99,10 +73,9 @@ class SlideBrief(BaseModel):
         is_last = number == len(plan.slides) and not added
         return cls(
             slide_id=slide.id,
-            slide_type=cls._type(slide, is_first=is_first, is_last=is_last),
             number=number,
             total=len(plan.slides),
-            audience=plan.meta.get("audience", "general audience"),
+            audience=plan.audience or "general audience",
             theme=plan.effective_theme,
             outline=[
                 OutlineItem(number=i, title=s.title, purpose=s.purpose)
@@ -117,20 +90,6 @@ class SlideBrief(BaseModel):
             current_html=current_html,
             directives=directives or [],
         )
-
-    @staticmethod
-    def _type(slide: PlannedSlide, *, is_first: bool, is_last: bool) -> SlideType:
-        """What the slide has to draw. The first mark that fits wins."""
-        content = slide.content
-        marks: tuple[tuple[SlideType, bool], ...] = (
-            ("cover", is_first),
-            ("closing", is_last),
-            ("chart", bool(content.series)),
-            ("diagram", bool(content.stages)),
-            ("table", bool(content.rows)),
-            ("picture", slide.picture is not None),
-        )
-        return next((kind for kind, fits in marks if fits), "text")
 
     @property
     def review_text(self) -> str:
@@ -188,4 +147,4 @@ class CheckReport(BaseModel):
 
     @classmethod
     def of(cls, issues: list[SlideIssue]) -> Self:
-        return cls(ok=not any(i.severity == "error" for i in issues), issues=issues)
+        return cls(ok=not issues, issues=issues)

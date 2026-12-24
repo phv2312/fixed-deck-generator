@@ -7,7 +7,6 @@ import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
-import TextField from "@mui/material/TextField";
 import { useState } from "react";
 
 import { useEditDeck } from "@/features/deck-editor/queries";
@@ -30,16 +29,14 @@ interface AddSlideDialogProps {
   onAdded: (slideId: string) => void;
 }
 
-/** Add a slide: an empty one, a copy of the slide before it, or one that the AI writes from an instruction. */
+/** Add a slide: an empty one, or a copy of the slide before it. */
 export function AddSlideDialog({ projectId, index, canDuplicate, onClose, onAdded }: AddSlideDialogProps): React.JSX.Element {
   const { edit, isPending } = useEditDeck(projectId);
   const [mode, setMode] = useState<AddMode>("blank");
-  const [instruction, setInstruction] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const ready = !isPending && (mode !== "ai" || instruction.trim() !== "");
   const submit = (): void => {
     setError(null);
-    edit({ kind: "add", mode, index, instruction: mode === "ai" ? instruction.trim() : undefined })
+    edit({ kind: "add", mode, index })
       .then((deck) => {
         const added = deck.slides[index];
         if (added) onAdded(added.id);
@@ -56,15 +53,11 @@ export function AddSlideDialog({ projectId, index, canDuplicate, onClose, onAdde
               disabled={isPending || (value === "duplicate" && !canDuplicate)} />
           ))}
         </RadioGroup>
-        {mode === "ai" && (
-          <TextField label={T.instruction} fullWidth multiline minRows={3} value={instruction} disabled={isPending}
-            onChange={(event) => setInstruction(event.target.value)} sx={{ mt: 1 }} />
-        )}
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={isPending}>{SHARED_TEXTS.cancel}</Button>
-        <Button variant="contained" onClick={submit} disabled={!ready}>{isPending ? T.working : T.submit}</Button>
+        <Button variant="contained" onClick={submit} disabled={isPending}>{isPending ? T.working : T.submit}</Button>
       </DialogActions>
     </Dialog>
   );

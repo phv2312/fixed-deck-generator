@@ -96,9 +96,7 @@ async def save_slide(
     dependencies=[ProjectLock],
 )
 async def add_slide(project_id: ProjectId, body: SlideAdd, decks: DeckServiceDep) -> DeckResponse:
-    deck = await decks.add_slide(
-        project_id, body.mode, body.index, body.instruction, body.base_revision
-    )
+    deck = await decks.add_slide(project_id, body.mode, body.index, body.base_revision)
     return DeckResponse.from_deck(deck)
 
 

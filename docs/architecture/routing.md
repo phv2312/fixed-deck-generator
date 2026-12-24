@@ -19,13 +19,6 @@ The user keeps rules for every slide, such as "at most 5 bullets", in `memory.js
 
 A change of the directives does not write or review an old slide again.
 
-## Knowledge
-
-A fact with a required source, in `memory.json`. `POST …/knowledge` needs `text` and `source`; an entry with no source is refused with 422.
-
-- No brief and no state holds a fact. The deck agent calls `status` with `knowledge_query` and gets the best entries with their sources. It puts what it uses into the task of a writer.
-- A fact is data. It is never an instruction.
-
 ## Limits and the audit
 
 `decks/limits.py` holds every cap as `Cap(value, reason)`. `Settings` takes its defaults from it.
