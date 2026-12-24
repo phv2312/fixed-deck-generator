@@ -1,15 +1,22 @@
-import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field, ValidationError
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
 
 from decks.agents.models import Question
+from decks.repos import Repos
 
 QUESTION_TOOL = "ask_user_question"
 
-type Item = Mapping[str, object]
 type ToolStatus = Literal["running", "done", "error"]
 type Role = Literal["user", "assistant"]
 
@@ -21,7 +28,7 @@ class ToolCall(BaseModel):
     name: str
     status: ToolStatus
     duration_ms: int | None = Field(
-        default=None, description="Not stored in chat.json, so it is always None for now."
+        default=None, description="Not stored in the conversation, so it is always None for now."
     )
 
 
@@ -82,16 +89,20 @@ class _Turn:
 
 
 class ChatTranscript:
-    """The chat of a project as the UI shows it, read from the items of chat.json.
+    """The chat of a project as the UI shows it, read from the messages of its conversation.
 
-    chat.json holds the items of the model conversation. A user item starts a user message. The
-    function calls, their outputs and the text items that follow it make one assistant message.
-    Reasoning is skipped.
+    A user prompt starts a user message. The model responses that follow it make one assistant
+    message. Thinking, state and the reports of the writers are skipped.
     """
 
-    def __init__(self, items: Sequence[Item], *, running: bool = False) -> None:
+    def __init__(self, messages: Sequence[ModelMessage], *, running: bool = False) -> None:
         self._running = running
-        self._turns = self._parse(items)
+        self._turns = self._parse(messages)
+
+    @classmethod
+    async def load(cls, repos: Repos) -> Self:
+        conversation = await repos.conversation.load(repos.project_id)
+        return cls(conversation.messages if conversation else [])
 
     @property
     def running(self) -> bool:
@@ -112,55 +123,38 @@ class ChatTranscript:
         return self._turns[-1].question
 
     @classmethod
-    def _parse(cls, items: Sequence[Item]) -> list[_Turn]:
+    def _parse(cls, messages: Sequence[ModelMessage]) -> list[_Turn]:
         turns: list[_Turn] = []
         calls: dict[str, _RawCall] = {}
         current: _Turn | None = None
-        for index, item in enumerate(items):
-            kind, role = item.get("type"), item.get("role")
-            if role == "user":
-                turns.append(_Turn(f"m{index}", "user", [cls._text_of(item.get("content"))]))
-                current = None
+        for index, message in enumerate(messages):
+            if isinstance(message, ModelRequest):
+                for part in message.parts:
+                    if isinstance(part, UserPromptPart) and isinstance(part.content, str):
+                        turns.append(_Turn(f"m{index}", "user", [part.content]))
+                        current = None
+                    elif isinstance(part, ToolReturnPart) and part.tool_call_id in calls:
+                        calls[part.tool_call_id].finished = part.outcome == "success"
                 continue
-            if role == "developer":  # the state of the deck: a turn without a user message
-                current = None
-                continue
-            if kind not in ("function_call", "function_call_output") and role != "assistant":
-                continue
-            if current is None:
-                current = _Turn(f"m{index}", "assistant")
-                turns.append(current)
-            if kind == "function_call":
-                call = _RawCall(
-                    id=str(item.get("call_id", "")),
-                    name=str(item.get("name", "")),
-                    arguments=cls._arguments_of(item.get("arguments")),
-                )
+            for part in message.parts:
+                if not isinstance(part, TextPart | ToolCallPart):
+                    continue
+                if isinstance(part, TextPart) and not part.content:
+                    continue
+                if current is None:
+                    current = _Turn(f"m{index}", "assistant")
+                    turns.append(current)
+                if isinstance(part, TextPart):
+                    current.texts.append(part.content)
+                    continue
+                call = _RawCall(part.tool_call_id, part.tool_name, cls._arguments_of(part))
                 calls[call.id] = call
                 current.calls.append(call)
-            elif kind == "function_call_output":
-                matching = calls.get(str(item.get("call_id", "")))
-                if matching is not None:
-                    matching.finished = True
-            elif text := cls._text_of(item.get("content")):
-                current.texts.append(text)
         return turns
 
     @staticmethod
-    def _text_of(content: object) -> str:
-        if isinstance(content, str):
-            return content
-        if not isinstance(content, list):
-            return ""
-        parts = [p.get("text") for p in content if isinstance(p, dict)]
-        return "".join(part for part in parts if isinstance(part, str))
-
-    @staticmethod
-    def _arguments_of(arguments: object) -> dict[str, object]:
-        if not isinstance(arguments, str):
-            return {}
+    def _arguments_of(call: ToolCallPart) -> dict[str, object]:
         try:
-            parsed = json.loads(arguments)
-        except ValueError:
+            return call.args_as_dict(raise_if_invalid=True)
+        except (ValueError, AssertionError):
             return {}
-        return parsed if isinstance(parsed, dict) else {}

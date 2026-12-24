@@ -1,5 +1,3 @@
-from typing import Protocol, runtime_checkable
-
 import structlog
 from pydantic import ValidationError
 
@@ -10,13 +8,6 @@ from decks.slides.exceptions import SlidesError
 
 GENERIC_TOOL_ERROR = "The tool failed because of an internal error."
 logger = structlog.get_logger()
-
-
-@runtime_checkable
-class FailureLog(Protocol):
-    """A run context that notes which tool calls failed."""
-
-    def mark_failed(self, call_id: str) -> None: ...
 
 
 def failure_text(error: Exception) -> str:

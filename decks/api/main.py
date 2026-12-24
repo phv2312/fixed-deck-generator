@@ -21,7 +21,6 @@ def create_app(*, settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         async with Container(settings) as container:
             app.state.container = container
-            await container.jobs.resume()
             yield
 
     app = FastAPI(

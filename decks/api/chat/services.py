@@ -1,11 +1,9 @@
 from collections.abc import AsyncIterator
 
 from decks.agents import ProjectContext, ProjectRunner
-from decks.agents.deck.services.writer import SlideWriter
-from decks.agents.events import EventSink
+from decks.agents.context import LayoutChecks
 from decks.agents.models import StreamEvent
 from decks.api.chat.models import ChatTranscript
-from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories
 
 
@@ -15,8 +13,7 @@ class ChatHistoryService:
 
     async def transcript(self, project_id: str) -> ChatTranscript:
         repos = await self._repositories.for_project(project_id)
-        items = await repos.chat.get_items()
-        return ChatTranscript(items)
+        return await ChatTranscript.load(repos)
 
 
 class ChatTurnService:
@@ -24,13 +21,11 @@ class ChatTurnService:
         self,
         repositories: ProjectRepositories,
         runner: ProjectRunner,
-        writer: SlideWriter,
-        jobs: DeckJobs,
+        checker: LayoutChecks,
     ) -> None:
         self._repositories = repositories
         self._runner = runner
-        self._writer = writer
-        self._jobs = jobs
+        self._checker = checker
 
     async def start(self, project_id: str, message: str) -> AsyncIterator[StreamEvent]:
         """Check the project, then return the events of the turn for ``message``.
@@ -40,11 +35,5 @@ class ChatTurnService:
         """
         repos = await self._repositories.for_project(project_id)
         await repos.usage.ensure_available()
-        await self._jobs.user_spoke(project_id)
-        context = ProjectContext.create(
-            repos,
-            sink=EventSink(),
-            checker=self._writer.checker,
-            jobs=self._jobs,
-        )
+        context = ProjectContext.create(repos, checker=self._checker)
         return await self._runner.start(message, context)

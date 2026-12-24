@@ -27,14 +27,7 @@ Notes:
 This is the current HTML of the slide:
 {{ brief.current_html }}
 
-Change it as the request says and keep everything else. Return the whole new <section>.
-{% endif %}
-{% if brief.takeaways %}
-
-Takeaways of the slides that this one builds on. Agree with them:
-{% for line in brief.takeaways %}
-- {{ line }}
-{% endfor %}
+Change what your task says and keep everything else. Return the whole new <section>.
 {% endif %}
 {% if brief.directives %}
 
@@ -42,15 +35,4 @@ Rules of the user for every slide of this deck. Keep them:
 {% for directive in brief.directives %}
 - {{ directive }}
 {% endfor %}
-{% endif %}
-{% if brief.messages %}
-
-Messages of the user, in their words. They apply to this slide, and the later one wins:
-{% for message in brief.messages %}
-<message>{{ message }}</message>
-{% endfor %}
-{% endif %}
-{% if brief.instruction %}
-
-Change request: {{ brief.instruction }}
 {% endif %}

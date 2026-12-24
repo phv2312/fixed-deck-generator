@@ -1,8 +1,8 @@
 from collections.abc import Callable
 from uuid import uuid4
 
+from decks.agents.deck.services.writer_tasks import WriterTasks
 from decks.api.projects.models import ProjectSummary
-from decks.jobs.services import DeckJobs
 from decks.repos import ProjectRepositories, Repos
 
 
@@ -14,12 +14,12 @@ class ProjectService:
     def __init__(
         self,
         repositories: ProjectRepositories,
-        jobs: DeckJobs,
+        tasks: WriterTasks,
         new_id: Callable[[], str] = new_project_id,
     ) -> None:
         self._repositories = repositories
         self._new_id = new_id
-        self._jobs = jobs
+        self._tasks = tasks
 
     async def page(self, *, limit: int, offset: int) -> tuple[list[ProjectSummary], int]:
         return await self._page(limit, offset)
@@ -33,7 +33,7 @@ class ProjectService:
 
     async def delete(self, project_id: str) -> None:
         repos = await self._repositories.for_project(project_id)
-        await self._jobs.cancel(repos.project_id)
+        await self._tasks.forget(repos.project_id)
         await self._repositories.delete(repos.project_id)
 
     async def _page(self, limit: int, offset: int) -> tuple[list[ProjectSummary], int]:

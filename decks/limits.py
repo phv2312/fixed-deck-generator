@@ -20,8 +20,6 @@ SCHEMA_ANSWER_TURNS = Cap(4, "Claude fills a schema with a tool call, and may co
 ELEMENT_ATTEMPTS = Cap(2, "the first try and one retry; the user waits for this edit")
 ERROR_DETAIL_CHARS = Cap(120, "enough of an error to know it, without a model reply in it")
 DESCRIBE_SECONDS = Cap(20.0, "an upload must not wait longer for its description")
-DECISION_SECONDS = Cap(15.0, "a decision that is slower than this is not worth its wait")
-DECISION_TEXT_CHARS = Cap(4_000, "a decision needs the start of a text, not all of it")
 
 # Claude through Pydantic AI
 CLAUDE_TOOL_OUTPUT_CHARS = Cap(45_000, "Claude Code loses a tool output of 50,000 characters")
@@ -31,22 +29,13 @@ CLAUDE_CACHE_SECONDS = Cap(300.0, "Pydantic AI asks Claude for a cache of five m
 # Pictures for the reviewer
 REVIEW_PICTURE_WIDTH = Cap(960, "a slide of 1280 px stays readable, and the picture costs less")
 
-# Writers and runs
+# Writers
 WRITER_ATTEMPTS = Cap(3, "content errors that remain after three tries rarely go away")
-ESCALATIONS = Cap(2, "there are two stronger levels at most, inside the writer attempts")
 WRITER_CONCURRENCY = Cap(4, "more slides at once hit the rate limit of the model service")
-RUN_TOKENS = Cap(512_000, "one run must not use more than a new project has")
-TASK_TOKENS = Cap(150_000, "about ten times a normal slide: only a loop reaches it")
-PROVIDER_RETRY_SECONDS = Cap(1800.0, "a model service that fails for 30 minutes is down")
-FIRST_RETRY_SECONDS = Cap(2.0, "the first backoff after a transient error")
-MAX_RETRY_SECONDS = Cap(60.0, "rate limits are counted by the minute")
-CRASH_STARTS = Cap(3, "a slide that stops the process twice more is the cause of it")
-SAME_ERRORS = Cap(3, "the same errors three times in a row will not change")
-SILENCE_SECONDS = Cap(120.0, "no model call or render takes this long when it works")
-TICK_SECONDS = Cap(10.0, "how late a silent writer can be found")
-ORCHESTRATOR_WAKES = Cap(3, "turns without the user must not run on for ever")
-FAILED_SAME_CALLS = Cap(3, "a call that failed three times fails for a reason")
-DONE_SAME_CALLS = Cap(10, "ten equal calls that work still change nothing")
+WRITER_TURNS = Cap(12, "read the brief, save the slide, and correct it twice")
+WRITER_MODEL_TRIES = Cap(5, "a model service that fails five times in a row is down")
+WRITER_SECONDS = Cap(1800.0, "a writer waits for the writers before it")
+FOREGROUND_SECONDS = Cap(0.5, "the user can talk while the writers work")
 
 
 # Projects and their content

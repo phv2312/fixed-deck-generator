@@ -1,12 +1,12 @@
 from collections.abc import Mapping
 
+from pydantic_ai import Agent
+
 from decks import limits
-from decks.agents.context import ProjectContext
-from decks.agents.deck.services.generator import DeckGenerator
+from decks.agents.context import LayoutChecks, ProjectContext
 from decks.agents.deck.services.images import SlideImages
 from decks.agents.deck.services.placeholder import SlidePlaceholder
-from decks.agents.deck.services.slide_ops import BLANK_TITLE, OpsResult, SlideOps
-from decks.agents.deck.services.writer import SlideWriter
+from decks.agents.deck.services.slide_ops import BLANK_TITLE, SlideOps
 from decks.agents.element.services import ElementAiEditor
 from decks.agents.exceptions import DeckNotReadyError
 from decks.agents.usage import UsageMeter
@@ -15,7 +15,6 @@ from decks.api.deck.exceptions import (
     StaleDeckRevisionError,
 )
 from decks.api.deck.models import SlidePage
-from decks.jobs.services import DeckJobs
 from decks.models.slides import Deck, Slide
 from decks.repos import ProjectRepositories, Repos
 from decks.slides.models import SlideHtml
@@ -29,14 +28,14 @@ class DeckService:
         *,
         element_ai: ElementAiEditor,
         pages: DeckPages,
-        writer: SlideWriter,
-        jobs: DeckJobs,
+        writer: Agent[ProjectContext, str],
+        checker: LayoutChecks,
     ) -> None:
         self._repositories = repositories
         self._element_ai = element_ai
         self._pages = pages
         self._writer = writer
-        self._jobs = jobs
+        self._checker = checker
 
     async def get(self, project_id: str) -> Deck:
         repos = await self._repositories.for_project(project_id)
@@ -69,13 +68,14 @@ class DeckService:
 
     async def save_slide(self, project_id: str, index: int, html: str, base_revision: int) -> Deck:
         repos = await self._repositories.for_project(project_id)
-        deck = await self._current(repos, base_revision)
-        slide = self._slide(repos, deck, index)
-        uris = await SlideImages(repos.assets).uris(SlideHtml(text=slide.html).asset_names)
-        checked = self._checked(html, uris)
-        await repos.deck.commit(
-            deck.with_slide(index, Slide(id=slide.id, html=checked.text, edited=True))
-        )
+        async with repos.deck.lock:
+            deck = await self._current(repos, base_revision)
+            slide = self._slide(repos, deck, index)
+            uris = await SlideImages(repos.assets).uris(SlideHtml(text=slide.html).asset_names)
+            checked = self._checked(html, uris)
+            await repos.deck.commit(
+                deck.with_slide(index, Slide(id=slide.id, html=checked.text, edited=True))
+            )
         return await repos.deck.get()
 
     async def add_slide(
@@ -87,41 +87,44 @@ class DeckService:
         base_revision: int,
     ) -> Deck:
         repos = await self._repositories.for_project(project_id)
-        deck = await self._current(repos, base_revision)
-        await self._require_generated(repos)
-        if index > len(deck.slides) or (mode == "duplicate" and index == 0):
-            raise SlideIndexNotFoundError(project_id, index)
-        after_id = deck.slides[index - 1].id if index > 0 else None
         ops = SlideOps(repos.plan, repos.deck)
-        if mode == "duplicate":
-            result = await ops.duplicate(after_id or "")
-        elif mode == "ai":
+        async with repos.deck.lock:
+            deck = await self._current(repos, base_revision)
+            await self._require_generated(repos)
+            if index > len(deck.slides) or (mode == "duplicate" and index == 0):
+                raise SlideIndexNotFoundError(project_id, index)
+            after_id = deck.slides[index - 1].id if index > 0 else None
+            if mode == "duplicate":
+                result = await ops.duplicate(after_id or "")
+                await self._place_first(ops, result.slide_id, after_id, deck)
+            elif mode != "ai":
+                result = await ops.add_blank(after_id)
+                await self._place_first(ops, result.slide_id, after_id, deck)
+        if mode == "ai":  # the writer takes the lock itself when it saves
             await repos.usage.ensure_available()
-            result = await self._write_new(repos, ops, after_id, instruction or "")
-        else:
-            result = await ops.add_blank(after_id)
-        if mode != "ai":
-            await self._place_first(ops, result.slide_id, after_id, deck)
+            await self._write_new(repos, ops, after_id, instruction or "")
         return await repos.deck.get()
 
     async def remove_slide(self, project_id: str, index: int, base_revision: int) -> Deck:
         repos = await self._repositories.for_project(project_id)
-        deck = await self._current(repos, base_revision)
-        slide = self._slide(repos, deck, index)
-        await self._require_generated(repos)
-        await SlideOps(repos.plan, repos.deck).remove(slide.id)
+        async with repos.deck.lock:
+            deck = await self._current(repos, base_revision)
+            slide = self._slide(repos, deck, index)
+            await self._require_generated(repos)
+            await SlideOps(repos.plan, repos.deck).remove(slide.id)
         return await repos.deck.get()
 
     async def move_slide(self, project_id: str, index: int, to: int, base_revision: int) -> Deck:
         repos = await self._repositories.for_project(project_id)
-        deck = await self._current(repos, base_revision)
-        slide = self._slide(repos, deck, index)
-        if to >= len(deck.slides):
-            raise SlideIndexNotFoundError(project_id, to)
-        await self._require_generated(repos)
-        rest = [s for s in deck.slides if s.id != slide.id]
-        after_id = rest[to - 1].id if to > 0 else None
-        await SlideOps(repos.plan, repos.deck).move(slide.id, after_id)
+        async with repos.deck.lock:
+            deck = await self._current(repos, base_revision)
+            slide = self._slide(repos, deck, index)
+            if to >= len(deck.slides):
+                raise SlideIndexNotFoundError(project_id, to)
+            await self._require_generated(repos)
+            rest = [s for s in deck.slides if s.id != slide.id]
+            after_id = rest[to - 1].id if to > 0 else None
+            await SlideOps(repos.plan, repos.deck).move(slide.id, after_id)
         return await repos.deck.get()
 
     async def ai_edit(self, project_id: str, index: int, outer_html: str, instruction: str) -> str:
@@ -153,10 +156,9 @@ class DeckService:
 
     async def _write_new(
         self, repos: Repos, ops: SlideOps, after_id: str | None, instruction: str
-    ) -> OpsResult:
-        deck, plan = await repos.deck.get(), await repos.plan.get()
-        context = ProjectContext.create(repos, checker=self._writer.checker)
-        try:
+    ) -> None:
+        async with repos.deck.lock:
+            deck = await repos.deck.get()
             result = await ops.insert(
                 SlidePlaceholder.html(BLANK_TITLE),
                 after_id=after_id,
@@ -165,21 +167,17 @@ class DeckService:
             )
             # The writer must see the slide at its place, so move it before it draws.
             await self._place_first(ops, result.slide_id, after_id, deck)
-            written = await DeckGenerator.from_context(context, self._writer).rewrite(
-                await repos.plan.get(),
-                result.slide_id,
-                instruction,
-                directives=(await repos.memory.get()).directives,
-            )
+        context = ProjectContext.create(repos, checker=self._checker)
+        task = (
+            f"Write the slide {result.slide_id}. It shows a placeholder: replace all of it.\n"
+            f"{instruction}"
+        )
+        try:
+            await self._writer.run(task, deps=context)
         except BaseException:
-            await repos.deck.save(deck)
-            await repos.plan.save(plan)
+            async with repos.deck.lock:  # only this slide: other writers may have saved theirs
+                await ops.remove(result.slide_id)
             raise
-        finally:
-            await repos.usage.record(context.meter.total)
-        if written.review is not None:  # what only the user can decide
-            await self._jobs.ask_findings(repos.project_id, result.slide_id, written.review)
-        return result
 
     def _checked(self, html: str, uris: Mapping[str, str]) -> SlideHtml:
         return SlideHtml.parse(html).without_page_number().with_asset_names(uris)

@@ -1,13 +1,11 @@
 from typing import Self
 
 from decks.agents.context import ProjectContext
-from decks.agents.events import EventSink
 from decks.agents.exceptions import (
     MetaLengthMismatchError,
     PlanIncompleteError,
     PlanMetaMissingError,
 )
-from decks.agents.models import PlanUpdated
 from decks.models.plan import (
     ContentBlock,
     Plan,
@@ -19,17 +17,12 @@ from decks.repos import PlanRepository
 
 
 class InterviewService:
-    def __init__(
-        self,
-        plan: PlanRepository,
-        sink: EventSink,
-    ) -> None:
+    def __init__(self, plan: PlanRepository) -> None:
         self._plan = plan
-        self._sink = sink
 
     @classmethod
     def from_context(cls, ctx: ProjectContext) -> Self:
-        return cls(ctx.repos.plan, ctx.sink)
+        return cls(ctx.repos.plan)
 
     async def read(self) -> Plan:
         return await self._plan.get()
@@ -53,36 +46,29 @@ class InterviewService:
         purpose: str,
         title: str,
         content: ContentBlock,
+        added: bool = False,
     ) -> tuple[PlannedSlide, Plan]:
         self._require_meta(await self._plan.get())
         draft, saved = await self._plan.add_slide(
-            after_id=after_id, purpose=purpose, title=title, content=content
+            after_id=after_id, purpose=purpose, title=title, content=content, added=added
         )
-        await self._sink.emit(PlanUpdated.of(saved))
         return draft, saved
 
     async def add_slides(self, slides: list[PlannedSlideInput], *, after_id: str | None) -> Plan:
         self._require_meta(await self._plan.get())
-        saved = await self._plan.add_slides(slides, after_id=after_id)
-        await self._sink.emit(PlanUpdated.of(saved))
-        return saved
+        return await self._plan.add_slides(slides, after_id=after_id)
 
     async def move_slide(self, slide_id: str, after_id: str | None) -> Plan:
-        saved = await self._plan.move_slide(slide_id, after_id)
-        await self._sink.emit(PlanUpdated.of(saved))
-        return saved
+        return await self._plan.move_slide(slide_id, after_id)
 
     async def update_slide(
         self, slide_id: str, patch: PlannedSlidePatch
     ) -> tuple[PlannedSlide, Plan]:
         draft, saved = await self._plan.update_slide(slide_id, patch)
-        await self._sink.emit(PlanUpdated.of(saved))
         return draft, saved
 
     async def remove_slide(self, slide_id: str) -> Plan:
-        saved = await self._plan.remove_slide(slide_id)
-        await self._sink.emit(PlanUpdated.of(saved))
-        return saved
+        return await self._plan.remove_slide(slide_id)
 
     async def approve(self) -> Plan:
         plan = await self._plan.get()
@@ -93,9 +79,7 @@ class InterviewService:
         return approved
 
     async def _commit(self, plan: Plan) -> Plan:
-        saved = await self._plan.commit(plan)
-        await self._sink.emit(PlanUpdated.of(saved))
-        return saved
+        return await self._plan.commit(plan)
 
     def _require_meta(self, plan: Plan) -> None:
         gaps = plan.meta_gaps

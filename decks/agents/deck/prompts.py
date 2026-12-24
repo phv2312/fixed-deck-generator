@@ -1,7 +1,6 @@
-from collections.abc import Sequence
 from pathlib import Path
 
-from decks.agents.deck.models import FewShot, Finding, SlideBrief
+from decks.agents.deck.models import FewShot, SlideBrief
 from decks.models.theme import TOKEN_ROLES
 from decks.prompting.services import PromptTemplates
 from decks.slides.models import Issue
@@ -28,17 +27,9 @@ class DeckPrompts:
     def retry(self, issues: list[Issue]) -> str:
         return self._templates.render("slide_retry.j2", issues=issues)
 
-    def decision(self, question: str, answers: Sequence[str], text: str) -> str:
-        return self._templates.render("decision.j2", question=question, answers=answers, text=text)
-
     @property
     def reviewer(self) -> str:
         return self._templates.render("slide_reviewer.j2")
 
     def review(self, brief: str) -> str:
         return self._templates.render("slide_review.j2", brief=brief)
-
-    def review_again(self, brief: str, changes: str, findings: list[Finding]) -> str:
-        return self._templates.render(
-            "slide_review_again.j2", brief=brief, changes=changes, findings=findings
-        )

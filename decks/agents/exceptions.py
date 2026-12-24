@@ -52,11 +52,6 @@ class DeckError(AgentsError):
 
 
 @dataclass
-class DeckJobsMissingError(DeckError):
-    TEMPLATE = "this context cannot start a generation"
-
-
-@dataclass
 class DeckNotReadyError(DeckError):
     TEMPLATE = "the deck is not generated yet, the project is in phase {phase}"
     STATUS_CODE = HTTPStatus.CONFLICT
@@ -93,50 +88,6 @@ class PlanMetaMissingError(PlanError):
 @dataclass
 class NoSlidesError(PlanError):
     TEMPLATE = "the plan has no slides; call add_plan_slides first"
-
-
-@dataclass
-class SlideNotWrittenError(DeckError):
-    TEMPLATE = "the writer made no slide {slide_id}: {reason}"
-    slide_id: str
-    reason: str
-
-
-@dataclass
-class SlideReportedError(DeckError):
-    TEMPLATE = "the writer made no slide {slide_id}: {reason}"
-    slide_id: str
-    reason: str
-    status: str
-    slide_ids: list[str]
-
-
-@dataclass
-class NoRunningWriterError(DeckError):
-    TEMPLATE = "no writer runs, so there is nothing to steer; use spawn_writer"
-
-
-@dataclass
-class DeckBeingWrittenError(DeckError):
-    TEMPLATE = "writers already write every slide; pass the words of the user on with steer"
-    STATUS_CODE = HTTPStatus.CONFLICT
-
-
-@dataclass
-class RunCancelledError(DeckError):
-    TEMPLATE = "the user stopped the writers; start them only when the user asks"
-    STATUS_CODE = HTTPStatus.CONFLICT
-
-
-@dataclass
-class UnaskedRedrawError(DeckError):
-    TEMPLATE = "the deck exists; draw every slide again only when the user asks"
-    STATUS_CODE = HTTPStatus.CONFLICT
-
-
-@dataclass
-class NoUserMessageError(DeckError):
-    TEMPLATE = "this turn has no message of the user to pass on"
 
 
 @dataclass

@@ -1,24 +1,13 @@
 {
-  "id": "9d1b6c0e2f7a4c51a7c3e8d2b4f60a11",
-  "status": "running",
+  "running": 1,
   "slides": [
     {
       "slide_id": "p1",
-      "status": "done",
-      "hold": null,
-      "html": "<section class=\"slide\"><div class=\"t\">Consistent hashing</div></section>",
-      "reason": "",
-      "rule": "written", "route": "cover slide is easy: deployment gpt (the only writer deployment, so every level uses it)"
+      "html": "<section class=\"slide tint\"></section>"
     },
     {
       "slide_id": "p2",
-      "status": "writing",
-      "hold": null,
-      "html": null,
-      "reason": "",
-      "rule": "ready", "route": "text slide is normal: deployment gpt (the only writer deployment, so every level uses it)"
+      "html": null
     }
-  ],
-  "kept": [],
-  "orchestrating": false
+  ]
 }

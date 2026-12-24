@@ -1,58 +1,12 @@
-from pydantic import BaseModel
+from pydantic_ai import RunContext
 
 from decks.agents.context import ProjectContext
-from decks.agents.engine import Tool, ToolInvocation
+from decks.agents.events import PlanChanged
 from decks.agents.interview.models import PlanView
 from decks.agents.interview.services.advisor import PlanAdvisor
 from decks.agents.interview.services.interview import InterviewService
-from decks.agents.models import Question, QuestionEvent
+from decks.agents.models import Question
 from decks.models.plan import ContentBlock, Plan, PlannedSlideInput, PlannedSlidePatch
-
-
-class AskUserQuestionArgs(BaseModel):
-    question: str
-    options: list[str] | None = None
-    allow_multiple: bool = False
-    free_text: bool = True
-
-
-class SetMetaArgs(BaseModel):
-    keys: list[str]
-    values: list[str]
-
-
-class RemoveMetaArgs(BaseModel):
-    key: str
-
-
-class AddPlanSlideArgs(BaseModel):
-    purpose: str
-    title: str
-    content: ContentBlock
-    after_id: str | None = None
-
-
-class AddPlanSlidesArgs(BaseModel):
-    slides: list[PlannedSlideInput]
-    after_id: str | None = None
-
-
-class UpdatePlanSlideArgs(BaseModel):
-    slide_id: str
-    patch: PlannedSlidePatch
-
-
-class RemovePlanSlideArgs(BaseModel):
-    slide_id: str
-
-
-class MovePlanSlideArgs(BaseModel):
-    slide_id: str
-    after_id: str | None = None
-
-
-class NoArgs(BaseModel):
-    pass
 
 
 async def _view(context: ProjectContext, plan: Plan) -> PlanView:
@@ -60,94 +14,104 @@ async def _view(context: ProjectContext, plan: Plan) -> PlanView:
     return PlanAdvisor().view(plan, phase)
 
 
-async def ask_user_question(call: ToolInvocation[ProjectContext], args: AskUserQuestionArgs) -> str:
+async def _changed(ctx: RunContext[ProjectContext], plan: Plan) -> PlanView:
+    """Tell the client that the plan changed, and return what the model sees of it."""
+    await ctx.emit(PlanChanged.of(plan))
+    return await _view(ctx.deps, plan)
+
+
+# The output tool of the agent: a call that works ends the turn.
+def ask_user_question(ctx: RunContext[ProjectContext], args: Question) -> Question:
     """Ask the user one question and end the turn. Offer options when the answers are few."""
-    asked = Question(
-        question=args.question,
-        options=args.options,
-        allow_multiple=args.allow_multiple,
-        free_text=args.free_text,
-    )
-    await call.context.sink.emit(QuestionEvent(**asked.model_dump()))
-    return asked.model_dump_json()
+    return args
 
 
-async def set_meta(call: ToolInvocation[ProjectContext], args: SetMetaArgs) -> str:
+async def set_meta(ctx: RunContext[ProjectContext], keys: list[str], values: list[str]) -> str:
     """Set plan facts. `keys[i]` gets `values[i]`; the lists have equal length.
 
     The key `theme` accepts green or orange. Set every known fact in one call.
     """
-    service = InterviewService.from_context(call.context)
-    view = await _view(call.context, await service.set_metas(args.keys, args.values))
+    service = InterviewService.from_context(ctx.deps)
+    view = await _changed(ctx, await service.set_metas(keys, values))
     return view.meta_view.model_dump_json()
 
 
-async def remove_meta(call: ToolInvocation[ProjectContext], args: RemoveMetaArgs) -> str:
+async def remove_meta(ctx: RunContext[ProjectContext], key: str) -> str:
     """Remove one plan fact."""
-    service = InterviewService.from_context(call.context)
-    view = await _view(call.context, await service.remove_meta(args.key))
+    service = InterviewService.from_context(ctx.deps)
+    view = await _changed(ctx, await service.remove_meta(key))
     return view.meta_view.model_dump_json()
 
 
-async def add_plan_slide(call: ToolInvocation[ProjectContext], args: AddPlanSlideArgs) -> str:
+async def add_plan_slide(
+    ctx: RunContext[ProjectContext],
+    purpose: str,
+    title: str,
+    content: ContentBlock,
+    after_id: str | None = None,
+) -> str:
     """Add one slide after `after_id`, or at the end. Prefer add_plan_slides for a draft."""
-    service = InterviewService.from_context(call.context)
+    service = InterviewService.from_context(ctx.deps)
     slide, plan = await service.add_slide(
-        after_id=args.after_id, purpose=args.purpose, title=args.title, content=args.content
+        after_id=after_id, purpose=purpose, title=title, content=content
     )
-    view = await _view(call.context, plan)
+    view = await _changed(ctx, plan)
     return view.slide_view(slide.id).model_dump_json()
 
 
-async def add_plan_slides(call: ToolInvocation[ProjectContext], args: AddPlanSlidesArgs) -> str:
+async def add_plan_slides(
+    ctx: RunContext[ProjectContext], slides: list[PlannedSlideInput], after_id: str | None = None
+) -> str:
     """Add many slides in order after `after_id`, or at the end, in one call.
 
     Set content.image to an uploaded picture path, such as assets/u1.png, for a slide that
     shows that picture.
     """
-    service = InterviewService.from_context(call.context)
-    view = await _view(call.context, await service.add_slides(args.slides, after_id=args.after_id))
+    service = InterviewService.from_context(ctx.deps)
+    view = await _changed(ctx, await service.add_slides(slides, after_id=after_id))
     return view.order_view.model_dump_json()
 
 
-async def update_plan_slide(call: ToolInvocation[ProjectContext], args: UpdatePlanSlideArgs) -> str:
+async def update_plan_slide(
+    ctx: RunContext[ProjectContext], slide_id: str, patch: PlannedSlidePatch
+) -> str:
     """Change fields of a plan slide. Fields left empty stay as they are."""
-    service = InterviewService.from_context(call.context)
-    slide, plan = await service.update_slide(args.slide_id, args.patch)
-    view = await _view(call.context, plan)
+    service = InterviewService.from_context(ctx.deps)
+    slide, plan = await service.update_slide(slide_id, patch)
+    view = await _changed(ctx, plan)
     return view.slide_view(slide.id).model_dump_json()
 
 
-async def remove_plan_slide(call: ToolInvocation[ProjectContext], args: RemovePlanSlideArgs) -> str:
+async def remove_plan_slide(ctx: RunContext[ProjectContext], slide_id: str) -> str:
     """Remove a slide from the plan."""
-    service = InterviewService.from_context(call.context)
-    view = await _view(call.context, await service.remove_slide(args.slide_id))
+    service = InterviewService.from_context(ctx.deps)
+    view = await _changed(ctx, await service.remove_slide(slide_id))
     return view.order_view.model_dump_json()
 
 
-async def move_plan_slide(call: ToolInvocation[ProjectContext], args: MovePlanSlideArgs) -> str:
+async def move_plan_slide(
+    ctx: RunContext[ProjectContext], slide_id: str, after_id: str | None = None
+) -> str:
     """Move a slide after `after_id`, or to the start when `after_id` is empty."""
-    service = InterviewService.from_context(call.context)
-    view = await _view(call.context, await service.move_slide(args.slide_id, args.after_id))
+    service = InterviewService.from_context(ctx.deps)
+    view = await _changed(ctx, await service.move_slide(slide_id, after_id))
     return view.order_view.model_dump_json()
 
 
-async def final_check(call: ToolInvocation[ProjectContext], args: NoArgs) -> str:
+async def final_check(ctx: RunContext[ProjectContext]) -> str:
     """Check the whole plan. It lists issues with the slide to change and the fix."""
     advisor = PlanAdvisor()
-    plan = await call.context.repos.plan.get()
-    return advisor.final_check(plan, call.context.count_plan_check()).model_dump_json()
+    plan = await ctx.deps.repos.plan.get()
+    return advisor.final_check(plan, ctx.deps.count_plan_check()).model_dump_json()
 
 
-ASK_USER_QUESTION = Tool[ProjectContext].of(AskUserQuestionArgs, ask_user_question)
 INTERVIEW_TOOLS = (
-    ASK_USER_QUESTION,
-    Tool[ProjectContext].of(SetMetaArgs, set_meta),
-    Tool[ProjectContext].of(RemoveMetaArgs, remove_meta),
-    Tool[ProjectContext].of(AddPlanSlideArgs, add_plan_slide),
-    Tool[ProjectContext].of(AddPlanSlidesArgs, add_plan_slides),
-    Tool[ProjectContext].of(UpdatePlanSlideArgs, update_plan_slide),
-    Tool[ProjectContext].of(RemovePlanSlideArgs, remove_plan_slide),
-    Tool[ProjectContext].of(MovePlanSlideArgs, move_plan_slide),
-    Tool[ProjectContext].of(NoArgs, final_check),
+    set_meta,
+    remove_meta,
+    add_plan_slide,
+    add_plan_slides,
+    update_plan_slide,
+    remove_plan_slide,
+    move_plan_slide,
+    final_check,
 )

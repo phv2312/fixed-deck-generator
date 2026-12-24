@@ -1,12 +1,31 @@
 from collections.abc import Awaitable, Callable
 
+from pydantic_ai.usage import RunUsage
+
 from decks.agents.exceptions import ModelRunError
 from decks.models.usage import TokenUsage
 
 # Called before each model call of a long operation. It raises when the token budget is used up.
 type BudgetCheck = Callable[[], Awaitable[None]]
-# Called around each slow step of a long operation, to tell that it is alive.
-type Heartbeat = Callable[[], None]
+
+
+class RunTokens:
+    """Convert the usage that Pydantic AI counts."""
+
+    @staticmethod
+    def of(usage: RunUsage) -> TokenUsage:
+        return TokenUsage(
+            input=usage.input_tokens,
+            cached_input=usage.cache_read_tokens,
+            output=usage.output_tokens,
+            requests=usage.requests,
+        )
+
+    @staticmethod
+    def of_request(input_tokens: int, cached_tokens: int, output_tokens: int) -> TokenUsage:
+        return TokenUsage(
+            input=input_tokens, cached_input=cached_tokens, output=output_tokens, requests=1
+        )
 
 
 class UsageMeter:

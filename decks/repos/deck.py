@@ -1,3 +1,5 @@
+import asyncio
+
 from pydantic import ValidationError
 
 from decks.models.build import Phase
@@ -8,9 +10,11 @@ from decks.storages.interface import FileStorage
 
 
 class DeckRepository:
-    def __init__(self, storage: FileStorage, key: str) -> None:
+    def __init__(self, storage: FileStorage, key: str, lock: asyncio.Lock | None = None) -> None:
         self._storage = storage
         self._key = key
+        # Writers and the editor read the deck before they write it: hold this around both.
+        self.lock = lock or asyncio.Lock()
 
     async def get(self) -> Deck:
         deck = await self.find()

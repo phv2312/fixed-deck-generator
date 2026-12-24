@@ -25,8 +25,7 @@ async def get_chat_turn_service(container: ContainerDep, runner: RunnerDep) -> C
     return ChatTurnService(
         container.repositories,
         runner,
-        container.slide_writer,
-        container.jobs,
+        container.checker,
     )
 
 

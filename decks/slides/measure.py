@@ -1,8 +1,6 @@
 import html
 import json
 import re
-import tempfile
-from pathlib import Path
 
 from decks.models.theme import ThemeName
 from decks.prompting.services import PromptTemplates
@@ -36,10 +34,7 @@ class LayoutMeasurer:
     async def measure(self, slides: list[SlideHtml], theme: ThemeName) -> list[list[Issue]]:
         """The layout issues of each slide, in the order of ``slides``."""
         page = self._pages.render(slides, theme, title="measure", script=self._script)
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "measure.html"
-            path.write_text(page, encoding="utf-8")
-            dom = await self._chrome.dump_dom(path)
+        dom = await self._chrome.dump_dom(page)
         match = _RESULT.search(dom)
         if match is None:
             raise ChromeFailedError(detail="no measurement in the page")

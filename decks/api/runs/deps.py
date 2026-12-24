@@ -2,20 +2,13 @@ from typing import Annotated
 
 from fastapi import Depends
 
+from decks.agents.deck.services.writer_tasks import WriterTasks
 from decks.api.deps import ContainerDep
-from decks.jobs.orchestrator import Orchestrator
-from decks.jobs.services import DeckJobs
+from decks.api.runs.services import RunService
 
 
-async def get_deck_jobs(container: ContainerDep) -> DeckJobs:
-    return container.jobs
+async def get_run_service(container: ContainerDep) -> RunService:
+    return RunService(container.repositories, WriterTasks(container.tasks))
 
 
-DeckJobsDep = Annotated[DeckJobs, Depends(get_deck_jobs)]
-
-
-async def get_orchestrator(container: ContainerDep) -> Orchestrator:
-    return container.orchestrator
-
-
-OrchestratorDep = Annotated[Orchestrator, Depends(get_orchestrator)]
+RunServiceDep = Annotated[RunService, Depends(get_run_service)]

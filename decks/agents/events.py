@@ -1,25 +1,50 @@
-import asyncio
-from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from typing import Self
 
-from decks.agents.models import Done, StreamEvent
+from pydantic_ai import CustomEvent
+from pydantic_ai.messages import (
+    AgentStreamEvent,
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
+    OutputToolCallEvent,
+    OutputToolResultEvent,
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+)
+
+from decks.agents.models import PlanUpdated, StreamEvent, Token, ToolFinished, ToolStarted
+from decks.models.plan import Plan
 
 
-class EventSink:
-    def __init__(self) -> None:
-        self._queue: asyncio.Queue[StreamEvent | None] = asyncio.Queue()
-        self._seen: set[str] = set()
+@dataclass(kw_only=True)
+class PlanChanged(CustomEvent):
+    """A tool changed the plan."""
 
-    def has_emitted(self, event_type: str) -> bool:
-        return event_type in self._seen
+    update: PlanUpdated
 
-    async def emit(self, event: StreamEvent) -> None:
-        self._seen.add(event.type)
-        await self._queue.put(event)
+    @classmethod
+    def of(cls, plan: Plan) -> Self:
+        return cls(update=PlanUpdated.of(plan))
 
-    async def close(self) -> None:
-        await self._queue.put(Done())
-        await self._queue.put(None)
 
-    async def events(self) -> AsyncIterator[StreamEvent]:
-        while (event := await self._queue.get()) is not None:
-            yield event
+class ClientEvents:
+    """Say what an event of a run is for the client."""
+
+    @staticmethod
+    def of(event: AgentStreamEvent) -> StreamEvent | None:
+        match event:
+            case (
+                PartStartEvent(part=TextPart(content=text))
+                | PartDeltaEvent(delta=TextPartDelta(content_delta=text))
+            ) if text:
+                return Token(text=text)
+            case FunctionToolCallEvent(part=part) | OutputToolCallEvent(part=part):
+                return ToolStarted(name=part.tool_name)
+            case FunctionToolResultEvent(part=part) | OutputToolResultEvent(part=part):
+                return ToolFinished(name=part.tool_name or "")
+            case PlanChanged(update=update):
+                return update
+            case _:
+                return None
