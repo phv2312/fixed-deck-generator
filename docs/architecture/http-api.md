@@ -22,7 +22,10 @@ sequenceDiagram
     C->>A: read the plan
     C->>A: approve the plan
     C->>A: chat message that asks for the deck
-    A-->>C: progress events
+    A-->>C: events, the turn starts writers
+    loop while writers run
+        C->>A: read the run
+    end
     C->>A: read the deck and the slide pages
     C->>A: save, add, delete or move slides
 ```
@@ -38,7 +41,9 @@ Each feature is one folder in `decks/api/`.
 | `projects/` | List, create, read and delete projects. |
 | `chat/` | Send a message, read the history, read a large tool value. |
 | `plan/` | Read and approve the plan. |
+| `memory/` | Read the standing directives and the knowledge of a project, and change them. |
 | `deck/` | Read the deck and the page of a slide. Show a slide that is not saved. Save, add, delete and move slides. Edit an element with AI. |
+| `runs/` | Read how many writers run and what they wrote, and stop them. |
 | `uploads/` | Upload the pictures of a project, list them and read them. |
 | `usage/` | Read the token usage of a project, and change its budget. |
 
@@ -75,7 +80,7 @@ sequenceDiagram
     end
 ```
 
-A chat turn holds the lock until its stream ends. See [one chat turn](agent-layer.md#one-chat-turn). The locks are in the memory of one process. Thus run one worker.
+A chat turn holds the lock until its stream ends. The writers go on after it. They take only the deck lock, to save. See [one chat turn](agent-layer.md#one-chat-turn). The locks are in the memory of one process. Thus run one worker.
 
 ## Errors
 
@@ -83,7 +88,8 @@ A chat turn holds the lock until its stream ends. See [one chat turn](agent-laye
 - A known failure is an `AppError` (`decks/exceptions.py`). The class name is the `code`. `STATUS_CODE` is the HTTP status.
 - An error with a status of 500 or more has a generic message.
 - An unexpected exception also gives this body, with status 500. That response has no `X-Request-ID` header and no CORS headers. Thus a browser client cannot read it.
-- In a chat stream, a failure during the turn is an `error` event. A missing project or a running turn gives 404 or 409 before the stream starts.
+- In a chat stream, a failure during the turn is an `error` event. Its `message` is the text of an agent or repository error, also for a status of 500 or more: `ModelUnavailableError` sends what the model service or its process said. A `ModelRunError` and an unexpected exception send `InternalServerError` with the generic message, and the log has the detail.
+- A missing project or a running turn gives 404 or 409 before the stream starts.
 
 ## What a client must know
 
@@ -99,7 +105,7 @@ A chat turn holds the lock until its stream ends. See [one chat turn](agent-laye
 - `GET …/usage` gives the budget, the tokens used and left, and `exceeded`. `PUT …/usage/budget` changes the budget of one project. It takes the project lock.
 - A chat turn that used tokens ends with a `usage` event before `done`. A client can also read the usage again after an AI edit or an upload, which use tokens outside the chat.
 - A project that used its budget answers a chat message and an AI edit with 409 `TokenBudgetExceededError`. A change of the budget is also refused with 409 `TurnInProgressError` while a chat turn, an upload or an AI edit runs. A client branches on `code`. A new budget removes the block at once.
-- `cached_input` is a part of `input`. `total` is `input` plus `output`.
+- `cached_input` is a part of `input`. `total` is `input` minus `cached_input`, plus `output`.
 
 **Pictures**
 
@@ -144,7 +150,7 @@ sequenceDiagram
 - The `iframe` has `sandbox="allow-same-origin"` and no scripts. The editor reads and changes its DOM from outside.
 - The editor sends the `<section>` of the slide, without the page number. The server also removes a page number that it finds.
 - Each save sends one slide. A client sends saves one after the other, each with the latest revision, and it undoes a change that the server refuses.
-- **Preview.** `POST …/slides/preview` takes the `html` of one section, as a `slide_ready` event has it, and a page `number`. It returns the same page as the slide page, in the theme of the plan. The server saves nothing. It takes no project lock, so it works while a chat turn runs. The event holds no pictures and no stylesheet. The page has them.
+- **Preview.** `POST …/slides/preview` takes the `html` of one section, as the run has it, and a page `number`. It returns the same page as the slide page, in the theme of the plan. The server saves nothing. It takes no project lock, so it works while a chat turn runs. The run holds no pictures and no stylesheet. The page has them.
 - **AI edit.** `POST …/slides/{index}/ai-edit` takes the `outer_html` of one element and an instruction. It returns the new `outer_html`. The server saves nothing. The client puts the fragment in the DOM and saves the slide with `PUT`. The call needs a project that has tokens left (409 `TokenBudgetExceededError`).
 
 ## Security guards
@@ -158,6 +164,10 @@ Do not remove these.
 | An upload is checked by its content, its size, and its pixel count, and then written again. | The file name and the content type are not trusted. Metadata does not stay. |
 | An uploaded picture has a `sandbox` Content-Security-Policy and `nosniff`. | A browser does not run the file. |
 | A tool value has a `sandbox` Content-Security-Policy and `nosniff`. | A script in an SVG cannot run. |
+
+## Memory
+
+`GET …/memory` returns the standing directives and the knowledge of a project. `PUT …/directives` replaces the directives. `POST …/knowledge` adds a fact; `source` is required. `DELETE …/knowledge/{id}` removes it. See [routing](routing.md#standing-directives).
 
 ## Settings
 

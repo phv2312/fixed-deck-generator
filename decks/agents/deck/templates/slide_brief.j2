@@ -27,9 +27,12 @@ Notes:
 This is the current HTML of the slide:
 {{ brief.current_html }}
 
-Change it as the request says and keep everything else. Return the whole new <section>.
+Change what your task says and keep everything else. Return the whole new <section>.
 {% endif %}
-{% if brief.instruction %}
+{% if brief.directives %}
 
-Change request: {{ brief.instruction }}
+Rules of the user for every slide of this deck. Keep them:
+{% for directive in brief.directives %}
+- {{ directive }}
+{% endfor %}
 {% endif %}

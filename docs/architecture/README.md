@@ -6,7 +6,10 @@ This folder shows how the system is built. Read it before you change more than o
 |---|---|
 | [slide-html.md](slide-html.md) | What a slide is, the contract that its HTML must follow, and the checks. |
 | [agent-layer.md](agent-layer.md) | The agents, one chat turn, phases, project files and the rules that must stay true. |
-| [deck-generation.md](deck-generation.md) | How `DeckGenerator` turns a plan into a deck. |
+| [deck-generation.md](deck-generation.md) | How a writer makes one slide of the plan. |
+| [orchestration.md](orchestration.md) | How the deck agent directs the writers in the background. |
+| [review.md](review.md) | The reviewer of the slides. |
+| [routing.md](routing.md) | Which model each agent uses, standing directives, knowledge and the limits. |
 | [http-api.md](http-api.md) | The HTTP layer in `decks/api/`: call order, layout, locks, editing model, errors. |
 
 ## Purpose
@@ -26,22 +29,22 @@ A slide is one piece of HTML: a `<section class="slide">` element. The model wri
 flowchart LR
     Chat[Chat] --> Interview[Interview agent]
     Interview --> Plan[(plan.json)]
-    Plan --> Gen[DeckGenerator]
-    Gen --> Writer[SlideWriter]
+    Plan --> Deck2[Deck agent]
+    Deck2 --> Writer[Slide writers]
     Writer --> Measurer[LayoutMeasurer<br/>Chrome]
-    Measurer --> Critic[SlideCritic<br/>picture review]
-    Critic --> Deck[(deck.json)]
+    Measurer --> Reviewer[SlideReviewer]
+    Reviewer --> Deck[(deck.json)]
     Measurer -.->|issues| Writer
-    Critic -.->|issues| Writer
+    Reviewer -.->|fix findings| Writer
 ```
 
 | Stage | Input | Output | Code |
 |---|---|---|---|
 | Interview | Chat messages | `Plan` (`plan.json`) | `decks/agents/interview/` |
-| Write | One `PlannedSlide` and the outline | The HTML of one slide | `decks/agents/deck/services/writer.py` |
+| Write | One `PlannedSlide` and the outline | The HTML of one slide | `decks/agents/deck/factories.py` |
 | Check | The HTML of a slide | Issues | `decks/slides/measure.py` |
-| Review | A PNG of the slide | Issues | `decks/agents/deck/services/critic.py` |
-| Save | The slides | `Deck` (`deck.json`) | `decks/agents/deck/services/generator.py` |
+| Review | A PNG of the slide and its brief | Findings | `decks/agents/deck/services/reviewer.py` |
+| Save | The slides | `Deck` (`deck.json`) | `decks/agents/deck/services/writing.py` |
 
 ## Package map
 
@@ -52,7 +55,7 @@ flowchart LR
 | `decks/agents/` | The agent layer. |
 | `decks/repos/` | The project repositories. |
 | `decks/prompting/` | The Jinja2 wrapper for prompts. |
-| `decks/settings.py` | Azure OpenAI, writer, critic and HTTP settings. |
+| `decks/settings.py` | Agent backend, writer, reviewer and HTTP settings. |
 | `decks/api/` | The HTTP API. See [http-api.md](http-api.md). |
 | `decks/exceptions.py` | `AppError`, the base class of all errors. |
 
@@ -62,6 +65,7 @@ flowchart LR
 |---|---|
 | `uv run uvicorn decks.api.main:create_app --factory` | The HTTP API. |
 | `uv run python -m scripts.run_deck path/to/plan.json` | Generate a deck from a plan with the real model and Chrome. |
+| `uv run python -m decks.audit` | List the caps. |
 
 ## Design decisions
 
@@ -69,7 +73,7 @@ flowchart LR
 - **Rules check the model.** The Chrome measure finds broken slides. The model gets the issues and writes again.
 - **The slide is editable.** The HTML is clean and semantic. The editor opens it in an `iframe` and changes the DOM.
 - **A page is not stored.** `deck.json` holds only the theme and the HTML of each slide. The page (stylesheet, theme variables, page number, pictures) is made when a client asks for it.
-- **Chrome is required to generate.** The measure and the critic need Chrome or Chromium. See [slide-html.md](slide-html.md).
+- **Chrome is required to generate.** The measure and the reviewer need Chrome or Chromium. See [slide-html.md](slide-html.md).
 - **One writer for each project.** The HTTP layer locks the project for each write. The lock is in memory, so run one worker.
 
 ## Rules

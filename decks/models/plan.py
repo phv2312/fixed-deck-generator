@@ -87,10 +87,6 @@ class PlannedSlide(BaseModel):
         """The uploaded picture of the slide, or ``None``."""
         return ImageRef.of_path(self.content.image) if self.content.image else None
 
-    @property
-    def as_text(self) -> str:
-        return self.model_dump_json(include={"title", "content"})
-
     def patched(self, patch: PlannedSlidePatch) -> Self:
         changes = patch.model_dump(exclude_none=True, exclude={"content"})
         if patch.content is not None:
@@ -135,12 +131,6 @@ class Plan(BaseModel):
     @property
     def first_title(self) -> str:
         return self.slides[0].title.strip() if self.slides else ""
-
-    @property
-    def image_ids(self) -> set[str]:
-        """Ids of the uploaded pictures that the slides use."""
-        refs = (ImageRef.of_path(s.content.image) for s in self.slides if s.content.image)
-        return {ref.id for ref in refs if ref is not None}
 
     def slide(self, slide_id: str) -> PlannedSlide | None:
         return next((s for s in self.slides if s.id == slide_id), None)

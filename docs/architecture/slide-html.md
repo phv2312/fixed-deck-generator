@@ -51,7 +51,7 @@ The writer prompt (`decks/agents/deck/templates/slide_writer.j2`) tells the mode
 | Ids | An `id` is unique in the slide. | Prompt |
 | Arrows | One `<path>` for each arrow that has a marker. | Prompt |
 
-The layout checks are in `decks/slides/templates/measure.js.j2`: the canvas, the takeaway zone, the font size, and overlaps.
+The layout checks are in `decks/slides/templates/measure.js.j2`: the canvas, the takeaway zone, the font size, and overlaps. An `<svg>` is in the takeaway zone when a shape that it draws is in it, not its box.
 
 ## The checks
 
@@ -62,8 +62,8 @@ flowchart TD
     Parse -->|yes| Chrome[LayoutMeasurer]
     Chrome --> Err2{Error?}
     Err2 -->|yes| Back[Issues go back to the writer]
-    Err2 -->|no| Critic[SlideCritic]
-    Critic --> Done[Slide is accepted]
+    Err2 -->|no| Reviewer[SlideReviewer]
+    Reviewer --> Done[Slide is accepted]
 ```
 
 A step runs only when the earlier steps found no error. `SlideChecker` (`decks/agents/deck/services/checker.py`) runs the measure.
@@ -73,6 +73,6 @@ A step runs only when the earlier steps found no error. `SlideChecker` (`decks/a
 | Rule | Reason |
 |---|---|
 | `deck.json` never holds a page number or a data URI. | The page adds them. |
-| A slide is untrusted HTML. No code filters a script, an event attribute or an outside URL on a write. | The editor `iframe` has no scripts, but an outside URL still loads there. The Chrome of the server opens each slide to measure and render it. |
+| A slide is untrusted HTML. No code filters a script, an event attribute or an outside URL on a write. | The editor `iframe` has no scripts, but an outside URL still loads there. The Chrome of the server opens each slide to measure and render it. That Chrome resolves no host and sends no direct UDP. The Content Security Policy of the page runs only the script of the server and loads only inline styles and data URIs, so a slide reaches no network and no local file. The page renames a `<meta>` tag of a slide to `<x-meta>`, which does nothing, because a refresh tag leaves the page and the policy does not stop it. |
 | `decks/slides/` does not import the API or the agents. | The package stays deterministic and easy to test. |
-| Chrome is a required dependency of the generation. | The measure and the critic cannot run without it. |
+| Chrome is a required dependency of the generation. | The measure and the reviewer cannot run without it. |

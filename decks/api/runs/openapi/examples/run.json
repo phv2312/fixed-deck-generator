@@ -1,0 +1,13 @@
+{
+  "running": 1,
+  "slides": [
+    {
+      "slide_id": "p1",
+      "html": "<section class=\"slide tint\"></section>"
+    },
+    {
+      "slide_id": "p2",
+      "html": null
+    }
+  ]
+}

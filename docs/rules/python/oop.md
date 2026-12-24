@@ -31,7 +31,7 @@ When a method takes only `self`, does no I/O, and derives its value from the ins
 Put the logic that only reads or builds model data in the model. A service does the I/O and calls the model.
 
 - Build a derived object with a `@classmethod`: `Deck.from_plan(plan, slides, revision)`.
-- Search and derive inside the model: `deck.index_of(slide_id)`, `plan.image_ids`, `plan.first_title`.
+- Search and derive inside the model: `deck.index_of(slide_id)`, `plan.first_title`.
 - Give a changed copy with a `with_` method: `plan.with_slide_moved(slide_id, after_id)`.
 - A model never imports an error of a higher layer. When an item does not exist, the method returns `None`. The caller raises the feature error.
 

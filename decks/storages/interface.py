@@ -1,17 +1,16 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from typing import ClassVar, Final
+from typing import ClassVar
 
+from decks import limits
 from decks.storages.exceptions import InvalidObjectKeyError, ObjectNotFoundError
 from decks.storages.models import ObjectInfo, StorageBackend
-
-MAX_KEY_BYTES: Final = 1024
 
 
 def check_key(key: str) -> str:
     segments = key.split("/")
     if (
-        len(key.encode()) > MAX_KEY_BYTES
+        len(key.encode()) > limits.STORAGE_KEY_BYTES.value
         or "\\" in key
         or any(not segment or segment.startswith(".") for segment in segments)
     ):

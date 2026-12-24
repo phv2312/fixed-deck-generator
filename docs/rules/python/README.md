@@ -12,7 +12,6 @@
 | [templates.md](./templates.md) | You produce multi-line text such as prompts, HTML, or Markdown. |
 | [concurrency.md](./concurrency.md) | You run work in parallel, or you set a limit, a pool, or an executor. |
 | [logging.md](./logging.md) | You add a log event, or you configure logging. |
-| [testing.md](./testing.md) | You write a test. |
 
 ## Stack
 
@@ -24,6 +23,8 @@ This is the default stack of these rules: Python 3.12 or later, uv, ruff, ty, py
 uv run ruff check
 uv run ruff format --check
 uv run ty check
-uv run lint-imports   # needs import-linter. Required when the project has layer contracts.
-uv run pytest
+uv run lint-imports   # needs import-linter. Required when the project has import contracts.
+uv run pytest         # when the project has tests
 ```
+
+No rule requires a new unit test. Tests that exist must pass.

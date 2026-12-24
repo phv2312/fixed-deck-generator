@@ -1,6 +1,4 @@
-import tempfile
 from collections.abc import Mapping
-from pathlib import Path
 
 from decks.models.theme import ThemeName
 from decks.slides.chrome import Chrome
@@ -20,7 +18,4 @@ class SlideRenderer:
         self, slide: SlideHtml, theme: ThemeName, *, images: Mapping[str, str] | None = None
     ) -> bytes:
         page = self._pages.render([slide], theme, title="shot", script=self._script, images=images)
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "slide.html"
-            path.write_text(page, encoding="utf-8")
-            return await self._chrome.screenshot(path)
+        return await self._chrome.screenshot(page)

@@ -2,58 +2,42 @@
 
 # Deck generation
 
-`DeckGenerator` turns an approved plan into `deck.json`. The model writes one HTML slide for each plan slide. The code is in `decks/agents/deck/services/`.
+The writers turn an approved plan into `deck.json`: the model writes one HTML slide for each plan slide. [Orchestration](orchestration.md) says who starts them.
 
-## How it works
+## The writer of one slide
 
-`DeckGenerator.generate(plan)` works in this order. The caller loads the plan. The generator reads and writes only `deck.json` and `state.json`.
-
-1. It refuses a plan that is incomplete or not approved.
-2. It sets the phase `generating`.
-3. It makes one `SlideBrief` for each plan slide: the slide, the outline of the deck, the audience, the theme and the pictures.
-4. It gives the briefs to the `SlideWriter`. The slides are written in parallel.
-5. It saves the deck with the next revision and sets the phase `generated`.
-6. It sends a `SlideReady` event after each slide, and `DeckReady` at the end.
-
-`SlideReady` has the position, the total, the slide id, the HTML of the section, and `stood_in`. A client shows it as a preview. The slides finish in any order, so the client places each one by its position. The deck is saved once, at the end. A client that leaves early loses the slides.
-
-Every call rebuilds the whole deck. A failure sets the phase back to its old value.
-
-## The writer loop for one slide
-
-`SlideWriter.write` tries up to `writer_max_attempts` times (default 3). Each try is one model answer.
+The writer is an agent with one tool, `read_brief`, and one output, `save_slide`. Saving the slide is how its run ends.
 
 ```mermaid
 sequenceDiagram
-    participant W as SlideWriter
-    participant M as Writer agent
+    participant W as Writer agent
+    participant S as SlideWriting
     participant K as SlideChecker
-    participant C as SlideCritic
+    participant C as SlideReviewer
+    W->>S: read_brief(slide id)
+    S-->>W: plan slide, outline, theme, pictures, directives, current HTML
     loop until no error, or the tries end
-        W->>M: brief, or the issues of the last try
-        M-->>W: reply with a section
-        W->>W: SlideHtml.parse
-        W->>K: Chrome measure
-        K-->>W: issues
-        opt no error and the critic is on
-            W->>C: PNG of the slide
-            C-->>W: issues from the review
+        W->>S: save_slide(slide id, html)
+        S->>K: Chrome measure
+        opt no error and the reviewer is on
+            S->>C: PNG and brief of the slide
         end
+        S-->>W: the issues, as a retry
     end
+    S->>S: put the slide into deck.json
 ```
 
 | Step | Cost | Runs when |
 |---|---|---|
-| `SlideHtml.parse` | None | Always. A reply with no `<section>` is an `error` issue. |
+| `SlideHtml.parse` | None | Always. HTML with no `<section>` goes back to the writer. |
 | Picture check (`SlideBrief.picture_issues`) | None | Always. The slide must show its picture. |
 | `LayoutMeasurer` | Chrome | Always. |
-| `SlideCritic` | One model call with an image | The earlier steps found no error, and `critic_enabled` is true. |
+| `SlideReviewer` | One model call with an image | The earlier steps found no error, and `reviewer_enabled` is true. |
 
-- A try with an `error` issue gets the issues in the next message, in the same conversation.
-- The writer keeps the try with the fewest errors. When the tries end, it returns that try with its issues.
-- When no try gave a section, `SlideNotWrittenError` is raised. The generator then saves a plain slide (`SlidePlaceholder`) with the plan title and takeaway, and the report has a warning and the id in `failed`.
-- A critic that fails gives only a warning. It does not block the slide.
-- A gate limits the slides that the writer makes at once to `writer_concurrency` (default 4), across all callers.
+- Each `fix` finding of the [reviewer](review.md) is an `error` issue.
+- A slide with errors goes back to the writer, up to `writer_max_attempts` (3) tries. The last try is saved with its problems: a slide with a flaw beats no slide.
+- A save holds the deck lock of the project (`DeckRepository.lock`), which the editor also takes. The slides keep the order of the plan.
+- A transient error of the model service is tried again (`RetryOnModelErrors`, `WRITER_MODEL_TRIES`).
 
 ## The prompts
 
@@ -62,19 +46,19 @@ sequenceDiagram
 | `slide_writer.j2` | The contract of the slide, the colors by meaning, and the examples. |
 | `slide_brief.j2` | The request for one slide. |
 | `slide_retry.j2` | The issues of the last try. |
-| `slide_critic.j2`, `slide_review.j2` | The instructions and the request of the critic. |
+| `slide_reviewer.j2`, `slide_review.j2` | The instructions of the reviewer and its request. |
 | `deck.j2` | The instructions of the deck agent. |
 
 The examples are in `decks/agents/deck/fewshot/`. Each has a `.json` input and a `.html` output.
 
-## Rewrite one slide
+## A slide that the user adds with AI
 
-`DeckGenerator.rewrite(plan, slide_id, instruction)` writes one slide again. The brief carries the instruction and the current HTML. The result replaces the slide and gets the next revision. It returns the issues that remain.
+The editor inserts a plain slide and runs one writer in the request. When the writer fails, the slide is removed again. `DeckChecks.set_theme` changes the theme of the plan and the deck and checks every slide. No model writes: slides name colors only by CSS variables.
 
 ## Token budget
 
-The writer and the critic add their tokens to the `UsageMeter` of the turn. Before each model call, the budget check runs. See [token budget](agent-layer.md#token-budget).
+A writer stores the tokens of each model call, and checks the budget before the next one. See [token budget](agent-layer.md#token-budget).
 
 ## Settings
 
-The settings are `DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4) and `DECKS_CRITIC_ENABLED` (true).
+`DECKS_WRITER_MAX_ATTEMPTS` (3), `DECKS_WRITER_CONCURRENCY` (4), `DECKS_REVIEWER_ENABLED` (true, see [review](review.md#when-there-is-no-review)). See [models](routing.md#models) for the model of the reviewer.

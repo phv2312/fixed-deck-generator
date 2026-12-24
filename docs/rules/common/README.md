@@ -5,6 +5,7 @@
 | [git-commit.md](./git-commit.md) | You commit. |
 | [documentation.md](./documentation.md) | You add a command or a feature, or you write a document. |
 | [api-contract.md](./api-contract.md) | You write or call an HTTP API. |
+| [testing.md](./testing.md) | You think about writing, changing or running a test. |
 | [design-principles.md](./design-principles.md) | You design a feature, a module, or a service. |
 | [definition-of-done.md](./definition-of-done.md) | You finish a change. |
 | [writing-rules.md](./writing-rules.md) | You add or change a rule file. |

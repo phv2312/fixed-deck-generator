@@ -1,5 +1,8 @@
+import asyncio
+
 from pydantic import ValidationError
 
+from decks.models.build import Phase
 from decks.models.slides import Deck
 from decks.repos.exceptions import ArtifactCorruptError, DeckMissingError
 from decks.storages.exceptions import ObjectNotFoundError
@@ -7,9 +10,11 @@ from decks.storages.interface import FileStorage
 
 
 class DeckRepository:
-    def __init__(self, storage: FileStorage, key: str) -> None:
+    def __init__(self, storage: FileStorage, key: str, lock: asyncio.Lock | None = None) -> None:
         self._storage = storage
         self._key = key
+        # Writers and the editor read the deck before they write it: hold this around both.
+        self.lock = lock or asyncio.Lock()
 
     async def get(self) -> Deck:
         deck = await self.find()
@@ -26,6 +31,10 @@ class DeckRepository:
             return Deck.model_validate_json(data)
         except ValidationError as error:
             raise ArtifactCorruptError(self._key) from error
+
+    async def resting_phase(self) -> Phase:
+        """The phase of an approved project while no run builds its deck."""
+        return "generated" if await self.find() else "approved"
 
     async def commit(self, deck: Deck) -> int:
         """Save the deck with the next revision number and return that number."""

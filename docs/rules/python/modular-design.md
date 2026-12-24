@@ -33,8 +33,30 @@ commands  →  services  →  repositories  →  models
 
 - A lower layer never imports a higher layer.
 - `models.py` and `exceptions.py` never import a framework.
-- A feature can import the services and models of another feature. It never imports the commands of another feature.
+- A feature can import the services and models of another feature, but two features never depend on each other in a cycle. A feature never imports the commands of another feature.
 - [tooling.md](./tooling.md) shows how to enforce this with import-linter.
+
+## Dependency cycles
+
+Two sibling modules or packages never depend on each other in a cycle, directly or through other modules. This rule applies at each level of the package.
+
+- An import under `TYPE_CHECKING` is a dependency too. It does not remove a cycle.
+- [tooling.md](./tooling.md) shows how to enforce this with import-linter.
+
+To remove a cycle:
+
+- Move a type that two modules use to a module that both can import, usually `models`.
+- When a lower module calls an object of a higher module, declare a `Protocol` in the lower module. Give it only the members that the lower module calls. The types in its signatures also come from lower modules.
+
+```python
+class LayoutChecks(Protocol):
+    async def check(self, slides: list[Slide]) -> list[Issue]: ...
+
+
+@dataclass
+class ReportContext:
+    checker: LayoutChecks
+```
 
 ## Settings
 

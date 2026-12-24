@@ -2,11 +2,31 @@ from dataclasses import dataclass
 from http import HTTPStatus
 
 from decks.exceptions import AppError
+from decks.models.usage import TokenUsage
 
 
 @dataclass
 class AgentsError(AppError):
     TEMPLATE = "agent layer error"
+
+
+@dataclass
+class ModelRunError(AgentsError):
+    """A run of an agent failed. ``usage`` is what it used before that."""
+
+    TEMPLATE = "{kind}: {detail}"
+    kind: str
+    detail: str
+    usage: TokenUsage
+
+
+@dataclass
+class ModelUnavailableError(AgentsError):
+    """The model service failed for now: a limit, an overload or a lost connection."""
+
+    TEMPLATE = "the model is not available: {detail}"
+    STATUS_CODE = HTTPStatus.SERVICE_UNAVAILABLE
+    detail: str
 
 
 @dataclass
@@ -68,13 +88,6 @@ class PlanMetaMissingError(PlanError):
 @dataclass
 class NoSlidesError(PlanError):
     TEMPLATE = "the plan has no slides; call add_plan_slides first"
-
-
-@dataclass
-class SlideNotWrittenError(DeckError):
-    TEMPLATE = "the writer made no slide {slide_id}: {reason}"
-    slide_id: str
-    reason: str
 
 
 @dataclass

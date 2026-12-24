@@ -10,6 +10,7 @@ class Slide(BaseModel):
 
     id: str
     html: str = Field(description="The HTML of the slide, from <section> to </section>.")
+    edited: bool = False  # by the user, by hand: a rebuild of the deck leaves it as it is
 
 
 class Deck(BaseModel):
@@ -25,6 +26,10 @@ class Deck(BaseModel):
     def slide(self, slide_id: str) -> Slide | None:
         index = self.index_of(slide_id)
         return None if index is None else self.slides[index]
+
+    @property
+    def edited_ids(self) -> list[str]:
+        return [s.id for s in self.slides if s.edited]
 
     def position_after(self, after_id: str | None) -> int | None:
         """The index for a new slide after ``after_id``, or at the end when it is ``None``.
@@ -44,6 +49,24 @@ class Deck(BaseModel):
     def with_slides(self, slides: list[Slide]) -> Self:
         return self.model_copy(update={"slides": slides})
 
-    def with_slides_inserted(self, new: list[Slide], position: int) -> Self:
-        """Insert ``new`` at the index ``position``. ``position_after`` gives that index."""
-        return self.with_slides([*self.slides[:position], *new, *self.slides[position:]])
+    def edited_in(self, current: Self, base: Self | None) -> list[str]:
+        """The slides of this deck that ``current`` changed after ``base``."""
+        before = {s.id: s.html for s in base.slides} if base else {}
+        made = {s.id: s.html for s in self.slides}
+        return [
+            s.id
+            for s in current.slides
+            if s.id in made and s.html not in (before.get(s.id), made[s.id])
+        ]
+
+    def keeping(self, current: Self, ids: list[str], order: list[str]) -> Self:
+        """``current`` with the slides of this deck, but its own ``ids``, in ``order``."""
+        by_id = {s.id: s for s in current.slides}
+        edited = set(current.edited_ids)  # a new version of a slide still holds that work
+        by_id |= {
+            s.id: s.model_copy(update={"edited": s.id in edited})
+            for s in self.slides
+            if s.id not in ids
+        }
+        slides = [by_id[i] for i in order if i in by_id]
+        return self.model_copy(update={"revision": current.revision, "slides": slides})

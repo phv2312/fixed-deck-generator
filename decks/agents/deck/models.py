@@ -1,13 +1,49 @@
 import json
-from typing import Self
+from typing import Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from decks.agents.models import SlideIssue
 from decks.models.plan import Plan, PlannedSlide
 from decks.models.theme import ThemeName
 from decks.models.upload import UploadManifest
 from decks.slides.models import Issue, SlideHtml
+
+type FindingKind = Literal["fix", "ask", "note"]
+
+
+class Finding(BaseModel):
+    """One thing that the reviewer found on a slide."""
+
+    kind: FindingKind = Field(
+        description="`fix`: the writer can repair it. `ask`: only the user can decide. "
+        "`note`: worth telling, but the slide can be shown as it is."
+    )
+    where: str = Field(description="The element, named by its text.")
+    problem: str = Field(description="What is wrong. For `ask`, the question to the user.")
+    fix: str = Field(description="A concrete change in layout terms. Empty when there is none.")
+
+    @property
+    def blocking(self) -> bool:
+        return self.kind != "note"
+
+
+class Review(BaseModel):
+    """The answer of the reviewer about one slide."""
+
+    passed: bool = Field(description="True only when no finding is `fix` or `ask`.")
+    findings: list[Finding] = Field(description="At most 5, the worst first. Empty when good.")
+
+    @property
+    def blocking(self) -> list[Finding]:
+        return [f for f in self.findings if f.blocking]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.passed == bool(self.blocking):
+            message = "a slide passes exactly when it has no `fix` and no `ask` finding"
+            raise ValueError(message)
+        return self
 
 
 class OutlineItem(BaseModel):
@@ -18,10 +54,14 @@ class OutlineItem(BaseModel):
     purpose: str
 
 
+type SlideType = Literal["cover", "closing", "picture", "chart", "table", "diagram", "text"]
+
+
 class SlideBrief(BaseModel):
     """What the writer prompt says about the one slide to write."""
 
     slide_id: str
+    slide_type: SlideType = "text"
     number: int
     total: int
     audience: str
@@ -33,8 +73,8 @@ class SlideBrief(BaseModel):
     pictures: list[str] = Field(description="File names of every picture the slide may show.")
     is_first: bool
     is_last: bool
-    instruction: str = Field(default="", description="A change request for a rewrite.")
     current_html: str = Field(default="", description="The slide to change, for a rewrite.")
+    directives: list[str] = Field(default_factory=list, description="Rules for every slide.")
 
     @classmethod
     def of(
@@ -43,8 +83,8 @@ class SlideBrief(BaseModel):
         slide: PlannedSlide,
         uploads: list[UploadManifest],
         *,
-        instruction: str = "",
         current_html: str = "",
+        directives: list[str] | None = None,
     ) -> Self:
         """The brief of ``slide``. ``uploads`` are the pictures of the project."""
         index = next(i for i, s in enumerate(plan.slides) if s.id == slide.id)
@@ -55,8 +95,11 @@ class SlideBrief(BaseModel):
         picture = slide.picture
         if picture is not None and picture.name not in names:
             picture = None  # the upload is gone
+        is_first = number == 1 and not added
+        is_last = number == len(plan.slides) and not added
         return cls(
             slide_id=slide.id,
+            slide_type=cls._type(slide, is_first=is_first, is_last=is_last),
             number=number,
             total=len(plan.slides),
             audience=plan.meta.get("audience", "general audience"),
@@ -69,11 +112,31 @@ class SlideBrief(BaseModel):
             picture=picture.name if picture is not None else None,
             picture_alt=alts.get(picture.path, "") if picture is not None else "",
             pictures=names,
-            is_first=number == 1 and not added,
-            is_last=number == len(plan.slides) and not added,
-            instruction=instruction,
+            is_first=is_first,
+            is_last=is_last,
             current_html=current_html,
+            directives=directives or [],
         )
+
+    @staticmethod
+    def _type(slide: PlannedSlide, *, is_first: bool, is_last: bool) -> SlideType:
+        """What the slide has to draw. The first mark that fits wins."""
+        content = slide.content
+        marks: tuple[tuple[SlideType, bool], ...] = (
+            ("cover", is_first),
+            ("closing", is_last),
+            ("chart", bool(content.series)),
+            ("diagram", bool(content.stages)),
+            ("table", bool(content.rows)),
+            ("picture", slide.picture is not None),
+        )
+        return next((kind for kind, fits in marks if fits), "text")
+
+    @property
+    def review_text(self) -> str:
+        """What the reviewer judges the slide against: the plan and the rules of the user."""
+        rules = [f"Rule of the user for every slide: {d}" for d in self.directives]
+        return "\n\n".join([self.request, *rules])
 
     @property
     def picture_names(self) -> set[str]:
@@ -117,45 +180,6 @@ class FewShot(BaseModel):
     html: str
 
 
-class WrittenSlide(BaseModel):
-    """The slide that the writer kept, the issues that remain and the tries it took."""
-
-    html: SlideHtml
-    issues: list[Issue] = Field(default_factory=list)
-    attempts: int = 1
-
-    @property
-    def errors(self) -> list[Issue]:
-        return [i for i in self.issues if i.is_error]
-
-    @property
-    def ok(self) -> bool:
-        return not self.errors
-
-    def slide_issues(self, slide_id: str) -> list[SlideIssue]:
-        return [SlideIssue.of(slide_id, i) for i in self.issues]
-
-
-class CritiqueItem(BaseModel):
-    """One defect that the reviewer sees in the picture of a slide."""
-
-    where: str = Field(description="The element, named by its text.")
-    problem: str = Field(description="What is wrong.")
-    fix: str = Field(description="A concrete change in layout terms.")
-
-
-class Critique(BaseModel):
-    """The visual review of one slide: the defects that a reader sees."""
-
-    issues: list[CritiqueItem] = Field(description="At most 5, the worst first. Empty when good.")
-
-    def as_issues(self) -> list[Issue]:
-        return [
-            Issue(code="visual", message=f"{i.where}: {i.problem}. Fix: {i.fix}".strip())
-            for i in self.issues
-        ]
-
-
 class CheckReport(BaseModel):
     """The issues of the deck or of one slide."""
 
@@ -165,13 +189,3 @@ class CheckReport(BaseModel):
     @classmethod
     def of(cls, issues: list[SlideIssue]) -> Self:
         return cls(ok=not any(i.severity == "error" for i in issues), issues=issues)
-
-
-class DeckReport(BaseModel):
-    """Small summary of a generation run. It holds no HTML."""
-
-    built: int
-    failed: list[str]
-    issues: list[SlideIssue]
-    warnings: list[str]
-    revision: int = Field(exclude=True)  # for callers; the model does not need it

@@ -1,4 +1,3 @@
-/** User-facing text of the interview feature. Each string lives here. */
 export const INTERVIEW_TEXTS = {
   question: {
     heading: "Trợ lý có một câu hỏi",

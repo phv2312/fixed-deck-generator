@@ -55,3 +55,17 @@ class TokenBudgetExceededError(RepositoryError):
     project_id: str
     used: int
     budget: int
+
+
+@dataclass(eq=False)
+class KnowledgeNotFoundError(RepositoryError):
+    TEMPLATE = "knowledge entry {entry_id} does not exist"
+    STATUS_CODE = HTTPStatus.NOT_FOUND
+    entry_id: str
+
+
+@dataclass(eq=False)
+class KnowledgeLimitError(RepositoryError):
+    TEMPLATE = "the project already has {limit} knowledge entries"
+    STATUS_CODE = HTTPStatus.CONFLICT
+    limit: int

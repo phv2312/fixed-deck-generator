@@ -3,6 +3,7 @@ from typing import Annotated, Literal, Self
 from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from decks.limits import ELEMENT_HTML_CHARS, INSTRUCTION_CHARS, SLIDE_HTML_CHARS
 from decks.models.slides import Deck
 from decks.models.theme import ThemeName
 
@@ -19,7 +20,10 @@ BaseRevision = Annotated[
         examples=[7],
     ),
 ]
-Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
+Text = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=INSTRUCTION_CHARS.value),
+]
 
 
 class SlideRefResponse(BaseModel):
@@ -51,8 +55,10 @@ class SlideSave(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    html: Annotated[str, StringConstraints(min_length=1, max_length=200_000)] = Field(
-        description='The slide: one `<section class="slide">` element.',
+    html: Annotated[str, StringConstraints(min_length=1, max_length=SLIDE_HTML_CHARS.value)] = (
+        Field(
+            description='The slide: one `<section class="slide">` element.',
+        )
     )
     base_revision: BaseRevision
 
@@ -62,8 +68,10 @@ class SlidePreviewBody(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    html: Annotated[str, StringConstraints(min_length=1, max_length=200_000)] = Field(
-        description='One `<section class="slide">` element, as a `slide_ready` event has it.',
+    html: Annotated[str, StringConstraints(min_length=1, max_length=SLIDE_HTML_CHARS.value)] = (
+        Field(
+            description='One `<section class="slide">` element, as a task of the run has it.',
+        )
     )
     number: int = Field(default=1, ge=1, description="The page number to show, from 1.")
 
@@ -106,9 +114,9 @@ class ElementAiEdit(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    outer_html: Annotated[str, StringConstraints(min_length=1, max_length=50_000)] = Field(
-        description="The HTML of the element, with its own tag."
-    )
+    outer_html: Annotated[
+        str, StringConstraints(min_length=1, max_length=ELEMENT_HTML_CHARS.value)
+    ] = Field(description="The HTML of the element, with its own tag.")
     instruction: Text = Field(description="What to change.")
 
 

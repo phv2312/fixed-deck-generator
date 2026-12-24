@@ -9,13 +9,13 @@ TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 
 class DeckPrompts:
-    """The prompts of the deck agent, the slide writer and the slide critic."""
+    """The prompts of the deck agent, the slide writer and the slide reviewer."""
 
     def __init__(self, templates: PromptTemplates | None = None) -> None:
         self._templates = templates or PromptTemplates(TEMPLATE_DIR)
 
-    def deck(self, *, slides: list[str], uploads: str) -> str:
-        return self._templates.render("deck.j2", slides=slides, uploads=uploads)
+    def deck(self, *, uploads: str) -> str:
+        return self._templates.render("deck.j2", uploads=uploads)
 
     def writer(self, examples: list[FewShot]) -> str:
         tokens = [{"name": name, "role": role} for name, role in TOKEN_ROLES.items()]
@@ -28,8 +28,8 @@ class DeckPrompts:
         return self._templates.render("slide_retry.j2", issues=issues)
 
     @property
-    def critic(self) -> str:
-        return self._templates.render("slide_critic.j2")
+    def reviewer(self) -> str:
+        return self._templates.render("slide_reviewer.j2")
 
     def review(self, brief: str) -> str:
         return self._templates.render("slide_review.j2", brief=brief)

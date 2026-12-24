@@ -1,4 +1,3 @@
-/** User-facing text of the deck editor. Each string lives here. */
 export const EDITOR_TEXTS = {
   loading: "Đang tải bộ slide",
   empty: { title: "Bộ slide này chưa có slide nào", body: "Hãy duyệt kế hoạch để trợ lý tạo các slide." },

@@ -1,9 +1,3 @@
-"""Errors raised by the plan models.
-
-``ModelError`` derives from ``ValueError``. Pydantic turns a ``ValueError`` raised in a
-validator into a ``ValidationError``, so bad input still fails validation.
-"""
-
 from dataclasses import dataclass, fields
 from typing import ClassVar
 

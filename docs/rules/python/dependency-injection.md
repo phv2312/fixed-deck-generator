@@ -153,7 +153,7 @@ class DeckEditor:
 
 - Build a new Container in each test or fixture. Give it test settings.
 - To replace an object, write a subclass that overrides the `@cached_property`. Do not write to `__dict__`.
-- Test a service without the Container. See [testing.md](./testing.md).
+- A test builds a service without the Container.
 
 ## Size
 

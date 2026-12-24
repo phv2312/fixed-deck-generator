@@ -5,6 +5,7 @@ from pathlib import PurePosixPath
 
 from PIL import Image, ImageOps
 
+from decks import limits
 from decks.agents.upload.services import ImageDescriber
 from decks.agents.usage import UsageMeter
 from decks.api.uploads.exceptions import (
@@ -17,8 +18,6 @@ from decks.api.uploads.models import Picture, UploadLimits
 from decks.models.upload import UploadManifest
 from decks.repos import ProjectRepositories, Repos
 
-MAX_PIXELS = 40_000_000  # checked from the header, before the pixels are decoded
-MAX_SIDE = 1920  # longest side of a stored picture
 ACCEPTED_FORMATS = ("PNG", "JPEG", "WEBP")
 JPEG_FORMATS = ("JPEG", "MPO")  # a phone photo can report MPO
 JPEG_QUALITY = 88
@@ -39,16 +38,16 @@ class PictureNormalizer:
             Image.DecompressionBombError,
             Image.DecompressionBombWarning,
         ) as error:
-            raise UnsupportedMediaError(MAX_PIXELS) from error
+            raise UnsupportedMediaError(limits.UPLOAD_PIXELS.value) from error
 
     def _rewrite(self, data: bytes) -> Picture:
         with Image.open(BytesIO(data), formats=ACCEPTED_FORMATS) as source:
-            if source.width * source.height > MAX_PIXELS:
-                raise UnsupportedMediaError(MAX_PIXELS)
+            if source.width * source.height > limits.UPLOAD_PIXELS.value:
+                raise UnsupportedMediaError(limits.UPLOAD_PIXELS.value)
             jpeg = source.format in JPEG_FORMATS
             upright = ImageOps.exif_transpose(source)
             picture = upright.convert("RGB" if jpeg else "RGBA")
-        picture.thumbnail((MAX_SIDE, MAX_SIDE))
+        picture.thumbnail((limits.UPLOAD_SIDE.value, limits.UPLOAD_SIDE.value))
         picture.info.clear()  # Pillow writes EXIF and colour profiles back from `info`
         out = BytesIO()
         if jpeg:

@@ -1,3 +1,4 @@
+import secrets
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -44,5 +45,9 @@ class DeckPages:
             font=FONT,
             css=self._css,
             script=script,
-            slides=[slide.with_page_number(i) for i, slide in enumerate(shown, start=first_page)],
+            nonce=secrets.token_urlsafe(16),  # only this script runs, not one of a slide
+            slides=[
+                slide.without_meta().with_page_number(i)
+                for i, slide in enumerate(shown, start=first_page)
+            ],
         )

@@ -26,7 +26,7 @@ class LogSetup:
         renderers: list[structlog.typing.Processor] = (
             [tracebacks, structlog.processors.JSONRenderer()]
             if self._json_logs
-            else [structlog.dev.ConsoleRenderer()]
+            else [structlog.dev.ConsoleRenderer(exception_formatter=structlog.dev.plain_traceback)]
         )
         handler = logging.StreamHandler()
         handler.setFormatter(

@@ -4,14 +4,14 @@ import Typography from "@mui/material/Typography";
 import { BuildWorkspace, type BuildSlides } from "@/features/deck-editor";
 import { BuildChecklist } from "@/features/interview";
 import type { Phase } from "@/features/projects";
+import { CancelRunButton, isBusy, RunNotice, runProgress } from "@/features/runs";
 import { BuiltDeck } from "@/pages/project/BuiltDeck";
+import { useDeckRun } from "@/pages/project/useDeckRun";
 import { PAGE_TEXTS } from "@/pages/texts";
 
 interface DeckPaneProps {
   projectId: string;
   phase: Phase;
-  /** The slides that are done while the deck builds, from the running turn. */
-  progress: BuildSlides | null;
   /** True while the assistant works. The editor takes no edit. */
   locked: boolean;
   chatToggle: React.ReactNode;
@@ -32,16 +32,33 @@ function Building({ projectId, progress, chatToggle }: { projectId: string; prog
 }
 
 /** The deck editor once the deck is built; before that, the state of the build. */
-export function DeckPane({ projectId, phase, progress, locked, chatToggle }: DeckPaneProps): React.JSX.Element {
+export function DeckPane({ projectId, phase, locked, chatToggle }: DeckPaneProps): React.JSX.Element {
   const texts = PAGE_TEXTS.deck;
-  if (phase === "generated") return <BuiltDeck projectId={projectId} locked={locked} chatToggle={chatToggle} />;
+  const { run, refresh } = useDeckRun(projectId, phase);
+  const notice = <RunNotice projectId={projectId} run={run} onCancelled={refresh} />;
+  if (phase === "generated") {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-2">
+        {notice}
+        <div className="min-h-0 flex-1"><BuiltDeck projectId={projectId} locked={locked} chatToggle={chatToggle} /></div>
+      </div>
+    );
+  }
   if (phase === "approved") {
     return (
       <div className="mx-auto flex max-w-xl flex-col gap-2 py-12 text-center">
         <Typography variant="h2">{texts.approved.title}</Typography>
         <Typography color="text.secondary">{texts.approved.hint}</Typography>
+        {notice}
       </div>
     );
   }
-  return <Building projectId={projectId} progress={progress} chatToggle={chatToggle} />;
+  const running = isBusy(run);
+  return (
+    <Building
+      projectId={projectId}
+      progress={run && running ? runProgress(run) : null}
+      chatToggle={running ? <>{chatToggle}<CancelRunButton projectId={projectId} onDone={refresh} /></> : chatToggle}
+    />
+  );
 }

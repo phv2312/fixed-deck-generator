@@ -1,20 +1,10 @@
 import type { StreamEvent, ToolCall } from "@/features/chat/types";
 
-/** The build of the deck so far. Slides build in parallel, so they finish in any order. */
-export interface Progress {
-  total: number;
-  /** The HTML of each written slide by its position from 1. A preview: the deck is saved at the end. */
-  previews: Record<number, string>;
-  /** The position of the slide that was written last. */
-  latest: number;
-}
-
 /** What the tab knows about a turn that is running now. History does not have it yet. */
 export interface LiveTurn {
   text: string;
   tools: ToolCall[];
   status: string | null;
-  progress: Progress | null;
 }
 
 export interface TurnState {
@@ -32,7 +22,7 @@ export type TurnAction =
 
 export const INITIAL_TURN: TurnState = { pending: null, live: null, errorCode: null };
 
-const EMPTY_LIVE: LiveTurn = { text: "", tools: [], status: null, progress: null };
+const EMPTY_LIVE: LiveTurn = { text: "", tools: [], status: null };
 
 function finishTool(tools: ToolCall[], name: string, ok: boolean): ToolCall[] {
   const at = tools.findLastIndex((tool) => tool.name === name && tool.status === "running");
@@ -55,10 +45,6 @@ function applyEvent(live: LiveTurn, event: StreamEvent): LiveTurn {
       return { ...live, tools: startTool(live.tools, event.name) };
     case "tool_finished":
       return { ...live, tools: finishTool(live.tools, event.name, event.ok) };
-    case "slide_ready": {
-      const previews = { ...live.progress?.previews, [event.index]: event.html };
-      return { ...live, progress: { total: event.total, previews, latest: event.index } };
-    }
     default:
       return live;
   }

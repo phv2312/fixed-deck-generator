@@ -1,7 +1,4 @@
-from typing import Any
-
 import structlog
-from agents import ModelBehaviorError, RunContextWrapper
 from pydantic import ValidationError
 
 from decks.agents.exceptions import AgentsError
@@ -13,18 +10,16 @@ GENERIC_TOOL_ERROR = "The tool failed because of an internal error."
 logger = structlog.get_logger()
 
 
-def tool_error(ctx: RunContextWrapper[Any], error: Exception) -> str:
-    """Tell the model why a tool call failed, so that it can correct the call.
+def failure_text(error: Exception) -> str:
+    """What the model reads about ``error``, so that it can correct the call.
 
-    Use it as ``failure_error_function``. These errors come from the input of the model, so the
-    model gets their message: an ``AgentsError``, a
-    ``RepositoryError``, a ``ModelError``, a ``ValidationError`` of a
-    model that the tool builds (each message, without the input values), and the SDK error for
-    arguments that are not valid. Any other error is logged, and the model gets a generic text,
+    These errors come from the input of the model, so the model gets their message: an
+    ``AgentsError``, a ``RepositoryError``, a ``ModelError``, a ``SlidesError``, and a
+    ``ValidationError`` of the arguments or of a model that the tool builds (each message,
+    without the input values). Any other error is logged, and the model gets a generic text,
     because its message can hold paths or other internal data.
     """
-    known = AgentsError | RepositoryError | ModelError | SlidesError | ModelBehaviorError
-    if isinstance(error, known):
+    if isinstance(error, AgentsError | RepositoryError | ModelError | SlidesError):
         return str(error)
     if isinstance(error, ValidationError):
         return validation_text(error)

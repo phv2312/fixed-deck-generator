@@ -6,14 +6,17 @@
 
 ![Demo: create a deck, answer the interview, approve the plan, and watch the slides appear](docs/images/demo.gif)
 
-Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a plan. A slide writer agent then writes the HTML of each slide, with its own layout and diagrams. Rules and headless Chrome check each slide, and a critic looks at its picture. You can then edit a slide in the browser, by hand or with an instruction in plain words.
+Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a plan. Slide writer agents then write the HTML of each slide, with its own layout and diagrams. Rules and headless Chrome check each slide, and a reviewer judges it. You can then edit a slide in the browser, by hand or with an instruction in plain words.
 
 ## Quick start
 
 ```bash
 uv sync
-cp .env.example .env   # fill in the Azure OpenAI values
+cp .env.example .env   # fill in CLAUDE_CODE_OAUTH_TOKEN, or the Azure OpenAI values
 ```
+
+The agents run on a Claude subscription by default (`claude setup-token` gives the token). To use
+Azure OpenAI, set `DECKS_AGENT_BACKEND=openai`.
 
 ## Run the app
 
@@ -48,7 +51,8 @@ uv run python -m scripts.run_deck path/to/plan.json
 ## Contributing
 
 1. Read [CLAUDE.md](CLAUDE.md) and the rule file for your task in [docs/rules/](docs/rules/).
-2. Make your change. Add or update tests. Mirror the source layout in `tests/`.
+2. Make your change. Do not add tests: see
+   [docs/rules/common/testing.md](docs/rules/common/testing.md).
 3. Update the matching document in `docs/`.
 4. Run all checks. All of them must pass. GitHub Actions runs the same checks (`pre-commit` and
    `pytest`) on every push to `main` and every pull request to `main`:
@@ -59,6 +63,8 @@ uv run python -m scripts.run_deck path/to/plan.json
    uv run ty check
    uv run pytest
    ```
+
+   `uv run pytest` runs the smoke tests. `uv run pytest -m live` calls the real Claude.
 
 5. Commit with a Conventional Commits subject and a GPG signature. See
    [docs/rules/common/git-commit.md](docs/rules/common/git-commit.md).

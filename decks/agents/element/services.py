@@ -1,21 +1,12 @@
-import re
+from pydantic_ai import Agent
+from pydantic_ai.exceptions import OutputRetriesExceeded
+from pydantic_ai.usage import RunUsage
 
-from agents import Agent, RunConfig, Runner
-from agents.exceptions import AgentsException
-from agents.items import TResponseInputItem
-
+from decks import limits
+from decks.agents.element.factories import SECTION_TAG, ElementEdit
 from decks.agents.element.prompts import ElementPrompts
-from decks.agents.exceptions import ElementEditFailedError
-from decks.agents.usage import BudgetCheck, UsageMeter
-from decks.slides.models import Issue
-
-ELEMENT_MAX_TURNS = 1  # one answer for each try
-ELEMENT_MAX_ATTEMPTS = 2  # the first try and one retry with the issues
-ERROR_DETAIL_CHARS = 120
-
-_FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
-_TAG = re.compile(r"^\s*<[a-zA-Z]")
-_SECTION_TAG = re.compile(r"^\s*<section\b", re.IGNORECASE)
+from decks.agents.exceptions import ElementEditFailedError, ModelRunError
+from decks.agents.usage import BudgetCheck, RunTokens, UsageMeter
 
 
 class ElementAiEditor:
@@ -27,13 +18,11 @@ class ElementAiEditor:
 
     def __init__(
         self,
-        agent: Agent[None],
-        run_config: RunConfig,
+        agent: Agent[ElementEdit, str],
         *,
         prompts: ElementPrompts | None = None,
     ) -> None:
         self._agent = agent
-        self._run_config = run_config
         self._prompts = prompts or ElementPrompts()
 
     async def edit(
@@ -46,41 +35,20 @@ class ElementAiEditor:
         budget_check: BudgetCheck | None = None,
     ) -> str:
         """The new ``outer_html`` of the element. Raise ``ElementEditFailedError`` on failure."""
-        messages: str | list[TResponseInputItem] = self._prompts.request(
+        request = self._prompts.request(
             outer_html=outer_html, instruction=instruction, slide_context=slide_context
         )
-        cause = "no valid element"
-        whole = _SECTION_TAG.match(outer_html) is not None  # the client edits the whole slide
-        for _ in range(ELEMENT_MAX_ATTEMPTS):
-            if budget_check is not None:
-                await budget_check()
-            try:
-                result = await Runner.run(
-                    self._agent,
-                    messages,
-                    run_config=self._run_config,
-                    max_turns=ELEMENT_MAX_TURNS,
-                )
-            except AgentsException as error:
-                meter.add_failed(error)
-                raise ElementEditFailedError(type(error).__name__) from error
-            meter.add(result.context_wrapper.usage)
-            fragment = _FENCE.sub("", str(result.final_output or "").strip()).strip()
-            issues = self._issues(fragment, whole=whole)
-            if not issues:
-                return fragment
-            cause = "; ".join(i.message for i in issues)[:ERROR_DETAIL_CHARS]
-            retry: TResponseInputItem = {"role": "user", "content": self._prompts.retry(issues)}
-            messages = [*result.to_input_list(), retry]
-        raise ElementEditFailedError(cause)
-
-    def _issues(self, fragment: str, *, whole: bool = False) -> list[Issue]:
-        if whole:  # the element is the slide
-            if _SECTION_TAG.match(fragment) is None:
-                return [
-                    Issue(code="fragment", message="return the whole <section> and nothing else")
-                ]
-            return []
-        if not _TAG.match(fragment) or "<section" in fragment.lower():
-            return [Issue(code="fragment", message="return one HTML element and nothing else")]
-        return []
+        check = ElementEdit(
+            whole=SECTION_TAG.match(outer_html) is not None,  # the client edits the whole slide
+            budget_check=budget_check,
+        )
+        usage = RunUsage()  # of all tries, also of a run that fails
+        try:
+            result = await self._agent.run(request, deps=check, usage=usage)
+        except ModelRunError as error:
+            rejected = isinstance(error.__cause__, OutputRetriesExceeded) and check.problem
+            cause = check.problem[: limits.ERROR_DETAIL_CHARS.value] if rejected else error.kind
+            raise ElementEditFailedError(cause) from error
+        finally:
+            meter.add(RunTokens.of(usage))
+        return result.output

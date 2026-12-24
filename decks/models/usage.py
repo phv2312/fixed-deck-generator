@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from pydantic import BaseModel, Field
 
-DEFAULT_TOKEN_BUDGET = 512_000  # tokens that one project may use, until its budget is changed
+from decks import limits
 
 
 class TokenUsage(BaseModel, frozen=True):
@@ -15,7 +15,8 @@ class TokenUsage(BaseModel, frozen=True):
 
     @property
     def total(self) -> int:
-        return self.input + self.output
+        """The tokens that count against a budget: what the model did not read from its cache."""
+        return self.input - self.cached_input + self.output
 
     def plus(self, other: "TokenUsage") -> "TokenUsage":
         return TokenUsage(
@@ -29,7 +30,7 @@ class TokenUsage(BaseModel, frozen=True):
 class ProjectUsage(BaseModel, frozen=True):
     """The tokens that a project used, and the most that it may use."""
 
-    budget: int = Field(default=DEFAULT_TOKEN_BUDGET, gt=0)
+    budget: int = Field(default=limits.TOKEN_BUDGET.value, gt=0)
     used: TokenUsage = Field(default_factory=TokenUsage)
     updated_at: datetime = Field(default_factory=lambda: datetime.now(tz=UTC))
 

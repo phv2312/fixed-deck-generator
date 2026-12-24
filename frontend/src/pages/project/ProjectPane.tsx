@@ -25,5 +25,5 @@ export function ProjectPane({ project, turn, chatToggle }: ProjectPaneProps): Re
       />
     );
   }
-  return <DeckPane projectId={project.id} phase={project.phase} progress={turn.live?.progress ?? null} locked={turn.busy} chatToggle={chatToggle} />;
+  return <DeckPane projectId={project.id} phase={project.phase} locked={turn.busy} chatToggle={chatToggle} />;
 }

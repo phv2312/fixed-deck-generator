@@ -96,26 +96,6 @@ class PlanUpdated(_Event):
         return cls(revision=plan.revision, slide_count=len(plan.slides), missing=plan.missing)
 
 
-class SlideReady(_Event):
-    """One slide of a run is written. ``html`` is the section only: a preview, not yet saved."""
-
-    type: Literal["slide_ready"] = "slide_ready"
-    index: int
-    total: int
-    slide_id: str
-    html: str
-    stood_in: bool = False
-
-
-class DeckReady(_Event):
-    """A generation finished."""
-
-    type: Literal["deck_ready"] = "deck_ready"
-    built: int
-    failed: list[str]
-    warnings: list[str]
-
-
 class UsageUpdated(_Event):
     """The tokens of the project after the turn. ``cached_input`` is a part of ``input``."""
 
@@ -164,8 +144,6 @@ type StreamEvent = Annotated[
     | ToolFinished
     | QuestionEvent
     | PlanUpdated
-    | SlideReady
-    | DeckReady
     | UsageUpdated
     | ErrorEvent
     | Done,

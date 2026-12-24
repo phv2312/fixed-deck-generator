@@ -1,14 +1,19 @@
+import asyncio
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from decks import limits
 from decks.models.build import BuildState, ProjectInfo
-from decks.models.usage import DEFAULT_TOKEN_BUDGET, ProjectUsage
+from decks.models.memory import ProjectMemory
+from decks.models.usage import ProjectUsage
 from decks.repos.assets import AssetRepository
 from decks.repos.base import ModelRepository
-from decks.repos.chat import ChatRepository
+from decks.repos.conversation import ConversationRepository
 from decks.repos.deck import DeckRepository
 from decks.repos.exceptions import ProjectNotFoundError
+from decks.repos.memory import MemoryRepository
 from decks.repos.plan import PlanRepository
 from decks.repos.project import ProjectRepository
 from decks.repos.usage import UsageRepository
@@ -19,6 +24,7 @@ STATE_FILE = "state.json"
 PLAN_FILE = "plan.json"
 DECK_FILE = "deck.json"
 USAGE_FILE = "usage.json"
+MEMORY_FILE = "memory.json"
 
 
 @dataclass(frozen=True)
@@ -28,9 +34,10 @@ class Repos:
     project: ProjectRepository
     plan: PlanRepository
     deck: DeckRepository
-    chat: ChatRepository
+    conversation: ConversationRepository
     assets: AssetRepository
     usage: UsageRepository
+    memory: MemoryRepository
 
 
 class ProjectRepositories:
@@ -39,11 +46,14 @@ class ProjectRepositories:
         root: FileStorage,
         open_storage: Callable[[str], FileStorage],
         *,
-        token_budget: int = DEFAULT_TOKEN_BUDGET,
+        token_budget: int = limits.TOKEN_BUDGET.value,
     ) -> None:
         self._root = root
         self._open_storage = open_storage
         self._token_budget = token_budget
+        self._usage_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._memory_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._deck_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def for_project(self, project_id: str, *, must_exist: bool = True) -> Repos:
         if not project_id or project_id.startswith(".") or {"/", "\\"} & set(project_id):
@@ -59,11 +69,18 @@ class ProjectRepositories:
                 ModelRepository(BuildState, storage, STATE_FILE),
             ),
             plan=PlanRepository(storage, PLAN_FILE),
-            deck=DeckRepository(storage, DECK_FILE),
-            chat=ChatRepository(project_id, storage),
+            deck=DeckRepository(storage, DECK_FILE, self._deck_locks[project_id]),
+            conversation=ConversationRepository(storage),
             assets=AssetRepository(storage),
             usage=UsageRepository(
-                project_id, ModelRepository(ProjectUsage, storage, USAGE_FILE), self._token_budget
+                project_id,
+                ModelRepository(ProjectUsage, storage, USAGE_FILE),
+                self._token_budget,
+                self._usage_locks[project_id],
+            ),
+            memory=MemoryRepository(
+                ModelRepository(ProjectMemory, storage, MEMORY_FILE),
+                self._memory_locks[project_id],
             ),
         )
 
@@ -96,8 +113,9 @@ class ProjectRepositories:
 
 __all__ = [
     "AssetRepository",
-    "ChatRepository",
+    "ConversationRepository",
     "DeckRepository",
+    "MemoryRepository",
     "ModelRepository",
     "PlanRepository",
     "ProjectRepositories",

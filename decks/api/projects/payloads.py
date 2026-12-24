@@ -1,22 +1,13 @@
 from datetime import datetime
 from typing import Annotated, Self
 
-from fastapi import Path
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from decks.api.projects.models import ProjectSummary
+from decks.limits import PROJECT_NAME_CHARS
 from decks.models.build import Phase
 
 SLIDE_HTML_URL = "/api/v1/projects/{project_id}/deck/slides/{index}/html"
-
-ProjectId = Annotated[
-    str,
-    Path(
-        pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
-        description="Project id.",
-        examples=["4f1c9a2e7b3d4c5e8a6b0d1e2f3a4b5c"],
-    ),
-]
 
 
 class ProjectCreate(BaseModel):
@@ -24,7 +15,9 @@ class ProjectCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = Field(
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=PROJECT_NAME_CHARS.value)
+    ] = Field(
         default="",
         description=(
             "Name of the project, shown in the project list. "

@@ -1,10 +1,18 @@
+from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from decks.models.usage import DEFAULT_TOKEN_BUDGET
+from decks import limits
+
+
+class AgentBackend(StrEnum):
+    """What runs the agents."""
+
+    OPENAI = "openai"  # Azure OpenAI
+    CLAUDE = "claude"  # a Claude subscription, through Claude Code
 
 
 class AzureOpenAISettings(BaseSettings):
@@ -18,8 +26,23 @@ class AzureOpenAISettings(BaseSettings):
     api_key: SecretStr
     api_version: str
     deployment: str
+    reviewer_deployment: str | None = None  # None: the reviewer uses `deployment` too
     api: Literal["chat_completions", "responses"] = "responses"
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh"] | None = None
+
+
+class ClaudeSettings(BaseSettings):
+    """Claude models. Read from ``DECKS_CLAUDE_*`` variables or from ``.env``."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="DECKS_CLAUDE_", env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    # The token of `claude setup-token`. None: the login of the Claude CLI on this machine.
+    oauth_token: SecretStr | None = Field(default=None, validation_alias="CLAUDE_CODE_OAUTH_TOKEN")
+    model: str = "sonnet"
+    reviewer_model: str | None = None  # None: the reviewer uses `model` too
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
 
 
 class Settings(BaseSettings):
@@ -30,15 +53,32 @@ class Settings(BaseSettings):
     )
 
     projects_root: Path = Path("projects")
-    max_turns: int = 20
-    history_limit: int = 20  # newest chat items that a turn loads from the session
-    token_budget: int = Field(default=DEFAULT_TOKEN_BUDGET, gt=0)  # tokens of a new project
-    upload_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
-    upload_max_count: int = Field(default=20, gt=0)  # pictures of one project
-    writer_max_attempts: int = Field(default=3, gt=0)  # tries of the writer for one slide
-    writer_concurrency: int = Field(default=4, gt=0)  # slides that the writer makes at once
-    critic_enabled: bool = True  # a model looks at the picture of each slide
-    azure: AzureOpenAISettings = Field(default_factory=AzureOpenAISettings)
+    max_turns: int = limits.TURN_MODEL_CALLS.value
+    # Newest chat items that a turn loads from the session.
+    history_limit: int = limits.HISTORY_ITEMS.value
+    # Tokens of a new project
+    token_budget: int = Field(default=limits.TOKEN_BUDGET.value, gt=0)
+    upload_max_bytes: int = Field(default=limits.UPLOAD_BYTES.value, gt=0)
+    # Pictures of one project
+    upload_max_count: int = Field(default=limits.UPLOAD_COUNT.value, gt=0)
+    # Tries of the writer for one slide
+    writer_max_attempts: int = Field(default=limits.WRITER_ATTEMPTS.value, gt=0)
+    # Slides that the writer makes at once
+    writer_concurrency: int = Field(default=limits.WRITER_CONCURRENCY.value, gt=0)
+    # A model looks at each slide that is written. `DECKS_CRITIC_ENABLED` is the old name.
+    reviewer_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("DECKS_REVIEWER_ENABLED", "DECKS_CRITIC_ENABLED"),
+    )
+    agent_backend: AgentBackend = AgentBackend.CLAUDE
+    claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
+    azure: AzureOpenAISettings | None = None  # read only for the openai backend
     title: str = "Slide Deck Generator"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
     json_logs: bool = False
+
+    @model_validator(mode="after")
+    def _read_backend(self) -> Self:
+        if self.agent_backend is AgentBackend.OPENAI:
+            self.azure = self.azure or AzureOpenAISettings()
+        return self

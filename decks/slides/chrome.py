@@ -2,11 +2,17 @@ import asyncio
 import io
 import os
 import shutil
-import tempfile
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
+from uuid import uuid4
 
+import anyio
 from PIL import Image
+from pydantic_ai.workspaces import CommandResult, Workspace, WorkspaceTimeoutError
 
+from decks import limits
 from decks.slides.canvas import CANVAS_H, CANVAS_W
 from decks.slides.exceptions import ChromeFailedError, ChromeNotFoundError
 
@@ -16,17 +22,36 @@ CHROME_CANDIDATES = (
 )
 CHROME_ENV = "CHROME_PATH"  # set it to use a Chrome that is not on the usual paths
 
+PAGE_FILE = "page.html"
+SHOT_FILE = "shot.png"
+
 
 class Chrome:
-    """Headless Chrome: load a local page, then read its DOM or take a screenshot of it."""
+    """Headless Chrome: load a page, then read its DOM or take a screenshot of it.
+
+    It runs in ``workspace``: a folder of this machine, which isolates nothing, or a container.
+    """
 
     CHROME_BAR = 160  # headless Chrome gives the page a shorter viewport than the window
     MEASURE_WINDOW = "--window-size=1400,900"
-    FLAGS = ("--headless=new", "--disable-gpu", "--hide-scrollbars")
+    # The page holds HTML that a model wrote: no host resolves, so it reaches no network.
+    FLAGS = (
+        "--headless=new",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp",  # WebRTC needs no host name
+    )
 
     def __init__(
-        self, *, executable: str | None = None, timeout: float = 40.0, concurrency: int = 2
+        self,
+        workspace: Workspace,
+        *,
+        executable: str | None = None,
+        timeout: float = limits.CHROME_SECONDS.value,
+        concurrency: int = limits.CHROME_PROCESSES.value,
     ) -> None:
+        self._workspace = workspace
         self._executable = executable  # looked up at the first run, so a missing Chrome fails there
         self._timeout = timeout
         self._gate = asyncio.Semaphore(concurrency)
@@ -43,25 +68,39 @@ class Chrome:
                 return found
         return next((c for c in CHROME_CANDIDATES if Path(c).is_file()), None)
 
-    async def dump_dom(self, page_path: Path) -> str:
-        """The DOM of the page after its scripts ran."""
-        out, _ = await self._run(
-            self.MEASURE_WINDOW, "--virtual-time-budget=2000", "--dump-dom", page_path.as_uri()
-        )
-        return out
+    async def dump_dom(self, page: str) -> str:
+        """The DOM of the HTML ``page`` after its scripts ran."""
+        async with self._folder(page) as folder:
+            result = await self._run(
+                folder, self.MEASURE_WINDOW, "--virtual-time-budget=2000", "--dump-dom"
+            )
+        return result.stdout
 
-    async def screenshot(self, page_path: Path) -> bytes:
-        """A PNG of the top-left 1280 x 720 of the page."""
-        with tempfile.TemporaryDirectory() as folder:
-            target = Path(folder) / "shot.png"
+    async def screenshot(self, page: str) -> bytes:
+        """A PNG of the top-left 1280 x 720 of the HTML ``page``."""
+        async with self._folder(page) as folder:
             size = f"--window-size={CANVAS_W},{CANVAS_H + self.CHROME_BAR}"
-            _, err = await self._run(size, f"--screenshot={target}", page_path.as_uri())
-            if not target.exists():
-                raise ChromeFailedError(detail=err[-300:] or "no screenshot")
-            out = io.BytesIO()
-            with Image.open(target) as shot:
-                shot.crop((0, 0, CANVAS_W, CANVAS_H)).save(out, format="PNG")
-            return out.getvalue()
+            result = await self._run(folder, size, f"--screenshot={folder}/{SHOT_FILE}")
+            try:
+                shot = await self._workspace.read_bytes(f"{folder}/{SHOT_FILE}")
+            except FileNotFoundError as error:
+                raise ChromeFailedError(detail=result.stderr[-300:] or "no screenshot") from error
+        out = io.BytesIO()
+        with Image.open(io.BytesIO(shot)) as image:
+            image.crop((0, 0, CANVAS_W, CANVAS_H)).save(out, format="PNG")
+        return out.getvalue()
+
+    @asynccontextmanager
+    async def _folder(self, page: str) -> AsyncGenerator[str]:
+        """The absolute path of a new folder of the workspace that holds ``page``."""
+        folder = await self._workspace.resolve(uuid4().hex)
+        try:
+            await self._workspace.write_text(f"{folder}/{PAGE_FILE}", page)
+            yield folder
+        finally:
+            with anyio.CancelScope(shield=True):  # a cancelled caller must not leave the files
+                if await self._workspace.exists(folder):
+                    await self._workspace.remove(folder)
 
     def _resolve(self) -> str:
         if self._executable is None:
@@ -70,23 +109,12 @@ class Chrome:
             raise ChromeNotFoundError
         return self._executable
 
-    async def _run(self, *args: str) -> tuple[str, str]:
-        executable = self._resolve()
+    async def _run(self, folder: str, *args: str) -> CommandResult:
+        url = f"file://{quote(folder)}/{PAGE_FILE}"
+        command = [self._resolve(), *self.FLAGS, *args, url]
         async with self._gate:
-            process = await asyncio.create_subprocess_exec(
-                executable,
-                *self.FLAGS,
-                *args,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
             try:
-                out, err = await asyncio.wait_for(process.communicate(), self._timeout)
-            except TimeoutError as error:
-                process.kill()
-                await process.wait()
+                # The workspace stops Chrome and its children, also when the caller is cancelled.
+                return await self._workspace.run(command, timeout=self._timeout)
+            except WorkspaceTimeoutError as error:
                 raise ChromeFailedError(detail=f"timeout after {self._timeout:g}s") from error
-            except asyncio.CancelledError:
-                process.kill()  # a cancelled caller must not leave a Chrome running
-                raise
-        return out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
