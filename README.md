@@ -6,7 +6,7 @@
 
 ![Demo: create a deck, answer the interview, approve the plan, and watch the slides appear](docs/images/demo.gif)
 
-Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a plan. A slide writer agent then writes the HTML of each slide, with its own layout and diagrams. Rules and headless Chrome check each slide, and a reviewer judges it. You can then edit a slide in the browser, by hand or with an instruction in plain words.
+Slide Decks makes a slide deck from a chat. An LLM interview agent asks questions and writes a plan. Slide writer agents then write the HTML of each slide, with its own layout and diagrams. Rules and headless Chrome check each slide, and a reviewer judges it. You can then edit a slide in the browser, by hand or with an instruction in plain words.
 
 ## Quick start
 
