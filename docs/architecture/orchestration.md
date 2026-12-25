@@ -43,7 +43,7 @@ sequenceDiagram
 
 - `DelegationTasks` in the `Container` owns the writers. It stays open as long as the app, so a writer goes on after the turn that started it.
 - A task that is not done after half a second goes to the background. Then the turn ends and the user can send the next message.
-- Writer reports reach the deck agent with the **next message of the user**. Nothing wakes the deck agent by itself.
+- Writer reports reach the deck agent with the **next message of the user**, in the same model call (`priority="asap"`). Nothing wakes the deck agent by itself.
 - At most `DECKS_WRITER_CONCURRENCY` (4) writers call the model at once. The others wait in line (`max_concurrency` of the writer agent).
 - Each writer counts its own model calls (at most `WRITER_TURNS`) and may run for `WRITER_SECONDS`.
 

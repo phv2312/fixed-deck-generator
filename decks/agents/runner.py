@@ -137,7 +137,7 @@ class ProjectRunner:
         conversation.usage = RunUsage()  # so that the limits and the meter count this turn only
         # Puts what the writers report since the last turn into this one.
         reports = (
-            [DelegationReports(self._tasks_of_writers, conversation_id=project_id)]
+            [DelegationReports(self._tasks_of_writers, conversation_id=project_id, priority="asap")]
             if agent is self._deck_agent
             else []
         )
